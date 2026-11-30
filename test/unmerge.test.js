@@ -48,10 +48,10 @@ const q = (sql, p) => db.pool.query(sql, p).then((r) => r.rows);
 
   const snap = async () => ({
     clients: (await q('SELECT id, owner, name, pages, type FROM clients WHERE owner = ANY($1) ORDER BY id', [[F, I]])),
-    days: (await q(`SELECT client_id, to_char(day,'YYYY-MM-DD') day, data FROM day_entries ORDER BY client_id, day`)),
+    days: (await q(`SELECT client_id, to_char(day,'YYYY-MM-DD') AS day, data FROM day_entries ORDER BY client_id, day`)),
     invoices: (await q('SELECT id, owner, client_id FROM invoices ORDER BY id')),
     accounts: (await q('SELECT owner, id, enabled FROM ad_accounts ORDER BY owner, id')),
-    raw: (await q(`SELECT owner, to_char(day,'YYYY-MM-DD') day, rows FROM raw_rows ORDER BY owner, day`)),
+    raw: (await q(`SELECT owner, to_char(day,'YYYY-MM-DD') AS day, rows FROM raw_rows ORDER BY owner, day`)),
   });
   const before = await snap();
 

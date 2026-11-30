@@ -3552,6 +3552,8 @@
   // ---- Day board (owner's pick, 30 Nov 2026 — "Style B"): opening Boost Desk says what to do, in the order of the day:
   // morning = check the clients boosting now · now = what needs action (urgent first), one button each · evening = close
   // the day (reports, the media buyer's note, the digest). Built from /clients-status (the same data as Clients today).
+  // ឥឡូវ · ធ្វើ: show the first 3 (urgent first); the rest open in place with See more (owner, 30 Nov).
+  const DB_NOW_N = 3; let dbNowAll = false;
   function paintDayBoard() {
     const host = $('dayBoard'), every = (ctMineData && ctMineData.clients) || []; if (!host) return;
     if (!every.length) { host.hidden = true; return; }
@@ -3593,8 +3595,8 @@
           ${!toCheck.length ? '<div class="db-done">✓ ពិនិត្យរួចទាំងអស់ថ្ងៃនេះ</div>' : ''}
           ${checked.length ? `<div class="hint db-list">✓ ${checked.slice(0, 6).map((c) => esc(c.name)).join(' · ')}${checked.length > 6 ? ' …' : ''}</div>` : ''}</section></div>
         <section class="db-col now${phase === 'now' ? ' on' : ''}" aria-label="Now: do"><div class="db-h"><h3>ឥឡូវ · ធ្វើ</h3><span class="db-c ${todo.length ? 'bad' : 'ok'}">${todo.length}</span></div><p class="hint">តម្រៀប urgent មុន</p>
-          ${todo.slice(0, 6).map(({ c, r }) => `<div class="db-card col ${r.level}"><div class="db-ct"><b>${esc(c.name)}</b>${r.level === 'bad' ? '<span class="db-tag">URGENT</span>' : ''}</div><div class="db-why">${esc(r.text)}</div>${r.level === 'bad' && c.onIt ? `<div class="db-on">${esc(c.onIt.by || '')} កំពុងមើល</div>` : ''}${btn(r.level === 'bad' ? 'danger' : 'primary', `data-dbopen="${c.id}"`, (LBL[r.kind] || 'បើក client') + ' →')}${r.level === 'bad' ? btn('ok', `data-dbres="${c.id}"`, '✓ ដោះស្រាយរួច') : ''}</div>`).join('')}
-          ${todo.length > 6 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${todo.length - 6} ទៀត →</button>` : ''}
+          ${todo.slice(0, dbNowAll ? todo.length : DB_NOW_N).map(({ c, r }) => `<div class="db-card col ${r.level}"><div class="db-ct"><b>${esc(c.name)}</b>${r.level === 'bad' ? '<span class="db-tag">URGENT</span>' : ''}</div><div class="db-why">${esc(r.text)}</div>${r.level === 'bad' && c.onIt ? `<div class="db-on">${esc(c.onIt.by || '')} កំពុងមើល</div>` : ''}${btn(r.level === 'bad' ? 'danger' : 'primary', `data-dbopen="${c.id}"`, (LBL[r.kind] || 'បើក client') + ' →')}${r.level === 'bad' ? btn('ok', `data-dbres="${c.id}"`, '✓ ដោះស្រាយរួច') : ''}</div>`).join('')}
+          ${todo.length > DB_NOW_N ? `<button type="button" class="db-seemore" data-dbnowall aria-expanded="${dbNowAll}">${dbNowAll ? 'បង្ហាញតិចវិញ ↑' : `See more · ${todo.length - DB_NOW_N} ទៀត ↓`}</button>` : ''}
           ${!todo.length ? '<div class="db-done">🎉 គ្មានការងារបន្ទាន់ទេ</div>' : ''}</section>
         <section class="db-col${phase === 'evening' ? ' on' : ''}" aria-label="Evening: close the day"><div class="db-h"><h3>ល្ងាច · បិទថ្ងៃ</h3><span class="hint">20:00</span></div><p class="hint">មុនចប់ថ្ងៃ ត្រូវធ្វើទាំងនេះ</p>
           <div class="db-card col"><div class="db-ct"><b>ផ្ញើ report ភ្ញៀវ</b><b class="num">${sent} / ${rep.length}</b></div><div class="db-bar sm" role="img" aria-label="${sent} of ${rep.length} reports sent"><i style="width:${rep.length ? Math.round(sent / rep.length * 100) : 0}%"></i></div>${rep.length - sent ? btn('', 'data-dbgo="reports"', 'បើក Reports →') : ''}</div>
@@ -3605,6 +3607,7 @@
     const open = (id) => { location.hash = 'clients'; showTab('clients'); setTimeout(() => { try { selectClient(Number(id)); } catch (_) {} }, 400); };
     host.querySelectorAll('[data-dbopen]').forEach((b) => b.onclick = () => open(b.dataset.dbopen));
     host.querySelectorAll('[data-dbres]').forEach((b) => b.onclick = () => { const c = every.find((x) => x.id === Number(b.dataset.dbres)); if (c) resolveClient(c.id, c.name); });
+    const sm = host.querySelector('[data-dbnowall]'); if (sm) sm.onclick = () => { dbNowAll = !dbNowAll; paintDayBoard(); if (!dbNowAll) host.querySelector('.db-col.now').scrollIntoView({ block: 'nearest' }); };
     host.querySelectorAll('[data-dbgo]').forEach((b) => b.onclick = () => { location.hash = b.dataset.dbgo; showTab(b.dataset.dbgo); });
     host.querySelectorAll('[data-dbchk]').forEach((b) => b.onclick = async () => { b.disabled = true; try { const r = await api(`/clients/${b.dataset.dbchk}/checked`, { method: 'POST', body: { on: true } }); const c = every.find((x) => x.id === Number(b.dataset.dbchk)); if (c) { c.checked = r.checked; c.seen = c.level === 'warn' && !!r.checked; } paintCtMine(); } catch (e) { toast(e.message); b.disabled = false; } });
   }

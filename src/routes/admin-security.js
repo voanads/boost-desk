@@ -93,10 +93,24 @@ module.exports = function mountAdminSecurity(app, api, deps) {
   const rawFile = require('express').raw({ type: 'application/octet-stream', limit: '400mb' });
   api.post('/admin/unmerge/preview', ownerOnly, rawFile, wrap(async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Choose the backup file (boost-desk-backup-….json.gz) from your Telegram.' });
-    const U = require('../unmerge'), data = U.read(req.body), merges = await U.plan(data);
+    const U = require('../unmerge'), data = U.read(req.body), merges = await U.plan(data), accounts = await require('../restoreAccount').plan(data);
     for (const [k, v] of unmergeFiles) if (Date.now() - v.at > 30 * 60e3) unmergeFiles.delete(k);
     const token = require('crypto').randomBytes(16).toString('hex'); unmergeFiles.set(token, { data, at: Date.now() });
-    res.json({ token, backupAt: data.at, merges });
+    res.json({ token, backupAt: data.at, merges, accounts });
+  }));
+  // Bring back one account's missing clients (with days, invoices, synced rows, settings) from the uploaded backup
+  // (src/restoreAccount.js): only what is missing now is added, nothing that exists is changed.
+  api.post('/admin/restore-account', ownerOnly, wrap(async (req, res) => {
+    const b = req.body || {}, f = unmergeFiles.get(String(b.token || ''));
+    if (!f) return res.status(400).json({ error: 'Choose the backup file again (it is kept for 30 minutes).' });
+    const R = require('../restoreAccount'), p = (await R.plan(f.data)).find((x) => x.id === String(b.account || ''));
+    if (!p) return res.status(400).json({ error: 'This backup has no missing clients for that account any more.' });
+    if (String(b.confirm || '').trim().toLowerCase() !== String(p.name).trim().toLowerCase()) return res.status(400).json({ error: `Type "${p.name}" to confirm.` });
+    const bk = await require('../backup').run(telegram);
+    if (!bk.sent && !b.noBackup) return res.status(409).json({ error: 'A backup of the current data could not be sent first (' + (bk.error || 'unknown reason') + ').', needBackup: true });
+    const out = await R.run(f.data, p.id, req.user.name);
+    console.log('[restore account]', p.name, out.clients, 'clients back, by', req.user.name);
+    res.json(out);
   }));
   api.post('/admin/unmerge', ownerOnly, wrap(async (req, res) => {
     const b = req.body || {}, f = unmergeFiles.get(String(b.token || ''));

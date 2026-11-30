@@ -4079,7 +4079,7 @@
       me && me.tasksOff ? '' : card('📋', 'Task menu', '', 'The fixed daily duties every Project Manager and every media buyer ticks on their My Task page. One list per role.', '<button class="sm" data-sgo="menu">Edit task menu</button>'),
       card('🌏', 'General', '', `Time zone: <b>${esc(d.tz)}</b><br>Tax on spend: <b>${d.taxRate || 0}%</b><div class="hint">Changed in Railway variables.</div>`, ''),
       d.canEdit ? card('🔑', 'Admin website · Google sign-in', '<span id="asState"></span>', '<div id="asBox" class="hint">Loading…</div>', '') : '',
-      d.canEdit ? card('🗄', 'Database backup', '', '<div id="bkBox" class="hint">Loading…</div>', '<button class="sm" data-sgo="bknow">Back up now</button><a class="btn sm ghost" href="/api/admin/backup/download" download>⬇ Download</a><button class="sm ghost" data-sgo="unmerge" title="Separate an account that was merged by mistake, from the backup sent just before the merge">↩ Undo a merge…</button><input type="file" id="unmFile" accept=".gz,.enc,.json,application/gzip,application/octet-stream" hidden>') : '',
+      d.canEdit ? card('🗄', 'Database backup', '', '<div id="bkBox" class="hint">Loading…</div>', '<button class="sm" data-sgo="bknow">Back up now</button><a class="btn sm ghost" href="/api/admin/backup/download" download>⬇ Download</a><button class="sm ghost" data-sgo="unmerge" title="Bring back deleted clients of an account, or undo a merge, from a backup file sent to your Telegram">↩ Restore from a backup…</button><input type="file" id="unmFile" accept=".gz,.enc,.json,application/gzip,application/octet-stream" hidden>') : '',
       d.canEdit ? card('🔐', 'Security · change secrets', '', '<div id="secBox" class="hint">Loading…</div>', '') : '',
     ].join('');
     if (d.canEdit) { loadSecurity(); loadSiteAccess(); api('/admin/auto-report-all').then(paintArAll).catch((e) => { const b = $('arAllBox'); if (b) b.textContent = e.message; }); }
@@ -4165,9 +4165,21 @@
     const res = await fetch('/api/admin/unmerge/preview', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
     const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || 'Could not read that file (' + res.status + ')');
     const when = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    if (!d.merges.length) { toast(`This backup (${when(d.backupAt)}) cannot undo a merge. Use the backup the app sent to your Telegram just before the merge.`); return; }
+    const list = (a, n = 12) => a.slice(0, n).join(', ') + (a.length > n ? ` and ${a.length - n} more` : '');
+    if (!d.merges.length && !(d.accounts || []).length) { toast(`Nothing to bring back from this backup (${when(d.backupAt)}): every client in it still exists, and it cannot undo a merge.`); return; }
+    // 1 · accounts whose clients were deleted since the backup (only what is missing is added; nothing else changes)
+    for (const a of (d.accounts || []).slice().sort((x, y) => y.clients - x.clients)) {
+      const msg = `Bring back ${a.clients} deleted client${a.clients === 1 ? '' : 's'} of ${a.name} from the backup of ${when(d.backupAt)}?\n\n• ${list(a.clientNames)}\n• ${a.days} saved days · ${a.invoices} invoices · their notes, tasks and synced spend${a.exists ? '' : `\n• ${a.name}'s account itself (it was removed) — it can sign in again`}`
+        + `\n\nOnly what is missing now is added. Nothing that exists is changed. Work done after the backup is not in it. A backup of the current data is sent to your Telegram first.\n\nCancel to see the next account.`;
+      if (!confirm(msg)) continue;
+      const typed = prompt(`Type ${a.name} to confirm`); if (!typed) return;
+      const r = await api('/admin/restore-account', { method: 'POST', body: { token: d.token, account: a.id, confirm: typed } });
+      successBadge(`${r.clients} clients of ${a.name} are back`);
+      if (r.invoicesSkipped && r.invoicesSkipped.length) toast(`Invoices not brought back because their number was used again: ${r.invoicesSkipped.join(', ')}`);
+      return;
+    }
+    // 2 · a merge made right after this backup
     for (const m of d.merges) {
-      const list = (a, n = 12) => a.slice(0, n).join(', ') + (a.length > n ? ` and ${a.length - n} more` : '');
       const msg = `Undo the merge of ${m.from.name} into ${m.into.name} (${when(m.at)})?\n\n${m.from.name} comes back as its own account with:\n• ${m.clients} clients${m.clientNames.length ? ': ' + list(m.clientNames) : ''}\n• ${m.days} saved days · ${m.adAccounts} ad accounts · ${m.invoices} invoices`
         + (m.separated.length ? `\n• Clients the merge joined, separated again: ${list(m.separated)}` : '')
         + (m.facebookBack.length ? `\n• Facebook accounts of ${m.into.name} removed since, connected again: ${list(m.facebookBack)}` : '')

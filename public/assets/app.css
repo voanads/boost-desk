@@ -4645,3 +4645,5 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .db-review{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:.88rem;padding:10px 12px;border-radius:12px;background:var(--bg-2)}
 .db-rlist{flex-basis:100%;display:grid;gap:2px;font-size:.84rem}
 @media (max-width:900px){.db-steps{grid-template-columns:1fr}}
+.db-seemore{width:100%;margin-top:4px;padding:10px;border-radius:12px;border:1px dashed var(--line);background:var(--bg-2);color:var(--brand);font-weight:600;cursor:pointer}
+.db-seemore:hover{border-style:solid}

@@ -4629,3 +4629,5 @@ button.sm.ok{border-color:var(--ok);color:var(--ok);background:var(--surface)}
 button.sm.ok:hover{background:var(--ok-soft)}
 .cd-st-res{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--ok-soft);color:var(--ok);font-size:.9rem}
 .cd-st-res .hint{flex-basis:100%;font-size:.8rem}
+/* owner, 30 Nov (3rd look): "My tasks today" is not shown on the Dashboard */
+#tab-dashboard.has-dboard #tasksMine{display:none!important}

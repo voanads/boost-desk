@@ -3566,7 +3566,7 @@
     const ho = hoData && hoData.me && hoData.me.kind !== 'mb' && hoData.hasTeam ? hoData : null, note = ho && ho.theirs && ho.theirs.length;
     const btn = (cls, attr, t) => `<button type="button" class="sm ${cls}" ${attr}>${t}</button>`;
     host.hidden = false;
-    // owner, 30 Nov (2nd look): no blue band — the numbers are on the page already; My tasks sits under the morning column,
+    // owner, 30 Nov: no blue band (the numbers are on the page already); "My tasks today" is not on the Dashboard (3rd look),
     // and Clients today + Handoff are not shown under the board (the Handoff opens from the evening column).
     const tm = $('tasksMine'), side = document.querySelector('#tab-dashboard .dside'); if (tm && host.contains(tm) && side) side.appendChild(tm);
     const tab = $('tab-dashboard'); if (tab) tab.classList.add('has-dboard');
@@ -3575,7 +3575,7 @@
           ${toCheck.slice(0, 5).map((c) => `<div class="db-card"><div class="db-ct"><button type="button" class="linkbtn" data-dbopen="${c.id}">${esc(c.name)}</button><span class="hint">${money(c.spend || 0)} ថ្ងៃនេះ${c.reasons && c.reasons[0] ? ' · ' + esc(c.reasons[0].text) : ''}</span></div>${btn('', `data-dbchk="${c.id}"`, '✓ Checked')}</div>`).join('')}
           ${toCheck.length > 5 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${toCheck.length - 5} ទៀត →</button>` : ''}
           ${!toCheck.length ? '<div class="db-done">✓ ពិនិត្យរួចទាំងអស់ថ្ងៃនេះ</div>' : ''}
-          ${checked.length ? `<div class="hint db-list">✓ ${checked.slice(0, 6).map((c) => esc(c.name)).join(' · ')}${checked.length > 6 ? ' …' : ''}</div>` : ''}</section><div id="dbTasksSlot"></div></div>
+          ${checked.length ? `<div class="hint db-list">✓ ${checked.slice(0, 6).map((c) => esc(c.name)).join(' · ')}${checked.length > 6 ? ' …' : ''}</div>` : ''}</section></div>
         <section class="db-col now${phase === 'now' ? ' on' : ''}" aria-label="Now: do"><div class="db-h"><h3>ឥឡូវ · ធ្វើ</h3><span class="db-c ${todo.length ? 'bad' : 'ok'}">${todo.length}</span></div><p class="hint">តម្រៀប urgent មុន</p>
           ${todo.slice(0, 6).map(({ c, r }) => `<div class="db-card col ${r.level}"><div class="db-ct"><b>${esc(c.name)}</b>${r.level === 'bad' ? '<span class="db-tag">URGENT</span>' : ''}</div><div class="db-why">${esc(r.text)}</div>${r.level === 'bad' && c.onIt ? `<div class="db-on">${esc(c.onIt.by || '')} កំពុងមើល</div>` : ''}${btn(r.level === 'bad' ? 'danger' : 'primary', `data-dbopen="${c.id}"`, (LBL[r.kind] || 'បើក client') + ' →')}${r.level === 'bad' ? btn('ok', `data-dbres="${c.id}"`, '✓ ដោះស្រាយរួច') : ''}</div>`).join('')}
           ${todo.length > 6 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${todo.length - 6} ទៀត →</button>` : ''}
@@ -3585,7 +3585,6 @@
           ${ho ? `<div class="db-card col"><div class="db-ct"><b>Note ពី Media buyer</b><span class="hint">${esc((ho.times && ho.times.remind) || '16:45')}</span></div><div class="hint">${note ? 'មានហើយ' : 'មិនទាន់មាន'}</div>${btn('', 'data-dbho', ($('hoCard') && $('hoCard').classList.contains('db-open') ? 'លាក់ Handoff' : '✍ Handoff · សរសេរ note') + '')}</div>
           <div class="db-card col"><div class="db-ct"><b>Digest ទៅក្រុម</b><span class="hint">${esc((ho.times && ho.times.digest) || '20:45')}</span></div><div class="hint">${ho.telegram && ho.telegram.on ? 'ផ្ញើដោយខ្លួនឯង' : 'Telegram បិទ'}</div></div>` : ''}</section>
       </div>`;
-    const slot = $('dbTasksSlot'); if (slot && tm) slot.appendChild(tm);
     host.querySelectorAll('[data-dbho]').forEach((b) => b.onclick = () => { const hc = $('hoCard'); if (!hc) return; const on = !hc.classList.contains('db-open'); hc.classList.toggle('db-open', on); b.textContent = on ? 'លាក់ Handoff' : '✍ Handoff · សរសេរ note'; if (on) hc.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const open = (id) => { location.hash = 'clients'; showTab('clients'); setTimeout(() => { try { selectClient(Number(id)); } catch (_) {} }, 400); };
     host.querySelectorAll('[data-dbopen]').forEach((b) => b.onclick = () => open(b.dataset.dbopen));

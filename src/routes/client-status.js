@@ -20,6 +20,16 @@ module.exports = function mountClientStatus(app, api, deps) {
     if (on) { try { const x = (await STATUS().forOwner({ fb_id: req.user.fb_id, name: req.user.name })).clients.find((k) => k.id === id); if (x) kinds = x.reasons.map((r) => r.kind); } catch (_) {} }
     res.json(await STATUS().mark(req.user.fb_id, id, 'checked', whoAmI(req), on, kinds));
   }));
+  // "ដោះស្រាយរួច": what was done, in one line (required); the problems there now stop counting today (src/status.js applyResolved)
+  api.post('/clients/:id/resolved', wrap(async (req, res) => {
+    if (!(await ownClient(req))) return res.status(404).json({ error: 'Client not found.' });
+    const id = Number(req.params.id), b = req.body || {}, on = b.on !== false, txt = String(b.note || '').trim();
+    if (on && txt.length < 3) return res.status(400).json({ error: 'សរសេរមួយបន្ទាត់ថាបានធ្វើអ្វី ឧ. ផ្អាក Boost ហើយ' });
+    let kinds = [], over = 0;
+    if (on) { const x = (await STATUS().forOwner({ fb_id: req.user.fb_id, name: req.user.name })).clients.find((k) => k.id === id); if (x) { kinds = [...x.reasons, ...(x.handled || [])].filter((r) => r.level === 'bad' || r.level === 'warn').map((r) => r.kind); over = x.planOver || 0; } }
+    if (on) await STATUS().mark(req.user.fb_id, id, 'onIt', whoAmI(req), true); // whoever solved it was on it: no escalation
+    res.json(await STATUS().mark(req.user.fb_id, id, 'resolved', whoAmI(req), on, kinds, { note: txt, over }));
+  }));
   api.post('/clients/:id/on-it', wrap(async (req, res) => {
     if (!(await ownClient(req))) return res.status(404).json({ error: 'Client not found.' });
     res.json(await STATUS().mark(req.user.fb_id, Number(req.params.id), 'onIt', whoAmI(req), (req.body || {}).on !== false));

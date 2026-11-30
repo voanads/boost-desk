@@ -36,6 +36,19 @@ const HOW = {
 // A short history per client (newest first, 30 lines): who checked, who took a problem, alerts and when they were solved.
 const note = (s, kind, by, text) => { const d = sync.todayIn(); if ((kind === 'checked' || kind === 'onIt') && (s.log || []).some((l) => l.kind === kind && l.by === (by || '') && sync.todayIn(undefined, new Date(l.at)) === d)) return; s.log = [{ at: new Date().toISOString(), kind, by: by || '', text: text || '' }, ...(s.log || [])].slice(0, 30); };
 
+// "ដោះស្រាយរួច" (owner, 30 Nov 2026): when someone has dealt with an urgent problem and says what they did, the problems
+// that were there at that moment stop counting for the rest of the day, so the client goes back to normal. They count
+// again by themselves when a NEW problem appears, when spend over the plan grows by more than $10 (or 20%) since, or
+// the next day if still there.
+const WORSE_MIN = 10, WORSE_PCT = 0.2;
+function applyResolved(reasons, res, planOver = 0) {
+  if (!res || !Array.isArray(res.kinds) || !res.kinds.length) return { reasons, handled: [] };
+  const was = Number(res.over) || 0, worse = (Number(planOver) || 0) > was + Math.max(WORSE_MIN, was * WORSE_PCT);
+  const keep = [], handled = [];
+  for (const x of reasons) (res.kinds.includes(x.kind) && !(x.kind === 'plan' && worse) ? handled : keep).push(x);
+  return { reasons: keep, handled };
+}
+
 // /clients-status and /handoff ask for this together when a page opens: calls at the same moment share one run.
 const forOwner = (user) => require('./shared').shared(`status|${user.fb_id}|${user.name}`, () => forOwnerNow(user));
 async function forOwnerNow(user) {
@@ -113,7 +126,9 @@ async function forOwnerNow(user) {
       reasons = [];
     }
     reasons = reasons.slice().sort((a, b) => rank[a.level] - rank[b.level]);
-    const level = !active ? 'idle' : reasons.some((x) => x.level === 'bad') ? 'bad' : reasons.length ? 'warn' : 'ok', s = st[c.id] || {};
+    const s = st[c.id] || {}, res = s.resolved && s.resolved.day === today ? s.resolved : null, planOver = p && p.spent > p.budget ? Math.round((p.spent - p.budget) * 100) / 100 : 0;
+    const ar = active ? applyResolved(reasons, res, planOver) : { reasons, handled: [] }; reasons = ar.reasons;
+    const level = !active ? 'idle' : reasons.some((x) => x.level === 'bad') ? 'bad' : reasons.length ? 'warn' : 'ok';
     // "Checked ✓" (owner, 20 Nov): a client to watch that someone looked at today shows as checked, not as to watch — until
     // a reason appears that was not there when they looked. Urgent stays urgent whoever looked.
     const chk = s.checked && s.checked.day === today ? s.checked : null;
@@ -123,18 +138,23 @@ async function forOwnerNow(user) {
       plan: tt.budget ? { budget: tt.budget, to: tt.to || '', left: tt.to ? daysBetween(today, tt.to) : null, spent: p ? p.spent : null, pct: p ? p.pct : null } : null,
       lastBoost: lastDay[c.id] || '',
       checked: s.checked && s.checked.day === today ? { by: s.checked.by, at: s.checked.at } : null,
-      onIt: s.onIt && s.onIt.day === today ? { by: s.onIt.by, at: s.onIt.at } : null, log: (s.log || []).slice(0, 12) };
+      onIt: s.onIt && s.onIt.day === today ? { by: s.onIt.by, at: s.onIt.at } : null, log: (s.log || []).slice(0, 12),
+      resolved: res ? { by: res.by, at: res.at, note: res.note || '' } : null, handled: ar.handled, planOver };
   }).sort((a, b) => rank[a.level] - rank[b.level] || (a.seen - b.seen) || (!!a.onIt - !!b.onIt) || a.name.localeCompare(b.name));
   return { today, clients: out };
 }
 
 // "checked today" / "I'm on it" — by a PM, a media buyer or a leader. Returns the client's new marks.
-async function mark(owner, clientId, what, by, on = true, kinds) {
+async function mark(owner, clientId, what, by, on = true, kinds, extra = {}) {
   const today = sync.todayIn(), st = (await db.getUserSetting(owner, KEY, null)) || {}, s = st[clientId] || (st[clientId] = {});
   if (what === 'checked') { if (on) { s.checked = { day: today, by, at: new Date().toISOString(), ...(Array.isArray(kinds) ? { kinds } : {}) }; note(s, 'checked', by); } else delete s.checked; }
   if (what === 'onIt') { if (on) { s.onIt = { day: today, by, at: new Date().toISOString() }; note(s, 'onIt', by); } else delete s.onIt; }
+  if (what === 'resolved') {
+    if (on) { const txt = String(extra.note || '').trim().slice(0, 200); s.resolved = { day: today, by, at: new Date().toISOString(), note: txt, kinds: Array.isArray(kinds) ? kinds : [], over: Number(extra.over) || 0 }; note(s, 'resolved', by, txt); }
+    else { delete s.resolved; note(s, 'reopened', by); }
+  }
   await db.setUserSetting(owner, KEY, st);
-  return { checked: s.checked && s.checked.day === today ? s.checked : null, onIt: s.onIt && s.onIt.day === today ? s.onIt : null, log: (s.log || []).slice(0, 12) };
+  return { checked: s.checked && s.checked.day === today ? s.checked : null, onIt: s.onIt && s.onIt.day === today ? s.onIt : null, resolved: s.resolved && s.resolved.day === today ? { by: s.resolved.by, at: s.resolved.at, note: s.resolved.note } : null, log: (s.log || []).slice(0, 12) };
 }
 
 // ---- Telegram: red alert -> "I'm on it" -> leaders after 30 minutes -> resolved ----
@@ -218,4 +238,4 @@ async function onTelegram(fresh) {
     } catch (_) { telegram.answerTap(t.qid, 'សូមសាកម្ដងទៀត'); }
   }
 }
-module.exports = { forOwner, mark, tick, onTelegram, hourNow };
+module.exports = { applyResolved, forOwner, mark, tick, onTelegram, hourNow };

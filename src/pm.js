@@ -100,6 +100,20 @@ async function suggestions(owner, clients, today) {
       else if (ch <= -30) tips.push({ kind: 'cpr-down', level: 'good', clientId: c.id, title: `Post របស់ ${c.name} ដំណើរការល្អជាងធម្មតាថ្ងៃនេះ`, detail: `តម្លៃក្នុងមួយលទ្ធផល ${money3(cNow)} ធៀបនឹង ${money3(cPast)} ធម្មតា (ថោកជាង ${-ch}%) · Post ល្អ គួរ Boost បន្ថែម`, action: 'client' });
     }
   }
+  // Break-even cost per order (src/cpoMax.js): yesterday's full day above the client's break-even is a loss — say so.
+  // Yesterday, not today: today's orders are still coming in. Read only when at least one client has a break-even set.
+  try {
+    const maxes = await require('./cpoMax').all(owner);
+    if (Object.keys(maxes).length) {
+      const J = require('./cpoMax').judge, yrep = await require('./orders').report(owner, yest, yest);
+      for (const r of yrep.clients || []) {
+        const max = maxes[r.id], c = max && clients.find((x) => x.id === r.id); if (!c) continue;
+        const v = J(max, Number(r.spend) || 0, Number(r.orders) || 0, r.ordSpend);
+        if (v && v.kind === 'over') tips.push({ kind: 'cpo-max', level: 'warn', clientId: c.id, title: `ថ្លៃ/Order របស់ ${c.name} ម្សិលមិញ ${money(v.cpo)} លើសចំណុចរួចខ្លួន ${money(max)}`, detail: `លើស ${v.pct}% · ${money(r.spend)} សម្រាប់ ${r.orders} orders · ភ្ញៀវខាត — សូមពិនិត្យ Ad ក្នុង Ad Doctor ឬកាត់ budget`, action: 'client' });
+        else if (v && v.kind === 'none') tips.push({ kind: 'cpo-max', level: 'warn', clientId: c.id, title: `${c.name} ចំណាយម្សិលមិញ ${money(r.spend)} តែមិនមាន order`, detail: `ចំណុចរួចខ្លួន ${money(max)} / order · សូមពិនិត្យថា Page ភ្ជាប់រាប់ order ហើយ Ad ដើរ`, action: 'client' });
+      }
+    }
+  } catch (e) { console.error('[pm] break-even check:', e.message); }
   // Best lives of the last 7 days (by comments): worth reusing how they were boosted.
   try {
     const lv = (await require('./lives').listLives(owner, sync.addDays(today, -7), yest)).filter((l) => l.comments > 0 && clients.some((c) => c.id === l.clientId));

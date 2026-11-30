@@ -979,6 +979,8 @@
 
   // This month's spend per client, shown on the cards.
   let cOrdQ = null, cMonth = {}, cOrd = {}, cOrdY = {}, cTodo = null, cWork = {}, cSel = null, cPicked = false;
+  let cpoMaxMap = null; // break-even cost per order per client id (src/cpoMax.js), loaded once
+  const loadCpoMax = () => { if (cpoMaxMap) return; cpoMaxMap = {}; api('/cpo-max').then((m) => { cpoMaxMap = m || {}; if (cSel) renderClientDetail(); }).catch(() => {}); };
   let cSort = (() => { try { return localStorage.getItem('cSort') || 'attention'; } catch (_) { return 'attention'; } })();
   // Period for the numbers on a client (Today / 7 days / This month): the month comes from the list's data, the others are fetched once.
   let cPer = (() => { try { return ['day', 'week', 'month'].includes(localStorage.getItem('cPer')) ? localStorage.getItem('cPer') : 'month'; } catch (_) { return 'month'; } })();
@@ -1526,6 +1528,7 @@
   }
   let cTab = 'today', cTabFor = 0; // the client page's three parts; a newly opened client starts on Today
   function renderClientDetail(fresh) {
+    loadCpoMax();
     if (cSel !== cTabFor) { cTabFor = cSel; cTab = 'today'; }
     const box = $('cDetail'), c = clients.find((x) => x.id === cSel);
     if (!c) { parkForm(); box.innerHTML = '<div class="cd-empty"><b>Pick a client</b><span class="hint">See this month\'s numbers, today\'s plan from AI, your notes and tasks, and the client\'s settings in one place.</span></div>'; return; }
@@ -1547,7 +1550,10 @@
       <div class="cd-stats">
         <div class="cd-stat hero"><span class="lbl">${perTitle}</span><b class="num">${money(m.spend || 0)}</b>${m.spend && taxRate() ? `<span class="sub">+tax ${money(withTax(m.spend))}</span>` : ''}</div>
         ${(() => { const all = Object.values(cOrd).filter((x) => x.orders && x.spend), avg = all.length ? all.reduce((t, x) => t + ordSpendOf(x), 0) / all.reduce((t, x) => t + x.orders, 0) : null, tn = cpo == null || avg == null ? '' : cpo <= avg * 0.8 ? 'good' : cpo >= avg * 1.5 ? 'bad' : 'mid', y = cOrdY[c.id], ycpo = y && y.orders && y.spend ? ordSpendOf(y) / y.orders : null;
-          return `<div class="cd-stat cpo ${tn}"><span class="lbl">Cost per order</span><b class="num">${cpo ? money(cpo) : '–'}</b><span class="sub">${cpoOdd(cpo, avg) ? CPO_ODD : ycpo ? 'Yesterday ' + money(ycpo) : y && y.spend ? 'Yesterday: no orders' : avg ? 'Average ' + money(avg) : 'from chats &amp; comments'}</span></div>`; })()}
+          // Break-even (src/cpoMax.js): when the PM set one, it decides the colour — above it the client loses money.
+          const mx = cpoMaxMap && cpoMaxMap[c.id], tn2 = mx && cpo ? (cpo > mx ? 'bad' : 'good') : tn;
+          const be = me && !me.viewOnly ? `<button type="button" class="linkbtn cpo-be" id="cdCpoMax" title="The cost per order at which this client breaks even">${mx ? `ចំណុចរួចខ្លួន ${money(mx)}${cpo ? (cpo > mx ? ' · <b class="is-danger">លើស — ខាត</b>' : ' · <b class="is-ok">ក្រោម — ចំណេញ</b>') : ''} ✎` : '+ កំណត់ចំណុចរួចខ្លួន'}</button>` : mx ? `<span class="hint">ចំណុចរួចខ្លួន ${money(mx)}</span>` : '';
+          return `<div class="cd-stat cpo ${tn2}"><span class="lbl">Cost per order</span><b class="num">${cpo ? money(cpo) : '–'}</b><span class="sub">${cpoOdd(cpo, avg) ? CPO_ODD : ycpo ? 'Yesterday ' + money(ycpo) : y && y.spend ? 'Yesterday: no orders' : avg ? 'Average ' + money(avg) : 'from chats &amp; comments'}</span>${be}</div>`; })()}
         <div class="cd-stat"><span class="lbl">Orders</span><b class="num">${o.orders ? o.orders.toLocaleString('en-US') : '–'}</b><span class="sub">${cOrdY[c.id] && cOrdY[c.id].orders ? 'Yesterday ' + cOrdY[c.id].orders.toLocaleString('en-US') : perLbl}${cOrdQ && cOrdQ.estimate ? ` · <span title="Days before Boost Desk counted orders itself (before 20 Nov 2026) come from the old counter and may be too high">${cOrdQ.estimate} day${cOrdQ.estimate === 1 ? '' : 's'} estimated</span>` : ''}</span></div>
         <div class="cd-stat"><span class="lbl">Lives · posts</span><b class="num">${m.lives || 0} · ${money(m.postSpend || 0)}</b><span class="sub">${money(m.liveSpend || 0)} on lives · ${m.days || 0} day${m.days === 1 ? '' : 's'}</span></div>
       </div>
@@ -1584,6 +1590,12 @@
     if ($('cdDupBtn')) $('cdDupBtn').onclick = () => openClientMerge(c);
     const sendB = $('cdSendBtn'); if (sendB) sendB.onclick = () => { const r = cdRange() || monthRange(); openReportDlg({ kind: 'client', cid: c.id, from: r[0], to: r[1], label: cdPerLabel() || 'this month', only: '', parts: null, skip: null }); };
     const lnB = $('cdLinkBtn'); if (lnB) lnB.onclick = () => openClientLink(c);
+    const cmx = $('cdCpoMax'); if (cmx) cmx.onclick = async () => {
+      const cur = cpoMaxMap && cpoMaxMap[c.id];
+      const v = prompt(`ចំណុចរួចខ្លួន (break-even) ថ្លៃ/Order របស់ ${c.name} ជាដុល្លារ — លើសនេះ ភ្ញៀវខាត។\nឧ. 3 ឬ 2.50 · ទុកទទេ ដើម្បីលុប`, cur ? String(cur) : '');
+      if (v === null) return;
+      try { const r = await api(`/clients/${c.id}/cpo-max`, { method: 'PUT', body: { value: v.trim() } }); cpoMaxMap = { ...(cpoMaxMap || {}) }; if (r.value) cpoMaxMap[c.id] = r.value; else delete cpoMaxMap[c.id]; renderClientDetail(); successBadge(r.value ? `ចំណុចរួចខ្លួន ${money(r.value)} — Boost Desk នឹងប្រាប់ពេលលើស` : 'បានលុបចំណុចរួចខ្លួន'); } catch (e) { toast(e.message); }
+    };
     const invB = $('cdInvBtn'); if (invB) invB.onclick = () => { location.hash = 'payments'; showTab('payments'); setTimeout(() => { const q = $('paySearch'); if (q) { q.value = c.name; q.dispatchEvent(new Event('input')); } }, 400); };
     box.querySelectorAll('[data-docgo]').forEach((b) => b.onclick = () => cdRunDoc(c.id, !!(cdDoc[c.id] && cdDoc[c.id].data)));
     box.querySelectorAll('[data-docdays]').forEach((b) => b.onclick = () => { const n = Number(b.dataset.docdays), st = cdDoc[c.id] || (cdDoc[c.id] = {}); if (st.days === n) return; st.days = n; if (st.data) cdRunDoc(c.id); else renderClientDetail(); });

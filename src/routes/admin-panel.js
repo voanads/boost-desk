@@ -40,6 +40,20 @@ module.exports = function mountAdminPanel(app, api, deps) {
     await db.setSetting('roles', map); await db.setSetting('adminViewers', [...v]); res.json({ ok: true, role: role === 'full' ? 'full' : await roleOf(id) });
   }));
   // Everything that needs attention, worst first.
+  // Owner only: the bot sends one message to a team member's own Telegram (the chat they linked in Settings).
+  // For one-off notes such as a review's to-do list per PM (owner's request, 30 Nov 2026). Never to clients.
+  api.get('/admin/pm-chats', ownerOnly, wrap(async (req, res) => {
+    const out = []; for (const u of await db.allUsers()) { const c = await db.getUserSetting(u.fb_id, 'tgChat', null); out.push({ id: u.fb_id, name: u.name, linked: !!(c && c.id) }); }
+    res.json({ users: out });
+  }));
+  api.post('/admin/send-pm', ownerOnly, wrap(async (req, res) => {
+    const to = String((req.body || {}).to || ''), text = String((req.body || {}).text || '').trim();
+    if (!to || !text || text.length > 3800) return res.status(400).json({ error: 'Pick a person and write a message (at most 3800 characters).' });
+    const c = await db.getUserSetting(to, 'tgChat', null); if (!c || !c.id) return res.status(409).json({ error: 'This person has not linked Telegram.' });
+    await require('../telegram').send(text, String(c.id));
+    console.log(`[send-pm] ${req.user.name} → ${to} (${text.length} chars)`);
+    res.json({ ok: true });
+  }));
   api.get('/admin/health', adminOnly, wrap(async (req, res) => {
     const items = [], now = Date.now(), day = 864e5, today = sync.todayIn();
     const add = (level, area, title, detail, action) => items.push({ level, area, title, detail, action: action || null });

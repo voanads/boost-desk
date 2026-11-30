@@ -197,6 +197,15 @@ async function spendRangeSplit(token, act, since, until, name, depth = 0, opts =
 }
 
 // Pull campaign spend for every enabled ad account over [since, until].
+// Put each account's results back in account order. An account that was never started — Meta said "slow down" and no new
+// account was begun — is listed as an error too (30 Nov 2026): the save keeps the rows saved before for every account
+// in the errors, so without this its clients' spend was wiped for the day (Team Ni saw no data on 29–30 Nov).
+function collect(ids, names, started, itemsBy, errBy, checkBy, items, errors, checks) {
+  for (let i = 0; i < ids.length; i++) {
+    if (!started[i]) errBy[i].push({ account: names[ids[i]] || ids[i], message: 'Not read this time — Meta asked Boost Desk to slow down. The numbers saved before are kept; the next sync reads it.', skipped: true });
+    items.push(...itemsBy[i]); errors.push(...errBy[i]); checks.push(...checkBy[i]);
+  }
+}
 async function fetchRange(since, until, user, onProgress = () => {}) {
   const token = await tokenFor(user);
   const owner = user.fb_id;
@@ -220,7 +229,7 @@ async function fetchRange(since, until, user, onProgress = () => {}) {
   // A Meta "slow down" stops new accounts from starting (as the old loop stopped); an expired login stops the sync.
   const PAR = Math.max(1, Math.min(8, Number(process.env.SYNC_PARALLEL) || 4));
   const itemsBy = ids.map(() => []), errBy = ids.map(() => []), checkBy = ids.map(() => []);
-  let next = 0, doneN = 0, stop = false, fatal = null;
+  let next = 0, doneN = 0, stop = false, fatal = null; const started = ids.map(() => false);
   const readAccount = async (i, id) => {
     const na = noAccess[id];
     if (na && !manual && Date.now() - Date.parse(na.at) < 6 * 3600e3) { errBy[i].push({ account: names[id] || id, message: na.message, noAccess: true }); return; }
@@ -269,7 +278,7 @@ async function fetchRange(since, until, user, onProgress = () => {}) {
   };
   const worker = async () => {
     while (!stop && next < ids.length) {
-      const i = next++, id = ids[i];
+      const i = next++, id = ids[i]; started[i] = true;
       onProgress({ phase: 'accounts', done: doneN, total: ids.length, account: names[id] || id });
       try { await readAccount(i, id); } catch (e) { fatal = fatal || e; stop = true; }
       doneN++;
@@ -277,7 +286,7 @@ async function fetchRange(since, until, user, onProgress = () => {}) {
   };
   await Promise.all(Array.from({ length: Math.min(PAR, ids.length) }, worker));
   if (fatal) throw fatal;
-  for (let i = 0; i < ids.length; i++) { items.push(...itemsBy[i]); errors.push(...errBy[i]); checks.push(...checkBy[i]); }
+  collect(ids, names, started, itemsBy, errBy, checkBy, items, errors, checks);
   if (noAccessChanged) await db.setUserSetting(owner, 'acctNoAccess', noAccess).catch(() => {});
   // A workspace with ticked ad accounts that reads nothing at all: say why in the log (it looked like "0 campaigns" with no error).
   if (!items.length && ids.length) { try { const ex = await extraLogins(owner), via = {}; for (const a of await db.listAccounts(owner)) if (a.enabled) { const k = (a.info || {}).via || 'main'; via[k] = (via[k] || 0) + 1; }
@@ -798,4 +807,4 @@ async function unmatchedSpend(owner, from, to) {
   return { spend: round2(spend), pages: Object.values(m).map((x) => ({ page: x.page, pageId: x.pageId, spend: round2(x.spend), camps: Object.entries(x.camps).map(([k, v]) => [String(k), round2(v)]) })).sort((a, b) => b.spend - a.spend) };
 }
 
-module.exports = { totalWithTax, scopeEntries, extraLogins, tokenPicker, freshenToday, scalePages, orderSpend, unmatchedSpend, splitParts, dropIds, scopeRows, partIds, isPostFor, pageSpend, matchClient, clientsWithLearnedPages, isAutoPost, uniqueTotals, TAX_RATE, isBusy, exclusive, rematch, clientReport, summaryReport, dashboard, buildPlan, entryStats, syncDay, syncRange, addDays, refreshAccounts, buildReport, todayIn, hhmm, tokenFor, campaignPrefix };
+module.exports = { collect, totalWithTax, scopeEntries, extraLogins, tokenPicker, freshenToday, scalePages, orderSpend, unmatchedSpend, splitParts, dropIds, scopeRows, partIds, isPostFor, pageSpend, matchClient, clientsWithLearnedPages, isAutoPost, uniqueTotals, TAX_RATE, isBusy, exclusive, rematch, clientReport, summaryReport, dashboard, buildPlan, entryStats, syncDay, syncRange, addDays, refreshAccounts, buildReport, todayIn, hhmm, tokenFor, campaignPrefix };

@@ -3554,8 +3554,13 @@
   // the day (reports, the media buyer's note, the digest). Built from /clients-status (the same data as Clients today).
   function paintDayBoard() {
     const host = $('dayBoard'), every = (ctMineData && ctMineData.clients) || []; if (!host) return;
-    if (!every.length || (me && me.buyer)) { host.hidden = true; return; }
-    const cs = every.filter((c) => c.level !== 'idle'), toCheck = cs.filter((c) => !c.checked).sort((a, b) => (b.spend || 0) - (a.spend || 0)), checked = cs.filter((c) => c.checked);
+    if (!every.length) { host.hidden = true; return; }
+    // The day's steps (owner's workflow, 30 Nov): the media buyer opens the day (① check Post clients ② yesterday's report +
+    // update to Post ③ the same to Live), the PM closes it from 12:00 (⓪ review what the MB did ① ② ③ again for today).
+    const tzH = (iso) => Number(new Date(iso).toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: (me && me.tz) || undefined })) % 24;
+    const pmMode = !(me && me.buyer) && tzH(new Date().toISOString()) >= 12;
+    const cs = every.filter((c) => c.level !== 'idle'), isChecked = (c) => !!c.checked && (!pmMode || tzH(c.checked.at) >= 12);
+    const toCheck = cs.filter((c) => !isChecked(c)).sort((a, b) => (b.spend || 0) - (a.spend || 0)), checked = cs.filter(isChecked);
     const LBL = { plan: 'មើលផែនការ', 'report-y': 'ផ្ញើ report', report: 'ផ្ញើ report', nogroup: 'ភ្ជាប់ group', ending: 'បន្ថែមផែនការ', missing: 'ពិនិត្យ', 'cpr-up': 'ពិនិត្យ Ad', high: 'ពិនិត្យ Ad', 'cpo-max': 'ពិនិត្យ Ad' };
     const todo = [];
     for (const c of every) for (const r of c.reasons || []) if (r.level === 'bad' || (r.level === 'warn' && !(c.level === 'warn' && c.seen))) todo.push({ c, r });
@@ -3570,7 +3575,18 @@
     // and Clients today + Handoff are not shown under the board (the Handoff opens from the evening column).
     const tm = $('tasksMine'), side = document.querySelector('#tab-dashboard .dside'); if (tm && host.contains(tm) && side) side.appendChild(tm);
     const tab = $('tab-dashboard'); if (tab) tab.classList.add('has-dboard');
-    host.innerHTML = `<div class="db-cols">
+    const postC = cs.filter((c) => c.type !== 'live'), liveC = cs.filter((c) => c.type === 'live');
+    const yr = (xs) => { const w = xs.filter((c) => c.yReport); return [w.filter((c) => c.yReport === 'sent').length, w.length]; };
+    const tr = (xs) => { const w = xs.filter((c) => c.report); return [w.filter((c) => c.report === 'sent').length, w.length]; };
+    const chkN = (xs, f) => [xs.filter(f).length, xs.length];
+    const steps = pmMode
+      ? [['①', 'Check ភ្ញៀវប៊ូសផុស', chkN(postC, isChecked), 'ចាប់ពី 12:00'], ['②', 'Report + Update ភ្ញៀវផុស', tr(postC), 'report ថ្ងៃនេះ'], ['③', 'Report + Update ភ្ញៀវ Live', tr(liveC), 'report ថ្ងៃនេះ']]
+      : [['①', 'Check ភ្ញៀវប៊ូសផុស', chkN(postC, (c) => !!c.checked), 'មុន 09:30'], ['②', 'Report + Update ភ្ញៀវផុស', yr(postC), 'ម្សិលមិញ · មុន 10:30'], ['③', 'Report + Update ភ្ញៀវ Live', yr(liveC), 'ម្សិលមិញ · មុន 11:30']];
+    const done = (n) => n[1] === 0 || n[0] >= n[1], cur = steps.findIndex((x) => !done(x[2]));
+    const mbChk = cs.filter((c) => c.checked && tzH(c.checked.at) < 12).length, mbRep = yr(cs), resd = every.filter((c) => c.resolved);
+    const review = pmMode ? `<div class="db-review"><b>⓪ ពិនិត្យអ្វីដែល MB ធ្វើពេលព្រឹក</b><span>Checked មុន 12:00 <b>${mbChk} / ${cs.length}</b></span><span>Report ម្សិលមិញ <b>${mbRep[0]} / ${mbRep[1]}</b></span><span>ដោះស្រាយ <b>${resd.length}</b></span>${resd.length ? `<div class="db-rlist">${resd.slice(0, 4).map((c) => `<span>✓ <b>${esc(c.name)}</b> — ${esc(c.resolved.note || '')} <span class="hint">(${esc(c.resolved.by)} ${ctTime(c.resolved.at)})</span></span>`).join('')}</div>` : ''}</div>` : '';
+    const strip = `<div class="db-steps-wrap"><div class="db-steps-h"><b>${pmMode ? 'រសៀល · Project Manager' : 'ព្រឹក · Media Buyer'}</b><span class="hint">${pmMode ? '13:30 – 21:00' : '08:00 – 12:00'}</span></div>${review}<div class="db-steps">${steps.map(([n, t, c, h], i) => `<div class="db-step${done(c) ? ' done' : ''}${i === cur ? ' cur' : ''}"><span class="db-sn">${done(c) ? '✓' : n}</span><div><b>${t}</b><span class="hint">${h}</span></div><span class="db-sc num">${c[1] ? `${c[0]} / ${c[1]}` : '—'}</span></div>`).join('')}</div></div>`;
+    host.innerHTML = `${strip}<div class="db-cols">
 <div class="db-stack"><section class="db-col${phase === 'morning' ? ' on' : ''}" aria-label="Morning: check"><div class="db-h"><h3>ព្រឹក · ពិនិត្យ</h3><span class="db-c ${toCheck.length ? '' : 'ok'}">${checked.length} / ${cs.length} រួច</span></div><p class="hint">មើល client ដែលកំពុង Boost ម្ដងមួយៗ</p>
           ${toCheck.slice(0, 5).map((c) => `<div class="db-card"><div class="db-ct"><button type="button" class="linkbtn" data-dbopen="${c.id}">${esc(c.name)}</button><span class="hint">${money(c.spend || 0)} ថ្ងៃនេះ${c.reasons && c.reasons[0] ? ' · ' + esc(c.reasons[0].text) : ''}</span></div>${btn('', `data-dbchk="${c.id}"`, '✓ Checked')}</div>`).join('')}
           ${toCheck.length > 5 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${toCheck.length - 5} ទៀត →</button>` : ''}

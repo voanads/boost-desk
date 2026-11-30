@@ -79,6 +79,7 @@ async function forOwnerNow(user) {
     add(x.clientId, x.level === 'bad' || x.kind === 'plan' ? 'bad' : 'warn', x.kind, x.title, x.detail || '', x.action || '');
   }
   // 2. yesterday's report was never sent (the client spent and has a Telegram group)
+  const yRep = {}; for (const r of yRows) if ((r.data || {}).reportSent) yRep[r.client_id] = true;
   for (const r of yRows) { const c = byId[r.client_id], e = r.data || {}; if (!c || !c.telegram || e.reportSent) continue; const sp = yestSpend[c.id] || 0; if (sp > 0) add(c.id, 'warn', 'report-y', 'របាយការណ៍ម្សិលមិញមិនទាន់ផ្ញើ', `ចំណាយម្សិលមិញ ${money(sp)}`, 'report'); }
   // "No spend today" is only believed when today's numbers are fresh: a sync from Meta in the last two hours. Without that
   // (login expired, Meta busy, auto sync off) a whole team would turn red and be alerted for nothing.
@@ -139,7 +140,9 @@ async function forOwnerNow(user) {
       lastBoost: lastDay[c.id] || '',
       checked: s.checked && s.checked.day === today ? { by: s.checked.by, at: s.checked.at } : null,
       onIt: s.onIt && s.onIt.day === today ? { by: s.onIt.by, at: s.onIt.at } : null, log: (s.log || []).slice(0, 12),
-      resolved: res ? { by: res.by, at: res.at, note: res.note || '' } : null, handled: ar.handled, planOver };
+      resolved: res ? { by: res.by, at: res.at, note: res.note || '' } : null, handled: ar.handled, planOver,
+      // for the day's steps (workflow, 30 Nov): Live / Post / both, and whether yesterday's report went out
+      type: c.type || 'both', yReport: yestSpend[c.id] > 0 ? (!c.telegram ? 'nogroup' : yRep[c.id] ? 'sent' : 'due') : '' };
   }).sort((a, b) => rank[a.level] - rank[b.level] || (a.seen - b.seen) || (!!a.onIt - !!b.onIt) || a.name.localeCompare(b.name));
   return { today, clients: out };
 }
@@ -238,4 +241,4 @@ async function onTelegram(fresh) {
     } catch (_) { telegram.answerTap(t.qid, 'សូមសាកម្ដងទៀត'); }
   }
 }
-module.exports = { applyResolved, forOwner, mark, tick, onTelegram, hourNow };
+module.exports = { applyResolved, forOwner, mark, tick, onTelegram, hourNow, teamChats };

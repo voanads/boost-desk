@@ -4631,3 +4631,17 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .cd-st-res .hint{flex-basis:100%;font-size:.8rem}
 /* owner, 30 Nov (3rd look): "My tasks today" is not shown on the Dashboard */
 #tab-dashboard.has-dboard #tasksMine{display:none!important}
+
+/* Day board · the day's steps (owner's workflow, 30 Nov): MB morning ① ② ③ / PM afternoon ⓪ review + ① ② ③ */
+.db-steps-wrap{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:10px}
+.db-steps-h{display:flex;gap:10px;align-items:baseline}
+.db-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.db-step{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.db-step>div{flex:1;min-width:0;display:flex;flex-direction:column}.db-step .hint{font-size:.75rem}
+.db-sn{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--bg-2);color:var(--ink)}
+.db-sc{font-weight:700;font-size:1.05rem;white-space:nowrap}
+.db-step.cur{border-color:var(--brand-fill);background:var(--brand-soft)}.db-step.cur .db-sn{background:var(--brand-fill);color:var(--on-brand)}
+.db-step.done{opacity:.75}.db-step.done .db-sn{background:var(--ok-soft);color:var(--ok)}
+.db-review{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:.88rem;padding:10px 12px;border-radius:12px;background:var(--bg-2)}
+.db-rlist{flex-basis:100%;display:grid;gap:2px;font-size:.84rem}
+@media (max-width:900px){.db-steps{grid-template-columns:1fr}}

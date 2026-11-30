@@ -155,6 +155,10 @@ function start(deps = {}) {
   H.register('Media buyer tasks', 1440, 'daily at 08:00');
   every('Media buyer tasks', '0 8 * * *', () => H.track('Media buyer tasks', () => require('./buyers').morning(log)).then((n) => { if (n) log('media buyer tasks sent:', n); }).catch((e) => log('media buyer tasks failed:', e.message)), opts);
   // Invoices: sent 7+ days and not paid, or made 3+ days and never sent → the PM's own Telegram, with a "paid" button.
+  // Morning workflow (owner, 30 Nov 2026): the media buyer is reminded at 09:30 (clients not checked) and 11:30 (yesterday's reports not sent)
+  H.register('Morning check reminder', 1440, 'daily at 09:30'); H.register('Morning report reminder', 1440, 'daily at 11:30');
+  every('Morning check reminder', '30 9 * * *', () => H.track('Morning check reminder', () => require('./morningRemind').run('check', log)).catch((e) => log('morning check reminder failed:', e.message)), opts);
+  every('Morning report reminder', '30 11 * * *', () => H.track('Morning report reminder', () => require('./morningRemind').run('report', log)).catch((e) => log('morning report reminder failed:', e.message)), opts);
   H.register('Invoice reminders', 1440, 'daily at 09:10');
   every('Invoice reminders', '10 9 * * *', () => H.track('Invoice reminders', () => require('./invoiceRemind').run(log)).then((n) => { if (n) log('invoice reminders sent:', n); }).catch((e) => log('invoice reminders failed:', e.message)), opts);
   every('Database backup', '20 3 * * *', () => H.track('Database backup', async () => { const r = await require('./backup').run(telegram); if (r.error) throw new Error(r.error); log('backup sent:', r.sizeMb, 'MB'); }).catch((e) => log('backup failed:', e.message)), opts);

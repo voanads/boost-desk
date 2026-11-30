@@ -4580,3 +4580,7 @@ button.cg-h.cg-quiet .hint{font-weight:400}
 .bp-sentbar .hint{font-size:.8rem}
 .bp-repl{display:flex;gap:8px;align-items:flex-start;font-size:.88rem;margin:6px 0;line-height:1.4}
 .bp-repl input{margin-top:3px;width:18px;height:18px;flex:none}
+
+/* Cost per order: the client's break-even line under the number */
+.cd-stat .cpo-be{display:block;margin-top:4px;font-size:.78rem;text-align:left;min-height:28px;padding:0;color:var(--muted)}
+.cd-stat .cpo-be:hover{color:var(--ink)}

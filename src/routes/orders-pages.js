@@ -11,6 +11,8 @@ module.exports = function mountOrdersPages(app, api, deps) {
   api.put('/admin/ai', ownerOnly, wrap(async (req, res) => res.json(await require('../ai').saveKey((req.body || {}).key === null ? null : String((req.body || {}).key || ''), req.user.name))));
   // Boost Desk's own order counting: connected Pages.
   api.get('/orders/pages', wrap(async (req, res) => { res.json(await pageOrders.list(req.user.fb_id, await canSeeAdmin(req.user.fb_id))); }));
+  // Admin website (read only): the same list, so an admin can see which Pages are not counting orders (Health points here).
+  api.get('/admin/order-pages', adminOnly, wrap(async (req, res) => { const r = await pageOrders.list(req.user.fb_id, true); delete r.verifyToken; delete r.hookUrl; res.json(r); }));
   api.delete('/orders/pages/:id', wrap(async (req, res) => {
     if (req.user.buyer) return res.status(403).json({ error: 'Ask your PM.' });
     const id = String(req.params.id || ''); if (!/^\d{5,30}$/.test(id)) return res.status(400).json({ error: 'Pick a Page.' });

@@ -983,10 +983,10 @@
   const loadCpoMax = () => { if (cpoMaxMap) return; cpoMaxMap = {}; api('/cpo-max').then((m) => { cpoMaxMap = m || {}; if (cSel) renderClientDetail(); }).catch(() => {}); };
   let cSort = (() => { try { return localStorage.getItem('cSort') || 'attention'; } catch (_) { return 'attention'; } })();
   // Period for the numbers on a client (Today / 7 days / This month): the month comes from the list's data, the others are fetched once.
-  let cPer = (() => { try { return ['day', 'week', 'month'].includes(localStorage.getItem('cPer')) ? localStorage.getItem('cPer') : 'month'; } catch (_) { return 'month'; } })();
+  let cPer = (() => { try { return ['day', 'yday', 'week', 'month'].includes(localStorage.getItem('cPer')) ? localStorage.getItem('cPer') : 'month'; } catch (_) { return 'month'; } })();
   const cPerData = {};
   async function loadClientPeriod(per) {
-    const t = (me && me.today) || iso(new Date()), from = per === 'day' ? t : addD(t, -6);
+    const t0 = (me && me.today) || iso(new Date()), t = per === 'yday' ? addD(t0, -1) : t0, from = per === 'day' || per === 'yday' ? t : addD(t, -6); // yday = yesterday only (30 Nov 2026)
     cPerData[per] = null;
     try {
       const [d, r] = await Promise.all([api(`/dashboard?from=${from}&to=${t}`), api(`/orders/report?from=${from}&to=${t}`).catch(() => ({ clients: [] }))]);
@@ -995,7 +995,7 @@
     if (cPer === per) renderClientDetail();
   }
   async function loadClientMonth() {
-    delete cPerData.day; delete cPerData.week;
+    delete cPerData.day; delete cPerData.yday; delete cPerData.week;
     const t = (me && me.today) || iso(new Date()), ym = t.slice(0, 7);
     try {
       const d = await api(`/dashboard?from=${ym}-01&to=${t}`);
@@ -1534,7 +1534,7 @@
     if (!c) { parkForm(); box.innerHTML = '<div class="cd-empty"><b>Pick a client</b><span class="hint">See this month\'s numbers, today\'s plan from AI, your notes and tasks, and the client\'s settings in one place.</span></div>'; return; }
     const pd = cPer === 'month' ? null : cPerData[cPer]; if (cPer !== 'month' && !pd) loadClientPeriod(cPer);
     const m = (pd ? pd.month[c.id] : cMonth[c.id]) || {}, o = (pd ? pd.ord[c.id] : cOrd[c.id]) || {}, cpo = o.orders && o.spend ? ordSpendOf(o) / o.orders : null;
-    const perLbl = { day: 'today', week: 'last 7 days', month: 'this month' }[cPer], perTitle = { day: 'Spent today', week: 'Spent · 7 days', month: 'Spent this month' }[cPer];
+    const perLbl = { day: 'today', yday: 'yesterday', week: 'last 7 days', month: 'this month' }[cPer], perTitle = { day: 'Spent today', yday: 'Spent yesterday', week: 'Spent · 7 days', month: 'Spent this month' }[cPer];
     const keepForm = !!box.querySelector('#cdForm') && cFormEl.parentElement === box.querySelector('#cdForm') && !fresh && box.querySelector('.cd-in') && Number(box.querySelector('.cd-in').dataset.cdid) === c.id;
     const notesVal = keepForm && $('cdNotes') ? $('cdNotes').value : null; // keep what is being typed
     parkForm(); // rescue the form before the panel is redrawn
@@ -1544,7 +1544,7 @@
           <div class="cd-acts"><button type="button" class="sm primary" id="cdSendBtn" ${c.archived ? 'disabled' : ''}>✈ Send report</button><button type="button" class="sm" id="cdInvBtn">Invoice</button>${me && !me.buyer ? '<button type="button" class="sm" id="cdLinkBtn" title="A read-only page with this client\'s own results, to share with the client">🔗 Client link</button>' : ''}<button type="button" class="sm cd-setbtn" id="cdSetBtn" aria-expanded="${cSetOpen}" aria-controls="cdSettings" title="Client settings">⚙ Edit</button></div></div></div>
       <section class="cd-settings" id="cdSettings" ${cSetOpen ? '' : 'hidden'}><div class="cd-sec-h"><h4>⚙ Client settings</h4><span class="spacer"></span>${me && !me.buyer && clients.length > 1 ? '<button type="button" class="ghost sm" id="cdMergeBtn">Merge a duplicate…</button>' : ''}<button type="button" class="ghost sm" id="cdSetClose" aria-label="Close settings">✕</button></div><div id="cdForm"></div></section>
       ${(() => { const k = String(c.name || '').trim().toLowerCase(), n = clients.filter((x) => x.id !== c.id && String(x.name || '').trim().toLowerCase() === k).length; return n && me && !me.buyer ? `<div class="note cd-dup">${n === 1 ? 'Another client has' : n + ' other clients have'} the same name “${esc(c.name)}”. <button type="button" class="linkbtn" id="cdDupBtn">Merge them into this one…</button></div>` : ''; })()}
-      <div class="cd-tabrow"><div class="seg cd-tabs" id="cdTabs" role="group" aria-label="Client page parts"><button type="button" data-cdtab="today" aria-pressed="${cTab === 'today'}">Today<small>Status · Boost plan · Tasks</small></button><button type="button" data-cdtab="ai" aria-pressed="${cTab === 'ai'}">AI<small>Advice · Ads · Competitors · Weekly</small></button><button type="button" data-cdtab="more" aria-pressed="${cTab === 'more'}">History and settings<small>Notes · Reports · Settings</small></button></div><div class="cd-per"${cTab === 'today' ? '' : ' hidden'}><div class="seg" id="cdPer" role="group" aria-label="Period"><button type="button" data-per="day" aria-pressed="${cPer === 'day'}">Today</button><button type="button" data-per="week" aria-pressed="${cPer === 'week'}">7 days</button><button type="button" data-per="month" aria-pressed="${cPer === 'month'}">This month</button></div><span class="hint">${pd ? esc(nice(pd.from).replace(/ \d{4}$/, '')) + (pd.from === pd.to ? '' : ' – ' + esc(nice(pd.to).replace(/ \d{4}$/, ''))) : esc(nice(monthRange()[0]).replace(/ \d{4}$/, '')) + ' – today'}${cPer !== 'month' && !pd ? ' · loading…' : ''}</span></div></div>
+      <div class="cd-tabrow"><div class="seg cd-tabs" id="cdTabs" role="group" aria-label="Client page parts"><button type="button" data-cdtab="today" aria-pressed="${cTab === 'today'}">Today<small>Status · Boost plan · Tasks</small></button><button type="button" data-cdtab="ai" aria-pressed="${cTab === 'ai'}">AI<small>Advice · Ads · Competitors · Weekly</small></button><button type="button" data-cdtab="more" aria-pressed="${cTab === 'more'}">History and settings<small>Notes · Reports · Settings</small></button></div><div class="cd-per"${cTab === 'today' ? '' : ' hidden'}><div class="seg" id="cdPer" role="group" aria-label="Period"><button type="button" data-per="day" aria-pressed="${cPer === 'day'}">Today</button><button type="button" data-per="yday" aria-pressed="${cPer === 'yday'}">Yesterday</button><button type="button" data-per="week" aria-pressed="${cPer === 'week'}">7 days</button><button type="button" data-per="month" aria-pressed="${cPer === 'month'}">This month</button></div><span class="hint">${pd ? esc(nice(pd.from).replace(/ \d{4}$/, '')) + (pd.from === pd.to ? '' : ' – ' + esc(nice(pd.to).replace(/ \d{4}$/, ''))) : esc(nice(monthRange()[0]).replace(/ \d{4}$/, '')) + ' – today'}${cPer !== 'month' && !pd ? ' · loading…' : ''}</span></div></div>
       <div class="cd-pane" data-cdpane="today"${cTab === 'today' ? '' : ' hidden'}>
       <div class="cd-top2">${cdStatusSection(c)}${workSection(c)}</div>
       <div class="cd-stats">

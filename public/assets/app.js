@@ -3539,7 +3539,51 @@
       if (!dashPlace.wired) { dashPlace.wired = true; matchMedia('(min-width: 1100px)').addEventListener('change', dashPlace); }
     } catch (_) {}
   }
+  // ---- Day board (owner's pick, 30 Nov 2026 — "Style B"): opening Boost Desk says what to do, in the order of the day:
+  // morning = check the clients boosting now · now = what needs action (urgent first), one button each · evening = close
+  // the day (reports, the media buyer's note, the digest). Built from /clients-status (the same data as Clients today).
+  function paintDayBoard() {
+    const host = $('dayBoard'), every = (ctMineData && ctMineData.clients) || []; if (!host) return;
+    if (!every.length || (me && me.buyer)) { host.hidden = true; return; }
+    const cs = every.filter((c) => c.level !== 'idle'), toCheck = cs.filter((c) => !c.checked).sort((a, b) => (b.spend || 0) - (a.spend || 0)), checked = cs.filter((c) => c.checked);
+    const LBL = { plan: 'មើលផែនការ', 'report-y': 'ផ្ញើ report', report: 'ផ្ញើ report', nogroup: 'ភ្ជាប់ group', ending: 'បន្ថែមផែនការ', missing: 'ពិនិត្យ', 'cpr-up': 'ពិនិត្យ Ad', high: 'ពិនិត្យ Ad', 'cpo-max': 'ពិនិត្យ Ad' };
+    const todo = [];
+    for (const c of every) for (const r of c.reasons || []) if (r.level === 'bad' || (r.level === 'warn' && !(c.level === 'warn' && c.seen))) todo.push({ c, r });
+    todo.sort((a, b) => (a.r.level === 'bad' ? 0 : 1) - (b.r.level === 'bad' ? 0 : 1) || (b.c.spend || 0) - (a.c.spend || 0));
+    const rep = cs.filter((c) => c.report), sent = rep.filter((c) => c.report === 'sent').length;
+    const spend = every.reduce((t, c) => t + (Number(c.spend) || 0), 0);
+    const tz = (me && me.tz) || undefined, now = new Date(), hm = Number(now.toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: tz })) % 24 + Number(now.toLocaleString('en-US', { minute: 'numeric', timeZone: tz })) / 60;
+    const dayPct = Math.max(0, Math.min(100, Math.round((hm - 8) / 13 * 100))), phase = hm < 11 ? 'morning' : hm < 19 ? 'now' : 'evening';
+    const first = String((me && me.name) || '').split(/\s+/)[0], hello = hm < 12 ? 'អរុណសួស្តី' : hm < 18 ? 'ទិវាសួស្តី' : 'សាយណ្ហសួស្តី';
+    const head = todo.length ? `ថ្ងៃនេះមាន ${todo.length} ការងារត្រូវធ្វើ` : toCheck.length ? `ពិនិត្យ client ${toCheck.length} នាក់ទៀត` : 'ល្អ — គ្មានការងារបន្ទាន់ទេ';
+    const ho = hoData && hoData.me && hoData.me.kind !== 'mb' && hoData.hasTeam ? hoData : null, note = ho && ho.theirs && ho.theirs.length;
+    const btn = (cls, attr, t) => `<button type="button" class="sm ${cls}" ${attr}>${t}</button>`;
+    host.hidden = false;
+    host.innerHTML = `<div class="db-band"><div class="db-top"><div class="db-hi"><span class="db-sub">${hello} ${esc(first)} · ${esc(nice((me && me.today) || iso(now)).replace(/ \d{4}$/, ''))}</span><h2>${head}</h2></div>
+        <div class="db-nums"><div><span>ចំណាយថ្ងៃនេះ</span><b class="num">${money(spend)}</b></div><div><span>កំពុង Boost</span><b class="num">${cs.length}<small> / ${every.length}</small></b></div><div><span>Checked</span><b class="num">${checked.length}<small> / ${cs.length}</small></b></div><div><span>Report</span><b class="num">${sent}<small> / ${rep.length}</small></b></div></div></div>
+        <div class="db-day"><span>08:00</span><div class="db-bar" role="img" aria-label="Day ${dayPct}% done"><i style="width:${dayPct}%"></i></div><span>21:00</span></div></div>
+      <div class="db-cols">
+        <section class="db-col${phase === 'morning' ? ' on' : ''}" aria-label="Morning: check"><div class="db-h"><h3>ព្រឹក · ពិនិត្យ</h3><span class="db-c ${toCheck.length ? '' : 'ok'}">${checked.length} / ${cs.length} រួច</span></div><p class="hint">មើល client ដែលកំពុង Boost ម្ដងមួយៗ</p>
+          ${toCheck.slice(0, 5).map((c) => `<div class="db-card"><div class="db-ct"><button type="button" class="linkbtn" data-dbopen="${c.id}">${esc(c.name)}</button><span class="hint">${money(c.spend || 0)} ថ្ងៃនេះ${c.reasons && c.reasons[0] ? ' · ' + esc(c.reasons[0].text) : ''}</span></div>${btn('', `data-dbchk="${c.id}"`, '✓ Checked')}</div>`).join('')}
+          ${toCheck.length > 5 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${toCheck.length - 5} ទៀត →</button>` : ''}
+          ${!toCheck.length ? '<div class="db-done">✓ ពិនិត្យរួចទាំងអស់ថ្ងៃនេះ</div>' : ''}
+          ${checked.length ? `<div class="hint db-list">✓ ${checked.slice(0, 6).map((c) => esc(c.name)).join(' · ')}${checked.length > 6 ? ' …' : ''}</div>` : ''}</section>
+        <section class="db-col now${phase === 'now' ? ' on' : ''}" aria-label="Now: do"><div class="db-h"><h3>ឥឡូវ · ធ្វើ</h3><span class="db-c ${todo.length ? 'bad' : 'ok'}">${todo.length}</span></div><p class="hint">តម្រៀប urgent មុន</p>
+          ${todo.slice(0, 6).map(({ c, r }) => `<div class="db-card col ${r.level}"><div class="db-ct"><b>${esc(c.name)}</b>${r.level === 'bad' ? '<span class="db-tag">URGENT</span>' : ''}</div><div class="db-why">${esc(r.text)}</div>${r.level === 'bad' && c.onIt ? `<div class="db-on">${esc(c.onIt.by || '')} កំពុងមើល</div>` : ''}${btn(r.level === 'bad' ? 'danger' : 'primary', `data-dbopen="${c.id}"`, (LBL[r.kind] || 'បើក client') + ' →')}</div>`).join('')}
+          ${todo.length > 6 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${todo.length - 6} ទៀត →</button>` : ''}
+          ${!todo.length ? '<div class="db-done">🎉 គ្មានការងារបន្ទាន់ទេ</div>' : ''}</section>
+        <section class="db-col${phase === 'evening' ? ' on' : ''}" aria-label="Evening: close the day"><div class="db-h"><h3>ល្ងាច · បិទថ្ងៃ</h3><span class="hint">20:00</span></div><p class="hint">មុនចប់ថ្ងៃ ត្រូវធ្វើទាំងនេះ</p>
+          <div class="db-card col"><div class="db-ct"><b>ផ្ញើ report ភ្ញៀវ</b><b class="num">${sent} / ${rep.length}</b></div><div class="db-bar sm" role="img" aria-label="${sent} of ${rep.length} reports sent"><i style="width:${rep.length ? Math.round(sent / rep.length * 100) : 0}%"></i></div>${rep.length - sent ? btn('', 'data-dbgo="reports"', 'បើក Reports →') : ''}</div>
+          ${ho ? `<div class="db-card col"><div class="db-ct"><b>Note ពី Media buyer</b><span class="hint">${esc((ho.times && ho.times.remind) || '16:45')}</span></div><div class="hint">${note ? 'មានហើយ — មើលក្នុង Handoff ខាងក្រោម' : 'មិនទាន់មាន'}</div></div>
+          <div class="db-card col"><div class="db-ct"><b>Digest ទៅក្រុម</b><span class="hint">${esc((ho.times && ho.times.digest) || '20:45')}</span></div><div class="hint">${ho.telegram && ho.telegram.on ? 'ផ្ញើដោយខ្លួនឯង' : 'Telegram បិទ'}</div></div>` : ''}</section>
+      </div>`;
+    const open = (id) => { location.hash = 'clients'; showTab('clients'); setTimeout(() => { try { selectClient(Number(id)); } catch (_) {} }, 400); };
+    host.querySelectorAll('[data-dbopen]').forEach((b) => b.onclick = () => open(b.dataset.dbopen));
+    host.querySelectorAll('[data-dbgo]').forEach((b) => b.onclick = () => { location.hash = b.dataset.dbgo; showTab(b.dataset.dbgo); });
+    host.querySelectorAll('[data-dbchk]').forEach((b) => b.onclick = async () => { b.disabled = true; try { const r = await api(`/clients/${b.dataset.dbchk}/checked`, { method: 'POST', body: { on: true } }); const c = every.find((x) => x.id === Number(b.dataset.dbchk)); if (c) { c.checked = r.checked; c.seen = c.level === 'warn' && !!r.checked; } paintCtMine(); } catch (e) { toast(e.message); b.disabled = false; } });
+  }
   function paintCtMine() {
+    try { paintDayBoard(); } catch (e) { console.error('day board', e); }
     const host = $('ctMine'), every = (ctMineData && ctMineData.clients) || []; if (!every.length) { host.hidden = true; host.innerHTML = ''; return; }
     const cs = every.filter((c) => c.level !== 'idle'), idle = every.filter((c) => c.level === 'idle');
     const n = ctCount(cs), need = cs.filter((c) => c.level !== 'ok' && !ctSeen(c)), unchecked = cs.filter((c) => !c.checked).length, show = (ctMineAll ? cs : need).slice().sort((a, b) => (a.level === 'warn' && b.level === 'warn' ? ctSeen(a) - ctSeen(b) : 0));
@@ -4859,6 +4903,7 @@
   }
   function paintHandoff() {
     const host = $('hoCard'), d = hoData; if (!host || !d) return;
+    try { paintDayBoard(); } catch (_) {}
     dashPlace();
     const mb = d.me.kind === 'mb';
     if (!mb && !d.hasTeam) { host.hidden = true; return; } // a PM working alone has nobody to hand over to

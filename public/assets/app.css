@@ -4584,3 +4584,36 @@ button.cg-h.cg-quiet .hint{font-weight:400}
 /* Cost per order: the client's break-even line under the number */
 .cd-stat .cpo-be{display:block;margin-top:4px;font-size:.78rem;text-align:left;min-height:28px;padding:0;color:var(--muted)}
 .cd-stat .cpo-be:hover{color:var(--ink)}
+
+/* ---- Dashboard · Day board (owner's pick "Style B", 30 Nov 2026): morning · now · evening ---- */
+.dboard{display:grid;gap:14px;margin:0 0 18px}
+.db-band{background:var(--brand-fill);color:var(--on-brand);border-radius:18px;padding:20px 22px;display:grid;gap:16px}
+.db-top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end}
+.db-hi{flex:1 1 320px;min-width:0}.db-sub{font-size:.85rem;opacity:.85}
+.db-hi h2{margin:4px 0 0;font-size:clamp(1.3rem,2.4vw,1.75rem);line-height:1.2;color:inherit}
+.db-nums{display:flex;flex-wrap:wrap;gap:12px 26px}
+.db-nums div{display:flex;flex-direction:column}.db-nums span{font-size:.75rem;opacity:.85}
+.db-nums b{font-size:1.5rem;line-height:1.2}.db-nums small{font-size:.9rem;opacity:.8;font-weight:500}
+.db-day{display:flex;align-items:center;gap:10px;font-size:.8rem}.db-day span{opacity:.85}
+.db-bar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden}
+.db-bar i{display:block;height:100%;background:#fff;border-radius:99px}
+.db-bar.sm{background:var(--line);margin:8px 0 2px}.db-bar.sm i{background:var(--ok)}
+.db-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.db-col{background:var(--bg-2);border:2px solid transparent;border-radius:16px;padding:14px;display:grid;gap:8px}
+.db-col.on{border-color:var(--brand-fill);background:var(--brand-soft)}
+.db-col>p{margin:0;font-size:.82rem}
+.db-h{display:flex;align-items:center;gap:8px}.db-h h3{margin:0;font-size:1rem;flex:1}
+.db-c{font-size:.75rem;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--surface);color:var(--muted)}
+.db-c.bad{background:var(--danger);color:#fff}.db-c.ok{background:var(--ok-soft);color:var(--ok)}
+.db-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.db-card.col{flex-direction:column;align-items:stretch}.db-card.col>button{margin-top:6px;min-height:40px}
+.db-card.bad{border-color:var(--danger)}
+.db-ct{display:flex;gap:8px;align-items:baseline;justify-content:space-between;min-width:0;flex-wrap:wrap}
+.db-card:not(.col) .db-ct{flex-direction:column;align-items:flex-start;gap:2px}
+.db-ct .hint{font-size:.78rem}
+.db-tag{font-size:.68rem;font-weight:700;color:var(--danger)}
+.db-why{font-size:.85rem;line-height:1.45}.db-on{font-size:.78rem;color:var(--ok)}
+.db-card button.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.db-done{font-size:.88rem;color:var(--ok);padding:6px 2px}
+.db-list{font-size:.8rem;padding:2px}.db-more{font-size:.85rem;justify-self:start}
+@media (max-width:900px){.db-cols{grid-template-columns:1fr}.db-col.on{order:-1}}

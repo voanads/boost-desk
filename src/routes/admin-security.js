@@ -87,6 +87,30 @@ module.exports = function mountAdminSecurity(app, api, deps) {
     deps.dedupeClients(into).catch((e) => console.error('[merge] dedupe:', e.message)); // the same client in both accounts becomes one
     res.json(out);
   }));
+  // Undo one merge from the backup made just before it (src/unmerge.js): upload the backup file → see what comes back →
+  // type the account's name to confirm. A fresh backup of the current state is sent first, like for a merge.
+  const unmergeFiles = new Map(); // token → { data, at }: the uploaded file, kept 30 minutes for the confirm step
+  const rawFile = require('express').raw({ type: 'application/octet-stream', limit: '400mb' });
+  api.post('/admin/unmerge/preview', ownerOnly, rawFile, wrap(async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Choose the backup file (boost-desk-backup-….json.gz) from your Telegram.' });
+    const U = require('../unmerge'), data = U.read(req.body), merges = await U.plan(data);
+    for (const [k, v] of unmergeFiles) if (Date.now() - v.at > 30 * 60e3) unmergeFiles.delete(k);
+    const token = require('crypto').randomBytes(16).toString('hex'); unmergeFiles.set(token, { data, at: Date.now() });
+    res.json({ token, backupAt: data.at, merges });
+  }));
+  api.post('/admin/unmerge', ownerOnly, wrap(async (req, res) => {
+    const b = req.body || {}, f = unmergeFiles.get(String(b.token || ''));
+    if (!f) return res.status(400).json({ error: 'Choose the backup file again (it is kept for 30 minutes).' });
+    const U = require('../unmerge'), p = (await U.plan(f.data)).find((x) => x.from.id === String(b.from || ''));
+    if (!p) return res.status(400).json({ error: 'This backup cannot undo that merge any more.' });
+    if (String(b.confirm || '').trim().toLowerCase() !== String(p.from.name).trim().toLowerCase()) return res.status(400).json({ error: `Type "${p.from.name}" to confirm.` });
+    const bk = await require('../backup').run(telegram);
+    if (!bk.sent && !b.noBackup) return res.status(409).json({ error: 'A backup of the current data could not be sent first (' + (bk.error || 'unknown reason') + ').', needBackup: true });
+    const out = await U.run(f.data, p.from.id, req.user.name);
+    unmergeFiles.delete(String(b.token));
+    console.log('[unmerge]', p.from.name, 'separated again from', p.into.name, 'by', req.user.name);
+    res.json(out);
+  }));
   api.delete('/blocked/:id', ownerOnly, wrap(async (req, res) => { await db.setBlocked(req.params.id, '', false); res.json({ ok: true }); }));
   api.post('/auto-sync/:id/run', ownerOnly, wrap(async (req, res) => { await jobs.runNow(req.params.id); res.json({ ok: true }); }));
 

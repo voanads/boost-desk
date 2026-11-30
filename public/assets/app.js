@@ -4079,7 +4079,7 @@
       me && me.tasksOff ? '' : card('📋', 'Task menu', '', 'The fixed daily duties every Project Manager and every media buyer ticks on their My Task page. One list per role.', '<button class="sm" data-sgo="menu">Edit task menu</button>'),
       card('🌏', 'General', '', `Time zone: <b>${esc(d.tz)}</b><br>Tax on spend: <b>${d.taxRate || 0}%</b><div class="hint">Changed in Railway variables.</div>`, ''),
       d.canEdit ? card('🔑', 'Admin website · Google sign-in', '<span id="asState"></span>', '<div id="asBox" class="hint">Loading…</div>', '') : '',
-      d.canEdit ? card('🗄', 'Database backup', '', '<div id="bkBox" class="hint">Loading…</div>', '<button class="sm" data-sgo="bknow">Back up now</button><a class="btn sm ghost" href="/api/admin/backup/download" download>⬇ Download</a>') : '',
+      d.canEdit ? card('🗄', 'Database backup', '', '<div id="bkBox" class="hint">Loading…</div>', '<button class="sm" data-sgo="bknow">Back up now</button><a class="btn sm ghost" href="/api/admin/backup/download" download>⬇ Download</a><button class="sm ghost" data-sgo="unmerge" title="Separate an account that was merged by mistake, from the backup sent just before the merge">↩ Undo a merge…</button><input type="file" id="unmFile" accept=".gz,.enc,.json,application/gzip,application/octet-stream" hidden>') : '',
       d.canEdit ? card('🔐', 'Security · change secrets', '', '<div id="secBox" class="hint">Loading…</div>', '') : '',
     ].join('');
     if (d.canEdit) { loadSecurity(); loadSiteAccess(); api('/admin/auto-report-all').then(paintArAll).catch((e) => { const b = $('arAllBox'); if (b) b.textContent = e.message; }); }
@@ -4158,7 +4158,29 @@
       + (st.oldKey ? `<div class="${st.leftOnOld ? 'over' : 'ok-t'}">ENCRYPTION_KEY_OLD is set · ${st.leftOnOld} value${st.leftOnOld === 1 ? '' : 's'} left on old key${st.leftOnOld ? '' : ' — you can delete ENCRYPTION_KEY_OLD now'}.</div>` : '')
       + `<ol class="secl">${SEC_STEPS.map(([k, t, how, gen]) => `<li class="${r[k] ? 'done' : ''}"><label><input type="checkbox" data-secdone="${k}" ${r[k] ? 'checked' : ''}> <b>${t}</b>${r[k] ? ` <span class="hint">· done ${esc(new Date(r[k]).toLocaleDateString('en-GB'))}</span>` : ''}</label><div class="hint">${how}</div>${gen ? `<div class="secgen"><button class="sm ghost" data-secgen="${gen}">Make new value</button><code class="lcode" data-copy="" hidden></code></div>` : ''}</li>`).join('')}</ol>`;
   }
+  // Undo a merge (30 Nov 2026): the owner picks the backup the app sent to Telegram just before the merge; the server says
+  // what comes back; the owner types the account's name. Only that merge is undone, nothing else changes.
+  async function unmergeFrom(file) {
+    toast('Reading the backup…');
+    const res = await fetch('/api/admin/unmerge/preview', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
+    const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || 'Could not read that file (' + res.status + ')');
+    const when = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    if (!d.merges.length) { toast(`This backup (${when(d.backupAt)}) cannot undo a merge. Use the backup the app sent to your Telegram just before the merge.`); return; }
+    for (const m of d.merges) {
+      const list = (a, n = 12) => a.slice(0, n).join(', ') + (a.length > n ? ` and ${a.length - n} more` : '');
+      const msg = `Undo the merge of ${m.from.name} into ${m.into.name} (${when(m.at)})?\n\n${m.from.name} comes back as its own account with:\n• ${m.clients} clients${m.clientNames.length ? ': ' + list(m.clientNames) : ''}\n• ${m.days} saved days · ${m.adAccounts} ad accounts · ${m.invoices} invoices`
+        + (m.separated.length ? `\n• Clients the merge joined, separated again: ${list(m.separated)}` : '')
+        + (m.facebookBack.length ? `\n• Facebook accounts of ${m.into.name} removed since, connected again: ${list(m.facebookBack)}` : '')
+        + `\n\nEverything else in ${m.into.name} and in every other account stays as it is now. A backup of the current data is sent to your Telegram first.`;
+      if (!confirm(msg)) continue;
+      const typed = prompt(`Type ${m.from.name} to confirm`); if (!typed) return;
+      const r = await api('/admin/unmerge', { method: 'POST', body: { token: d.token, from: m.from.id, confirm: typed } });
+      successBadge(`${m.from.name} is its own account again · ${r.clients} clients back`);
+      return;
+    }
+  }
   $('sGrid').addEventListener('change', async (ev) => {
+    if (ev.target.id === 'unmFile') { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (f) { try { await unmergeFrom(f); } catch (e) { toast(e.message); } } return; }
     const t = ev.target.closest('[data-secdone]'); if (!t) return;
     try { await api('/admin/security/done', { method: 'POST', body: { key: t.dataset.secdone, done: t.checked } }); loadSecurity(); } catch (e) { toast(e.message); t.checked = !t.checked; }
   });
@@ -4168,6 +4190,7 @@
     const k = b.dataset.sgo;
     if (b.dataset.secgen) { const c = b.nextElementSibling, v = randHex(32); c.textContent = v; c.dataset.copy = v; c.hidden = false; c.title = 'Tap to copy'; try { await navigator.clipboard.writeText(v); toast('New value copied — paste it in Railway'); } catch (_) {} return; }
     if (k === 'bknow') { b.disabled = true; b.textContent = 'Backing up…'; try { const r = await api('/admin/backup', { method: 'POST' }); r.error ? toast(r.error) : successBadge(`Backup sent · ${r.sizeMb} MB`); } catch (e) { toast(e.message); } loadSecurity(); b.disabled = false; b.textContent = 'Back up now'; return; }
+    if (k === 'unmerge') { $('unmFile').click(); return; }
     if (k === 'invoice') { showTab('payments'); setTimeout(() => $('paySettings').click(), 400); }
     if (k === 'autoreport') $('cAutoBtn').click();
     if (k === 'qr') $('sQrFile').click();

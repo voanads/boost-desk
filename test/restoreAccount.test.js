@@ -6,7 +6,7 @@ if (!process.env.TEST_DATABASE_URL) { console.log('restoreAccount: skipped (set 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.SESSION_SECRET ||= 'x'; process.env.ENCRYPTION_KEY ||= '0'.repeat(64); process.env.FB_APP_ID ||= '1'; process.env.FB_APP_SECRET ||= 'x';
 delete process.env.BACKUP_KEY;
-const assert = require('assert'), zlib = require('zlib');
+const assert = require('assert');
 const db = require('../src/db');
 
 const A = '5000000001', B = '5000000002', C = '5000000003', D1 = '2026-11-20', D2 = '2026-11-21';

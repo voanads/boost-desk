@@ -4617,3 +4617,9 @@ button.cg-h.cg-quiet .hint{font-weight:400}
 .db-done{font-size:.88rem;color:var(--ok);padding:6px 2px}
 .db-list{font-size:.8rem;padding:2px}.db-more{font-size:.85rem;justify-self:start}
 @media (max-width:900px){.db-cols{grid-template-columns:1fr}.db-col.on{order:-1}}
+
+/* Day board v2 (owner, 30 Nov): My tasks under the morning column; Clients today hidden; Handoff opens from the evening column */
+.db-stack{display:grid;gap:14px;align-content:start}
+.db-stack #tasksMine{margin:0}
+#tab-dashboard.has-dboard #ctMine{display:none!important}
+#tab-dashboard.has-dboard #hoCard:not(.db-open){display:none!important}

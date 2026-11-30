@@ -67,6 +67,18 @@ async function todoNow(user) {
   return { today, items, tips: await suggestions(owner, clients, today) };
 }
 
+// Post cost per result today vs the last two weeks, in %, or null when there is too little to compare (30 Nov 2026: a
+// client showed "+5222%" against $0.023 two weeks back — a handful of results, or a different kind of result). Both
+// sides need enough results and spend, the same result type when known, and a jump over 1000% is not believed.
+const CPR_MIN = { nowResults: 5, pastResults: 10, pastSpend: 10, maxPct: 1000 };
+function cprJump(t, p) {
+  if (!t || !p || !(t.resSpend > 0) || !(p.resSpend > 0)) return null;
+  if (!(t.results >= CPR_MIN.nowResults) || !(p.results >= CPR_MIN.pastResults) || !(p.resSpend >= CPR_MIN.pastSpend)) return null;
+  if (t.resultType && p.resultType && t.resultType !== p.resultType) return null;
+  const ch = Math.round(((t.resSpend / t.results) - (p.resSpend / p.results)) / (p.resSpend / p.results) * 100);
+  return ch > CPR_MIN.maxPct ? null : ch;
+}
+
 // Suggestions about clients, from the last two weeks of spend: who usually boosts but hasn't today,
 // who went quiet, who spent far more than usual, whose cost per result moved, and the best recent lives.
 async function suggestions(owner, clients, today) {
@@ -93,8 +105,9 @@ async function suggestions(owner, clients, today) {
       tips.push({ kind: 'high', level: 'warn', clientId: c.id, title: `${c.name} ចំណាយថ្ងៃនេះ ${(todaySpend / avg).toFixed(1)}× ច្រើនជាងធម្មតា`, detail: `${money(todaySpend)} ថ្ងៃនេះ ធៀបនឹងប្រហែល ${money(avg)} នៅថ្ងៃ Boost ធម្មតា · សូមពិនិត្យថវិកាឡើងវិញ`, action: 'client' });
     }
     // Post cost per result today vs the last two weeks (posts only, like the Dashboard).
-    if (t && t.results > 0 && t.resSpend > 0 && p.results > 0 && p.resSpend > 0) {
-      const cNow = t.resSpend / t.results, cPast = p.resSpend / p.results, ch = Math.round((cNow - cPast) / cPast * 100);
+    const ch = cprJump(t, p);
+    if (ch != null) {
+      const cNow = t.resSpend / t.results, cPast = p.resSpend / p.results;
       const what = t.resultType || 'result';
       if (ch >= 50) tips.push({ kind: 'cpr-up', level: 'warn', clientId: c.id, title: `តម្លៃក្នុងមួយលទ្ធផលរបស់ ${c.name} ឡើង ${ch}% ថ្ងៃនេះ`, detail: `${money3(cNow)} ថ្ងៃនេះ ធៀបនឹង ${money3(cPast)} ក្នុង 2 សប្តាហ៍មុន · សាកល្បង Post ឬ Audience ថ្មី`, action: 'client' });
       else if (ch <= -30) tips.push({ kind: 'cpr-down', level: 'good', clientId: c.id, title: `Post របស់ ${c.name} ដំណើរការល្អជាងធម្មតាថ្ងៃនេះ`, detail: `តម្លៃក្នុងមួយលទ្ធផល ${money3(cNow)} ធៀបនឹង ${money3(cPast)} ធម្មតា (ថោកជាង ${-ch}%) · Post ល្អ គួរ Boost បន្ថែម`, action: 'client' });
@@ -152,4 +165,4 @@ async function setup(owner) {
   const v = setupGaps(clients, spend7, orders7, counting); setupCache.set(owner, { at: Date.now(), v }); return v;
 }
 
-module.exports = { todo, setup, setupGaps };
+module.exports = { cprJump, todo, setup, setupGaps };

@@ -1409,6 +1409,13 @@
   const cdWk = {}; let wkLang = (() => { try { return localStorage.getItem('wkLang') || 'km'; } catch (_) { return 'km'; } })();
   // The client's status on top of the client page: why it is green / amber / red, who looked today, and a short history.
   let cdStLoading = false;
+  // "ដោះស្រាយរួច" (owner, 30 Nov): one line of what was done; the client goes back to normal until it gets worse or a new problem comes.
+  async function resolveClient(id, name) {
+    const t = prompt(`${name}: បានធ្វើអ្វីខ្លះ? (មួយបន្ទាត់)\nឧ. ផ្អាក Boost ហើយ · ភ្ញៀវយល់ព្រមបន្ថែម $30 · ផ្ញើ report រួច`, '');
+    if (t === null) return false;
+    try { await api(`/clients/${id}/resolved`, { method: 'POST', body: { on: true, note: t } }); ctMineData = await api('/clients-status'); ctMineAt = Date.now(); renderClients(); if (cSel === id) renderClientDetail(); try { paintCtMine(); } catch (_) {} successBadge(`${name}: ដោះស្រាយរួច — ត្រឡប់ទៅធម្មតា`); return true; }
+    catch (e) { toast(e.message); return false; }
+  }
   function cdStatusSection(c) {
     if (c.archived) return '';
     if ((!ctMineData || Date.now() - ctMineAt > 120e3) && !cdStLoading) { cdStLoading = true; api('/clients-status').then((d) => { ctMineData = d; ctMineAt = Date.now(); }).catch(() => {}).finally(() => { cdStLoading = false; const sec = $('cdStSec'); if (sec && ctMineData) { sec.outerHTML = cdStatusSection(c) || '<span id="cdStSec" hidden></span>'; wireCdStatus(c); } else if (sec) sec.remove(); }); }
@@ -1418,11 +1425,12 @@
     const pill = x.level === 'bad' ? '<span class="pill bad"><i></i>Urgent</span>' : ctSeen(x) ? '<span class="pill mute">Checked ✓</span>' : x.level === 'warn' ? '<span class="pill warn"><i></i>Watch</span>' : '<span class="pill ok"><i></i>Fine</span>';
     const go = { accounts: ['accounts', 'Open Ad accounts'], plan: ['', 'See the Boost plan below'] };
     const why = x.reasons.map((r) => `<div class="cd-st-why ${r.level}"><span class="ct-dot" aria-hidden="true"></span><div><b>${esc(r.text)}</b>${r.detail ? `<span class="hint">${esc(r.detail)}</span>` : ''}</div>${go[r.action] && go[r.action][0] ? `<button type="button" class="linkbtn" data-cdstgo="${go[r.action][0]}">${go[r.action][1]}</button>` : /^report/.test(r.kind || '') ? '<button type="button" class="sm" data-cdstsend>Send</button>' : ''}</div>`).join('');
-    const LOG = { checked: (l) => `${esc(l.by)} checked this client`, onIt: (l) => `${esc(l.by)} took the problem`, alert: (l) => `Alert sent on Telegram${l.text ? ' — ' + esc(l.text) : ''}`, solved: () => 'Problem solved', escalated: () => 'Nobody took it in 30 minutes — sent to the leaders' };
+    const LOG = { resolved: (l) => `${esc(l.by)} ដោះស្រាយរួច${l.text ? ' — ' + esc(l.text) : ''}`, reopened: (l) => `${esc(l.by)} បើកបញ្ហាវិញ`, checked: (l) => `${esc(l.by)} checked this client`, onIt: (l) => `${esc(l.by)} took the problem`, alert: (l) => `Alert sent on Telegram${l.text ? ' — ' + esc(l.text) : ''}`, solved: () => 'Problem solved', escalated: () => 'Nobody took it in 30 minutes — sent to the leaders' };
     const when = (at) => { try { const d = new Date(at); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Phnom_Penh' }) + ' · ' + ctTime(at); } catch (_) { return ''; } };
     const log = (x.log || []).filter((l) => LOG[l.kind]);
     return `<section class="cd-st ${ctSeen(x) ? 'seen' : x.level}" id="cdStSec" aria-label="Client status"><div class="cd-st-h"><h4>Status today</h4>${pill}<span class="hint">${x.reasons.length ? '' : 'Nothing needs attention. '}${x.onIt ? `<span class="is-ok">${esc(x.onIt.by)} is on it since ${ctTime(x.onIt.at)}</span>` : x.level === 'bad' ? '<span class="is-danger">Nobody is on it yet</span>' : ''}${x.checked ? `${x.onIt || x.level === 'bad' ? ' · ' : ''}Checked by ${esc(x.checked.by)} at ${ctTime(x.checked.at)}` : `${x.onIt || x.level === 'bad' ? ' · ' : ''}Not checked yet today`}</span><span class="spacer"></span>
-        ${x.level === 'bad' ? `<button type="button" class="sm${x.onIt ? '' : ' primary'}" id="cdStOn" aria-pressed="${!!x.onIt}">${x.onIt ? 'On it ✓' : 'I’m on it'}</button>` : ''}<button type="button" class="sm" id="cdStChk" aria-pressed="${!!x.checked}">${x.checked ? 'Checked ✓' : 'Checked today'}</button></div>
+        ${x.level === 'bad' ? `<button type="button" class="sm${x.onIt ? '' : ' primary'}" id="cdStOn" aria-pressed="${!!x.onIt}">${x.onIt ? 'On it ✓' : 'I’m on it'}</button><button type="button" class="sm ok" id="cdStRes">✓ ដោះស្រាយរួច</button>` : ''}<button type="button" class="sm" id="cdStChk" aria-pressed="${!!x.checked}">${x.checked ? 'Checked ✓' : 'Checked today'}</button></div>
+      ${x.resolved ? `<div class="cd-st-res"><span>✓ <b>${esc(x.resolved.by)}</b> ដោះស្រាយរួច ${ctTime(x.resolved.at)}${x.resolved.note ? ' — ' + esc(x.resolved.note) : ''}</span>${(x.handled || []).length ? `<span class="hint">${x.handled.map((r) => esc(r.text)).join(' · ')} — លោតជា urgent វិញ បើកាន់តែធ្ងន់ ឬមានបញ្ហាថ្មី</span>` : ''}<button type="button" class="linkbtn" id="cdStReopen">បើកវិញ</button></div>` : ''}
       ${why}${log.length ? `<details class="cd-st-log"><summary>History (${log.length})</summary>${log.map((l) => `<div class="cd-st-l"><span class="hint num">${when(l.at)}</span><span>${LOG[l.kind](l)}</span></div>`).join('')}</details>` : ''}</section>`;
   }
   function wireCdStatus(c) {
@@ -1430,6 +1438,8 @@
     const post = async (what, on) => { try { const r = await api(`/clients/${c.id}/${what}`, { method: 'POST', body: { on } }); x.checked = r.checked; x.onIt = r.onIt; x.seen = x.level === 'warn' && !!r.checked; if (r.log) x.log = r.log; renderClients(); const sec = $('cdStSec'); if (sec) { sec.outerHTML = cdStatusSection(c); wireCdStatus(c); } if ($('ctMine') && !$('ctMine').hidden) paintCtMine(); } catch (e) { toast(e.message); } };
     const k = $('cdStChk'); if (k) k.onclick = () => post('checked', k.getAttribute('aria-pressed') !== 'true');
     const o = $('cdStOn'); if (o) o.onclick = () => post('on-it', o.getAttribute('aria-pressed') !== 'true');
+    const rs = $('cdStRes'); if (rs) rs.onclick = () => resolveClient(c.id, c.name);
+    const ro = $('cdStReopen'); if (ro) ro.onclick = async () => { try { await api(`/clients/${c.id}/resolved`, { method: 'POST', body: { on: false } }); ctMineData = null; renderClients(); renderClientDetail(); } catch (e) { toast(e.message); } };
     document.querySelectorAll('#cdStSec [data-cdstgo]').forEach((b) => b.onclick = () => { location.hash = b.dataset.cdstgo; showTab(b.dataset.cdstgo); });
     document.querySelectorAll('#cdStSec [data-cdstsend]').forEach((b) => b.onclick = () => { const k = $('cdSendBtn'); if (k && !k.disabled) k.click(); });
   }
@@ -3567,7 +3577,7 @@
           ${!toCheck.length ? '<div class="db-done">✓ ពិនិត្យរួចទាំងអស់ថ្ងៃនេះ</div>' : ''}
           ${checked.length ? `<div class="hint db-list">✓ ${checked.slice(0, 6).map((c) => esc(c.name)).join(' · ')}${checked.length > 6 ? ' …' : ''}</div>` : ''}</section><div id="dbTasksSlot"></div></div>
         <section class="db-col now${phase === 'now' ? ' on' : ''}" aria-label="Now: do"><div class="db-h"><h3>ឥឡូវ · ធ្វើ</h3><span class="db-c ${todo.length ? 'bad' : 'ok'}">${todo.length}</span></div><p class="hint">តម្រៀប urgent មុន</p>
-          ${todo.slice(0, 6).map(({ c, r }) => `<div class="db-card col ${r.level}"><div class="db-ct"><b>${esc(c.name)}</b>${r.level === 'bad' ? '<span class="db-tag">URGENT</span>' : ''}</div><div class="db-why">${esc(r.text)}</div>${r.level === 'bad' && c.onIt ? `<div class="db-on">${esc(c.onIt.by || '')} កំពុងមើល</div>` : ''}${btn(r.level === 'bad' ? 'danger' : 'primary', `data-dbopen="${c.id}"`, (LBL[r.kind] || 'បើក client') + ' →')}</div>`).join('')}
+          ${todo.slice(0, 6).map(({ c, r }) => `<div class="db-card col ${r.level}"><div class="db-ct"><b>${esc(c.name)}</b>${r.level === 'bad' ? '<span class="db-tag">URGENT</span>' : ''}</div><div class="db-why">${esc(r.text)}</div>${r.level === 'bad' && c.onIt ? `<div class="db-on">${esc(c.onIt.by || '')} កំពុងមើល</div>` : ''}${btn(r.level === 'bad' ? 'danger' : 'primary', `data-dbopen="${c.id}"`, (LBL[r.kind] || 'បើក client') + ' →')}${r.level === 'bad' ? btn('ok', `data-dbres="${c.id}"`, '✓ ដោះស្រាយរួច') : ''}</div>`).join('')}
           ${todo.length > 6 ? `<button type="button" class="linkbtn db-more" data-dbgo="clients">+ ${todo.length - 6} ទៀត →</button>` : ''}
           ${!todo.length ? '<div class="db-done">🎉 គ្មានការងារបន្ទាន់ទេ</div>' : ''}</section>
         <section class="db-col${phase === 'evening' ? ' on' : ''}" aria-label="Evening: close the day"><div class="db-h"><h3>ល្ងាច · បិទថ្ងៃ</h3><span class="hint">20:00</span></div><p class="hint">មុនចប់ថ្ងៃ ត្រូវធ្វើទាំងនេះ</p>
@@ -3579,6 +3589,7 @@
     host.querySelectorAll('[data-dbho]').forEach((b) => b.onclick = () => { const hc = $('hoCard'); if (!hc) return; const on = !hc.classList.contains('db-open'); hc.classList.toggle('db-open', on); b.textContent = on ? 'លាក់ Handoff' : '✍ Handoff · សរសេរ note'; if (on) hc.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const open = (id) => { location.hash = 'clients'; showTab('clients'); setTimeout(() => { try { selectClient(Number(id)); } catch (_) {} }, 400); };
     host.querySelectorAll('[data-dbopen]').forEach((b) => b.onclick = () => open(b.dataset.dbopen));
+    host.querySelectorAll('[data-dbres]').forEach((b) => b.onclick = () => { const c = every.find((x) => x.id === Number(b.dataset.dbres)); if (c) resolveClient(c.id, c.name); });
     host.querySelectorAll('[data-dbgo]').forEach((b) => b.onclick = () => { location.hash = b.dataset.dbgo; showTab(b.dataset.dbgo); });
     host.querySelectorAll('[data-dbchk]').forEach((b) => b.onclick = async () => { b.disabled = true; try { const r = await api(`/clients/${b.dataset.dbchk}/checked`, { method: 'POST', body: { on: true } }); const c = every.find((x) => x.id === Number(b.dataset.dbchk)); if (c) { c.checked = r.checked; c.seen = c.level === 'warn' && !!r.checked; } paintCtMine(); } catch (e) { toast(e.message); b.disabled = false; } });
   }

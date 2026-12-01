@@ -1150,7 +1150,7 @@
       <label for="bstA">Ad account <span class="hint">optional — needed for the “ad account” alerts</span></label><select id="bstA"><option value="">–</option>${accs.map((a) => `<option value="${esc(a.id)}"${f && String(f.account).replace(/^act_/, '') === String(a.id).replace(/^act_/, '') ? ' selected' : ''}>${esc(a.name || a.id)}</option>`).join('')}</select>
       <div class="hint" id="bstSum" aria-live="polite"></div>
       <div class="st-end"><button type="button" class="ghost sm" data-bstclose>Cancel</button><button type="submit" class="primary sm" id="bstGo">Add to plan</button></div></form>`;
-    const sum = () => { const dly = Number($('bstD').value) || 0, n = Number($('bstN').value) || 0; $('bstSum').textContent = dly && n && $('bstS').value ? `${money(dly * n)} in total · ends ${shortDay(addDaysIso($('bstS').value, n - 1))}` : ''; };
+    const sum = () => { const dly = Number($('bstD').value) || 0, n = Number($('bstN').value) || 0; $('bstSum').textContent = dly && n && $('bstS').value ? `${money(dly * n)} in total · ends ${shortDay(addDaysIso($('bstS').value, n))}` : ''; };
     ['bstD', 'bstN', 'bstS'].forEach((id) => $(id).oninput = sum); sum();
     $('bstForm').onsubmit = async (ev) => {
       ev.preventDefault(); const c = clients.find((x) => x.id === Number($('bstC').value)); if (!c) return;
@@ -1689,7 +1689,7 @@
   const unent = (x) => String(x == null ? '' : x).replace(/&#x([0-9a-f]{1,6});/gi, (m, h) => { const n = parseInt(h, 16); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m; }).replace(/&#(\d{1,7});/g, (m, d) => { const n = Number(d); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m; }).replace(/&amp;/g, '&');
   function planPast(c) {
     const past = (c.plan && c.plan.past) || []; if (!past.length) return '';
-    const span = (pl) => { const st = pl.lines.map((l) => l.start).filter(Boolean).sort(), en = pl.lines.filter((l) => l.start).map((l) => addDaysIso(l.start, Math.max(1, Number(l.days) || 1) - 1)).sort(); return st.length ? `${shortDay(st[0])} – ${shortDay(en[en.length - 1])}` : 'no dates'; };
+    const span = (pl) => { const st = pl.lines.map((l) => l.start).filter(Boolean).sort(), en = pl.lines.filter((l) => l.start).map((l) => addDaysIso(l.start, Math.max(1, Number(l.days) || 1))).sort(); return st.length ? `${shortDay(st[0])} – ${shortDay(en[en.length - 1])}` : 'no dates'; };
     return `<details class="bp-past"><summary>Past plans (${past.length})</summary>${past.map((pl, i) => `<div class="bp-pp"><div class="bp-pp-h"><b>${esc(span(pl))}</b><span class="hint">${money(planTotals(pl).total)} · ${pl.lines.length} post${pl.lines.length === 1 ? '' : 's'}${pl.by ? ' · kept by ' + esc(pl.by) : ''}</span><span class="spacer"></span><button type="button" class="ghost sm" data-bpback="${i}">Bring back</button><button type="button" class="ghost sm bp-rm" data-bpforget="${i}" aria-label="Remove this past plan">✕</button></div>
       ${pl.lines.map((l, k) => `<div class="hint bp-pp-l">${esc(unent(l.post) || 'Post ' + (k + 1))} — ${money(l.daily)}/day × ${l.days} day${l.days === 1 ? '' : 's'}${l.start ? ' · from ' + esc(shortDay(l.start)) : ''}</div>`).join('')}</div>`).join('')}</details>`;
   }
@@ -1719,7 +1719,7 @@
           <label><input type="radio" name="bpTo" value="copy" ${planSend.to === 'copy' ? 'checked' : ''}> Just copy the text</label>
           ${(() => { const m = planSentMsgs(c); return m && c.telegram ? `<label class="bp-repl"><input type="checkbox" id="bpReplace" ${planSend.replace !== false ? 'checked' : ''}> លុបផែនការដែលផ្ញើម៉ោង ${hhmmOf(m.at)} ចេញពី group មុន — ភ្ញៀវឃើញតែផែនការថ្មី</label>` : ''; })()}
           <button type="button" class="primary sm" id="bpGo">${planSend.to === 'copy' ? 'Copy text' : 'Send now'}</button></div></div>` : '';
-    const today = (ctMineData && ctMineData.today) || (me && me.today) || new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), endOf = (l) => (l.start ? addDaysIso(l.start, Math.max(1, Number(l.days) || 1) - 1) : ''), starts = lines.map((l) => l.start).filter(Boolean).sort(), ends = lines.map(endOf).filter(Boolean).sort();
+    const today = (ctMineData && ctMineData.today) || (me && me.today) || new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), endOf = (l) => (l.start ? addDaysIso(l.start, Math.max(1, Number(l.days) || 1)) : ''), starts = lines.map((l) => l.start).filter(Boolean).sort(), ends = lines.map(endOf).filter(Boolean).sort();
     const nEnd = lines.filter((l) => endOf(l) === today).length, nAuto = lines.filter((l) => l.auto).length;
     if (planView.id !== c.id) planView = { id: c.id, f: 'all', all: false };
     if ((planView.f === 'end' && !nEnd) || (planView.f === 'auto' && !nAuto)) planView.f = 'all';

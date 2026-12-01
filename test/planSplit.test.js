@@ -14,4 +14,9 @@ assert.ok(p.tail.startsWith('💰 Total to pay: $90') && p.tail.includes('Please
 assert.strictEqual(splitPlan('Hello, here is the plan', 2), null);
 // a number past the plan's posts is not a post
 assert.strictEqual(splitPlan('5. something', 2), null);
+// A 3-day boost from 27 Nov runs 72 hours: 27, 28, 29 and ends on 30 Nov (owner, 1 Dec 2026).
+const { message, totals } = require('../src/plan');
+const pl = { lines: [{ post: 'Reel', daily: 20, days: 3, start: '2026-11-27' }] };
+assert.ok(message({ name: 'Shop' }, pl, 'en').includes('(27 Nov – 30 Nov)'), message({ name: 'Shop' }, pl, 'en'));
+assert.strictEqual(totals(pl).to, '2026-11-30');
 console.log('planSplit ok');

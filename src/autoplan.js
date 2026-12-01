@@ -38,7 +38,7 @@ async function fixPastStarts() {
   const today = sync.todayIn(); let n = 0;
   for (const u of await db.allUsers()) for (const c of await db.listClients(u.fb_id)) {
     const lines = (c.plan && c.plan.lines) || []; if (!lines.some((l) => l.auto && l.start && l.start < today)) continue;
-    const next = lines.map((l) => { if (!l.auto || !l.start || l.start >= today) return l; const end = sync.addDays(l.start, Math.max(1, Number(l.days) || 1) - 1); n++; return { ...l, start: today, days: Math.max(1, Math.round((Date.parse(end) - Date.parse(today)) / 864e5) + 1) }; });
+    const next = lines.map((l) => { if (!l.auto || !l.start || l.start >= today) return l; const end = sync.addDays(l.start, Math.max(1, Number(l.days) || 1)); n++; return { ...l, start: today, days: Math.max(1, Math.round((Date.parse(end) - Date.parse(today)) / 864e5)) }; });
     await db.updateClient(u.fb_id, c.id, { plan: { ...c.plan, lines: next } });
   }
   return n;

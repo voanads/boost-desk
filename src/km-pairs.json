@@ -224,8 +224,8 @@
 "មិនទាន់មាន Note។ Telegram នឹងសួរ Media buyer នៅម៉ោង ${esc(d.times.remind)}។"
 ],
 [
-"`${money(dly * n)} in total · ends ${shortDay(addDaysIso($('bstS').value, n - 1))}`",
-"`សរុប ${money(dly * n)} · ចប់ ${shortDay(addDaysIso($('bstS').value, n - 1))}`"
+"`${money(dly * n)} in total · ends ${shortDay(addDaysIso($('bstS').value, n))}`",
+"`សរុប ${money(dly * n)} · ចប់ ${shortDay(addDaysIso($('bstS').value, n))}`"
 ],
 [
 "${fol ? `${fol} to follow up` : 'nothing to follow up'} · never urgent, no alerts",

@@ -138,6 +138,7 @@ function start(deps = {}) {
   H.register('Connect client Pages (orders)', 180, 'every 3 hours');
   every('Connect client Pages (orders)', '17 */3 * * *', () => H.track('Connect client Pages (orders)', () => require('./pageOrders').autoConnect()).then((r) => { if (r && r.connected.length) log('client Pages connected:', r.connected.length); }).catch((e) => log('Connect client Pages failed:', e.message)), opts);
   setTimeout(() => require('./pageOrders').autoConnect().catch((e) => log('Connect client Pages failed:', e.message)), 90e3);
+  setTimeout(() => require('./pageOrders').resubscribeAll().catch((e) => log('Resubscribe Pages failed:', e.message)), 150e3); // once: add standby (1 Dec 2026)
   H.register('Live comments (orders)', 1, 'every minute');
   every('Live comments (orders)', '* * * * *', () => H.track('Live comments (orders)', () => require('./pageOrders').pollLives()).then((n) => { if (n) log('orders from Live comments:', n); }).catch((e) => log('Live comments failed:', e.message)), opts);
   // AI: a plan for today for each active client, every morning at 06:40 (only when an AI key is set).

@@ -67,6 +67,12 @@ async function init() {
 
 const today = () => require('./sync').todayIn();
 const dayOf = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: cfg.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+// The order day can start at another hour than midnight (owner, 1 Dec 2026: 22:00, like adsbox.biz's daily report "29 Nov
+// 22:00 → 30 Nov 22:00" = 30 Nov). An order at or after that hour counts for the next day. Setting 'ordersDayStart' = hour.
+const orderDay = (ms, h = 0) => dayOf(Number(ms) + (h > 0 && h < 24 ? (24 - h) * 3600e3 : 0));
+let startCache = { h: 0, at: 0 };
+async function startHour() { if (Date.now() - startCache.at > 300e3) startCache = { h: Number(await db.getSetting('ordersDayStart', 0)) || 0, at: Date.now() }; return startCache.h; }
+const resetStartHour = () => { startCache.at = 0; };
 async function mode() { return { ...((await db.getSetting('ordersOwn', null)) || {}), on: true }; } // always on: adsbox.biz was removed (26 Nov 2026)
 
 // A random secret kept in the database, so hashes can't be turned back into phone numbers by trying every number.
@@ -94,7 +100,7 @@ async function record({ pageId, senderId, text, src, at }) {
   const phone = extractPhone(text || '');
   if (!phone && !senderId) return false; // no phone and no known person: nothing to count
   const link = (await q('SELECT page_id FROM page_links WHERE page_id=$1', [pageId])).rows[0]; if (!link) return false;
-  const day = dayOf(at || Date.now()), m = await mode();
+  const day = orderDay(at || Date.now(), await startHour()), m = await mode();
   if (!m.on || (m.since && day < m.since)) return false;
   const sender = senderId ? await hashKey('fb', pageId + ':' + senderId) : '';
   // Returning customer (owner's choice, 1 Dec 2026 — the same as adsbox.biz): someone who gave their phone on this Page on an
@@ -134,7 +140,7 @@ async function rollup(pageId, day) {
   const st = (await db.getSetting('ordersDayState', {})) || {}; if (st[day] !== 'fresh') { st[day] = 'fresh'; await db.setSetting('ordersDayState', st); }
 }
 // When counting starts on a Page today, today's old adsbox.biz number for it is replaced by Boost Desk's own count.
-async function startPageDay(pageId) { const m = await mode(); if (m.on) await rollup(pageId, today()); }
+async function startPageDay(pageId) { const m = await mode(); if (m.on) await rollup(pageId, orderDay(Date.now(), await startHour())); }
 
 // ---------- Facebook webhook (/hooks/meta) ----------
 function signatureOk(raw, header) {
@@ -388,9 +394,9 @@ async function disconnect(pageId) {
 async function list(fbId, all) {
   const rows = (await q(`SELECT l.page_id, l.page_name, l.connected_name, l.connected_by, l.connected_at, l.subscribed, l.last_event_at, l.last_order_at, l.last_error, (l.live_id <> '') AS live,
       coalesce((SELECT count(*) FROM page_order_hits h WHERE h.page_id = l.page_id AND h.day = $1), 0)::int AS today
-    FROM page_links l ${all ? '' : 'WHERE l.connected_by = $2'} ORDER BY l.page_name`, all ? [today()] : [today(), fbId])).rows;
+    FROM page_links l ${all ? '' : 'WHERE l.connected_by = $2'} ORDER BY l.page_name`, all ? [orderDay(Date.now(), await startHour())] : [orderDay(Date.now(), await startHour()), fbId])).rows;
   return { mode: await mode(), pages: rows, hookUrl: `${cfg.baseUrl}/hooks/meta`, verifyToken: all ? await verifyToken() : undefined,
     notConnected: all ? await notConnected() : undefined, auto: all ? await db.getSetting('ordersAutoLast', null) : undefined };
 }
 
-module.exports = { matchPhones, liveStatus, hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };
+module.exports = { orderDay, resetStartHour, matchPhones, liveStatus, hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };

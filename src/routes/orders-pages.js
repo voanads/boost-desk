@@ -22,6 +22,12 @@ module.exports = function mountOrdersPages(app, api, deps) {
     const b = req.body || {}; if (!Array.isArray(b.phones) || !isDay(b.from) || !isDay(b.to)) return res.status(400).json({ error: 'phones, from and to please.' });
     res.json({ found: await pageOrders.matchPhones(b.phones, b.from, b.to) });
   }));
+  // Owner only: the hour the order day starts (0 = midnight; 22 = 22:00 → 22:00 like adsbox.biz's daily report).
+  api.get('/admin/orders-day-start', adminOnly, wrap(async (req, res) => res.json({ hour: Number(await db.getSetting('ordersDayStart', 0)) || 0 })));
+  api.put('/admin/orders-day-start', ownerOnly, wrap(async (req, res) => {
+    const h = parseInt((req.body || {}).hour, 10); if (!(h >= 0 && h <= 23)) return res.status(400).json({ error: 'An hour from 0 to 23.' });
+    await db.setSetting('ordersDayStart', h); pageOrders.resetStartHour(); res.json({ hour: h });
+  }));
   api.delete('/orders/pages/:id', wrap(async (req, res) => {
     if (req.user.buyer) return res.status(403).json({ error: 'Ask your PM.' });
     const id = String(req.params.id || ''); if (!/^\d{5,30}$/.test(id)) return res.status(400).json({ error: 'Pick a Page.' });

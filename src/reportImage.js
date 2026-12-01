@@ -115,11 +115,35 @@ function periodTitle(from, to) {
   return d(from, { day: 'numeric', month: 'short' }) + ' – ' + d(to, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// '20 Nov', or '20 Nov 2025' when the run crosses a year. Day strings are 'YYYY-MM-DD'.
+function shortDay(d, withYear) {
+  return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+}
+// refYear: the report's year; an Ongoing run that began in another year shows its start year.
+function runText(start, end, refYear = '') {
+  if (!start) return null;
+  const yr = (end || refYear || start).slice(0, 4) !== start.slice(0, 4);
+  return { from: shortDay(start, yr), to: end ? shortDay(end, yr) : 'Ongoing' };
+}
+// The total row: earliest start – latest end (Ongoing if any campaign has no end date).
+function overallRun(ads) {
+  const starts = ads.map((a) => a.start).filter(Boolean).sort();
+  if (!starts.length) return [null, null];
+  const open = ads.some((a) => a.start && !a.end);
+  return [starts[0], open ? null : ads.map((a) => a.end).filter(Boolean).sort().pop()];
+}
+async function dateCell(x, y, start, end, txt, refYear, weight = 400) {
+  const r = runText(start, end, refYear);
+  if (!r) return txt(x, y, '—', { size: 15, fill: '#8a8d91' });
+  return txt(x, y, `${r.from} – ${r.to}`, { size: 15, weight, fill: '#1c1e21' });
+}
+
 // Draw the table. Up to 12 ads are listed; the total row always covers every ad.
 async function render({ client, ads, reach }, from, to, { live = false } = {}) {
   const shown = ads.slice(0, 12), more = ads.length - shown.length;
   const thumbs = await Promise.all(shown.map((a) => fetchThumb(a.thumb)));
-  const W = 1200, pad = 28, headH = 96, colH = 46, rowH = 64, totH = 62, footH = more > 0 ? 34 : 14;
+  // W0 is the old 1200px layout; the Start – End column (owner, 1 Dec 2026) adds DW after the Ad column.
+  const W0 = 1200, DW = 180, W = W0 + DW, pad = 28, headH = 96, colH = 46, rowH = 64, totH = 62, footH = more > 0 ? 34 : 14;
   const H = headH + colH + shown.length * rowH + totH + footH + pad;
   const cols = [
     { k: 'ad', label: 'Ad', x: pad + 16, w: 380, align: 'start' },
@@ -128,11 +152,13 @@ async function render({ client, ads, reach }, from, to, { live = false } = {}) {
     { k: 'spend', label: 'Amount spent', x: 850, align: 'end' },
     { k: 'imp', label: 'Impressions', x: 965, align: 'end' },
     { k: 'reach', label: 'Reach', x: 1060, align: 'end' },
-    { k: 'msg', label: 'Messages', x: W - pad - 16, align: 'end' },
+    { k: 'msg', label: 'Messages', x: W0 - pad - 16, align: 'end' },
   ];
   // A Live report shows the comments each ad brought in instead of messages (owner, 20 Nov 2026).
   // Column order asked for: Results, Comments, Cost per result, Amount spent, Impressions, Reach.
-  if (live) { const xs = { res: 570, cpr: 810, spend: 930, imp: 1045, reach: W - pad - 16 }; cols.pop(); for (const c of cols) if (xs[c.k]) c.x = xs[c.k]; cols.splice(2, 0, { k: 'cm', label: 'Comments', x: 675, align: 'end' }); }
+  if (live) { const xs = { res: 570, cpr: 810, spend: 930, imp: 1045, reach: W0 - pad - 16 }; cols.pop(); for (const c of cols) if (xs[c.k]) c.x = xs[c.k]; cols.splice(2, 0, { k: 'cm', label: 'Comments', x: 675, align: 'end' }); }
+  for (const c of cols) if (c.k !== 'ad') c.x += DW;
+  cols.splice(1, 0, { k: 'date', label: 'Start – End', x: live ? 505 : 520, align: 'start' });
   const X = Object.fromEntries(cols.map((c) => [c.k, c.x]));
   const tot = ads.reduce((t, a) => ({ cm: t.cm + (a.comments || 0), spend: t.spend + a.spend, imp: t.imp + a.impressions, msg: t.msg + (a.messages || 0), res: t.res + (a.results || 0), type: !a.results ? t.type : !t.type || t.type === a.resultType ? a.resultType : 'result' }), { cm: 0, spend: 0, imp: 0, msg: 0, res: 0, type: '' });
   const txt = (x, y, s, { size = 17, weight = 400, fill = '#1c1e21', anchor = 'start' } = {}) => svgText(s, x, y, { size, weight, fill, anchor });
@@ -162,6 +188,7 @@ async function render({ client, ads, reach }, from, to, { live = false } = {}) {
       : `<rect x="${pad + 16}" y="${y + 10}" width="44" height="44" rx="8" fill="#e4e6eb"/>`;
     svg += await txt(pad + 72, y + 30, names[i], { size: 16, weight: 600 });
     svg += await txt(pad + 72, y + 51, a.results > 0 ? plural(a.results, a.resultType) : (a.resultType || 'No results yet'), { size: 13, fill: '#65676b' });
+    svg += await dateCell(X.date, y + 38, a.start, a.end, txt, to);
     svg += await txt(X.res, y + 38, a.results > 0 ? int(a.results) : '—', { weight: 600, fill: a.results > 0 ? '#1c1e21' : '#8a8d91', anchor: 'end' });
     svg += await txt(X.cpr, y + 38, cpr != null ? money(cpr) : '—', { fill: cpr != null ? '#1c1e21' : '#8a8d91', anchor: 'end' });
     svg += await txt(X.spend, y + 38, money(a.spend), { weight: 600, anchor: 'end' });
@@ -175,6 +202,7 @@ async function render({ client, ads, reach }, from, to, { live = false } = {}) {
   svg += `<rect x="${pad}" y="${y}" width="${W - 2 * pad}" height="${totH}" fill="#f0edff"/>`;
   svg += await txt(pad + 16, y + 28, `Total · ${ads.length} ad${ads.length === 1 ? '' : 's'}`, { size: 16, weight: 600 });
   svg += await txt(pad + 16, y + 48, tot.res ? plural(tot.res, tot.type || 'result') : '', { size: 13, fill: '#65676b' });
+  svg += await dateCell(X.date, y + 38, ...overallRun(ads), txt, to, 600);
   svg += await txt(X.res, y + 38, tot.res ? int(tot.res) : '—', { weight: 600, anchor: 'end' });
   svg += await txt(X.cpr, y + 38, tot.res ? money(tot.spend / tot.res) : '—', { weight: 600, anchor: 'end' });
   svg += await txt(X.spend, y + 38, money(tot.spend), { weight: 600, fill: '#2563EB', anchor: 'end', size: 18 });
@@ -185,7 +213,7 @@ async function render({ client, ads, reach }, from, to, { live = false } = {}) {
   y += totH;
   if (more > 0) svg += await txt(pad + 16, y + 24, `+ ${more} more ad${more === 1 ? '' : 's'} included in the total`, { size: 13, fill: '#65676b' });
   svg += '</svg>';
-  const png = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' }, fitTo: { mode: 'width', value: 1800 } }).render().asPng();
+  const png = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' }, fitTo: { mode: 'width', value: Math.round(W * 1.5) } }).render().asPng();
   return png;
 }
 
@@ -197,4 +225,4 @@ async function clientReportImage(user, clientId, from, to, kind = '', parts = nu
   return render(data, from, to, { live: !!data.live });
 }
 
-module.exports = { clientReportImage, render, clientCampaigns };
+module.exports = { clientReportImage, render, clientCampaigns, runText, overallRun };

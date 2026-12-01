@@ -76,6 +76,17 @@ module.exports = function mountAdminPanel(app, api, deps) {
     await db.setSetting('invoiceSeq', n); console.log(`[invoice-seq] ${req.user.name} set the last invoice number to ${n}`);
     res.json({ last: n, next });
   }));
+  // Owner only (1 Dec 2026): give the invoices not sent to the client yet (and not paid) the next running numbers, in date
+  // order, so the numbers run in order. Sent invoices keep theirs: the client already has that number. dry: only show the plan.
+  api.post('/admin/renumber-unsent', ownerOnly, wrap(async (req, res) => {
+    const rows = (await db.pool.query(`SELECT owner, id, number, to_char(date,'YYYY-MM-DD') AS date FROM invoices WHERE sent_at IS NULL AND paid_at IS NULL ORDER BY date, id`)).rows;
+    let seq = Number(await db.getSetting('invoiceSeq', 0)) || 0; const plan = [];
+    for (const r of rows) { let next; do { seq++; next = `IN${r.date.slice(2, 4)}-${String(seq).padStart(4, '0')}`; } while (await db.invoiceNumberUsed(next)); plan.push({ owner: r.owner, id: r.id, date: r.date, from: r.number, to: next }); }
+    if ((req.body || {}).dry !== false) return res.json({ dry: true, plan });
+    for (const p of plan) await db.renumberInvoice(p.owner, p.id, p.to);
+    console.log(`[renumber-unsent] ${req.user.name}: ${plan.length} invoices`);
+    res.json({ done: true, plan });
+  }));
   api.get('/admin/health', adminOnly, wrap(async (req, res) => {
     const items = [], now = Date.now(), day = 864e5, today = sync.todayIn();
     const add = (level, area, title, detail, action) => items.push({ level, area, title, detail, action: action || null });

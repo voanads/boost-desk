@@ -90,6 +90,7 @@ async function forEachAdmin(job, label) {
     try { await job(user); } catch (e) {
       log(`${label} failed for ${user.name}:`, e.message);
       await noteRun(user.fb_id, { why: label, error: e.message }).catch(() => {});
+      await require('./loginAlert').maybeAlert(user, e.message, sync.todayIn()).catch((x) => log('login alert failed:', x.message));
     }
   }
 }

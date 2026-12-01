@@ -142,6 +142,18 @@ function stat(k) {
     for (const [day, v] of Object.entries(hookStats)) { all[day] = { ...(all[day] || {}) }; for (const [x, c] of Object.entries(v)) all[day][x] = (all[day][x] || 0) + c; delete hookStats[day]; }
     for (const day of Object.keys(all).sort().slice(0, -14)) delete all[day]; await db.setSetting('ordersHookStats', all); } catch (_) {} }, 120e3);
 }
+// Admin check against another order list (e.g. adsbox.biz's report): which of these phones Boost Desk counted, on which
+// Page and day. Phones are only hashed and compared, never stored or returned.
+async function matchPhones(phones, from, to) {
+  const out = [];
+  for (const raw of phones.slice(0, 500)) {
+    const ph = require('./orderDetect').normalizePhone(String(raw)); if (!ph) { out.push(null); continue; }
+    const k = await hashKey('phone', ph);
+    out.push((await q(`SELECT page_id, day::text AS day, src, first_at FROM page_order_hits WHERE cust_key=$1 AND day BETWEEN $2 AND $3 ORDER BY first_at`, [k, from, to])).rows
+      .map((r) => ({ page: r.page_id, day: r.day, src: r.src, at: new Intl.DateTimeFormat('en-GB', { timeZone: cfg.tz, hour: '2-digit', minute: '2-digit' }).format(r.first_at) })));
+  }
+  return out;
+}
 // Admin check (times and source only, never customer data): every order counted on one Page on one day.
 async function hits(pageId, day) {
   return (await q(`SELECT first_at, src FROM page_order_hits WHERE page_id=$1 AND day=$2 ORDER BY first_at`, [String(pageId), day])).rows
@@ -373,4 +385,4 @@ async function list(fbId, all) {
     notConnected: all ? await notConnected() : undefined, auto: all ? await db.getSetting('ordersAutoLast', null) : undefined };
 }
 
-module.exports = { liveStatus, hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };
+module.exports = { matchPhones, liveStatus, hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };

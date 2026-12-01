@@ -12,6 +12,7 @@ const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Number(n) || 0).toLocaleStr
 // ---------- today's to-do ----------
 // /todo, /clients-status and /handoff all ask for this when a page opens: calls at the same moment share one run.
 const todo = (user) => require('./shared').shared(`todo|${user.fb_id}|${user.name}`, () => todoNow(user));
+const OVERPLAN_ON = false; // "spend over the Boost plan" alert (owner turned it off, 1 Dec 2026)
 async function todoNow(user) {
   const owner = user.fb_id, today = sync.todayIn();
   const clients = (await db.listClients(owner)).filter((c) => !c.archived);
@@ -61,7 +62,8 @@ async function todoNow(user) {
     const P = require('./plan');
     for (const c of clients.filter((x) => x.plan && x.plan.lines && x.plan.lines.length)) {
       const p = await P.progress(owner, c, today);
-      if (p && p.started && p.spent > p.budget * 1.02) items.push({ kind: 'plan', level: 'warn', clientId: c.id, title: `${c.name} ចំណាយ Boost Post លើសផែនការ`, detail: `${money(p.spent)} / ${money(p.budget)} តាមផែនការ · លើស ${money(p.spent - p.budget)} · សូមពិនិត្យ ឬផ្អាក Boost`, action: 'client' });
+      // Owner, 1 Dec 2026: the "spend over the Boost plan" alert is off — plans are not used well yet, so it was mostly noise.
+      if (OVERPLAN_ON && p && p.started && p.spent > p.budget * 1.02) items.push({ kind: 'plan', level: 'warn', clientId: c.id, title: `${c.name} ចំណាយ Boost Post លើសផែនការ`, detail: `${money(p.spent)} / ${money(p.budget)} តាមផែនការ · លើស ${money(p.spent - p.budget)} · សូមពិនិត្យ ឬផ្អាក Boost`, action: 'client' });
     }
   } catch (_) {}
   return { today, items, tips: await suggestions(owner, clients, today) };

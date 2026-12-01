@@ -98,8 +98,10 @@ async function record({ pageId, senderId, text, src, at }) {
   if (!m.on || (m.since && day < m.since)) return false;
   const sender = senderId ? await hashKey('fb', pageId + ':' + senderId) : '';
   // Returning customer (owner's choice, 1 Dec 2026 — the same as adsbox.biz): someone who gave their phone on this Page on an
-  // earlier day and writes again today is today's order too, even without typing the phone again.
+  // earlier day and writes again today is today's order too, without typing the phone again — but only when the message
+  // shows they are buying (orderDetect.isBuying); a question, a photo or a sticker alone is not an order.
   let cust = phone ? await hashKey('phone', phone) : '';
+  if (!cust && !require('./orderDetect').isBuying(text)) return false; // a returning customer only counts when buying
   if (!cust) { const k = (await q('SELECT cust_key FROM page_order_hits WHERE page_id=$1 AND sender_key=$2 AND day < $3 ORDER BY day DESC LIMIT 1', [pageId, sender, day])).rows[0]; if (!k) return false; cust = k.cust_key; }
   // Same Facebook person already ordered on this Page today (maybe with another phone) → still one order.
   if (sender && (await q('SELECT 1 FROM page_order_hits WHERE page_id=$1 AND day=$2 AND sender_key=$3 LIMIT 1', [pageId, day, sender])).rowCount) return false;
@@ -172,7 +174,7 @@ async function handleHook(body) {
     const pageId = String(e.id || '');
     if (pageId) await q('UPDATE page_links SET last_event_at=now() WHERE page_id=$1', [pageId]).catch(() => {});
     for (const [kind, list] of [['messaging', e.messaging], ['standby', e.standby]]) for (const m of list || []) {
-      if (!m.message || m.message.is_echo) continue; // a photo or sticker from a returning customer counts too
+      if (!m.message || m.message.is_echo || !m.message.text) continue;
       stat(kind);
       if (await record({ pageId: (m.recipient && m.recipient.id) || pageId, senderId: m.sender && m.sender.id, text: m.message.text || '', src: 'messenger', at: m.timestamp })) { n++; stat(kind + 'Orders'); }
     }

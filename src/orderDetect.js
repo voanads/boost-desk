@@ -42,4 +42,20 @@ function extractPhone(text) {
   return null;
 }
 
-module.exports = { normalizeDigits, normalizePhone, extractPhone };
+// A returning customer counts as an order only when the message shows they are buying (owner, 1 Dec 2026): an order word,
+// a quantity, a product code, or where to send it. A question ("ប៉ុន្មាន?", "មានទេ?"), a photo or a sticker alone does not.
+const BUY = [
+  /យក|ទិញ|ក[ុម]*ម៉ង់|ម៉ង់|បញ្ជាទិញ|ចង់បាន|ថែម|ដដែល|ដូចមុន|ដូចលើកមុន|ផ្ញើមក|ផ្ញើឲ្យ|ផ្ញើអោយ|ផ្ញើទៅ|ដឹកមក|ដឹកទៅ|បង់ប្រាក់|ផ្ទេរ|វេរ/,
+  /វី?រ[ៈះ]?\s*ប៊ុន\s*ថាំ|វិរៈ|J\s*&\s*T|JNT|ខេត្ត|ស្រុក|ភូមិ|ឃុំ|សង្កាត់|ផ្លូវ\s*\d|ផ្ទះលេខ|ទីតាំង/i,
+  /\b(order|buy|cf|confirm)\b/i,
+  /\d+\s*(ដប|ឈុត|កញ្ចប់|ប្រអប់|គីឡូ|kg|ដុំ|ចាន|កែវ|អាវ|ខោ|គូ|ផ្លែ|កំប៉ុង|pcs|set)/i,
+  /(^|\s)[A-Za-z]{1,2}\s?\d{1,3}(\s|$)/, // a product code from the Live: F1, A12, B 3
+];
+const ASK = /[?？]\s*$|ប៉ុន្មាន\s*[?？]?\s*$|មានទេ|អត់ទេ|ឬទេ|ម៉េច|យ៉ាងម៉េច|ណាខ្លះ/;
+function isBuying(text) {
+  const t = normalizeDigits(text || '').trim(); if (!t) return false;
+  if (!BUY.some((re) => re.test(t))) return false;
+  return !(ASK.test(t) && !/យក|ទិញ|ក[ុម]*ម៉ង់|ម៉ង់/.test(t)); // "a question with no order word" is still a question
+}
+
+module.exports = { normalizeDigits, normalizePhone, extractPhone, isBuying };

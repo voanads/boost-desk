@@ -67,6 +67,15 @@ module.exports = function mountAdminPanel(app, api, deps) {
     await require('../plan').send(hit.owner, hit.c, { testChat: String(ch.id) });
     res.json({ ok: true, client: hit.c.name, posts: hit.c.plan.lines.length });
   }));
+  // Owner only: the last invoice number used (the next one follows it). For a number given outside Boost Desk.
+  api.get('/admin/invoice-seq', ownerOnly, wrap(async (req, res) => res.json({ last: Number(await db.getSetting('invoiceSeq', 0)) || 0 })));
+  api.put('/admin/invoice-seq', ownerOnly, wrap(async (req, res) => {
+    const n = parseInt((req.body || {}).last, 10); if (!(n >= 0 && n < 1e7)) return res.status(400).json({ error: 'Give the last invoice number used.' });
+    const next = `IN${String(require('../sync').todayIn()).slice(2, 4)}-${String(n + 1).padStart(4, '0')}`;
+    if (await db.invoiceNumberUsed(next)) return res.status(409).json({ error: `${next} is already used — pick a higher number.` });
+    await db.setSetting('invoiceSeq', n); console.log(`[invoice-seq] ${req.user.name} set the last invoice number to ${n}`);
+    res.json({ last: n, next });
+  }));
   api.get('/admin/health', adminOnly, wrap(async (req, res) => {
     const items = [], now = Date.now(), day = 864e5, today = sync.todayIn();
     const add = (level, area, title, detail, action) => items.push({ level, area, title, detail, action: action || null });

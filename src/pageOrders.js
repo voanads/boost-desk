@@ -21,7 +21,10 @@ const { extractPhone } = require('./orderDetect');
 const q = (text, params) => db.pool.query(text, params);
 const GRAPH = `https://graph.facebook.com/${cfg.graphVersion}`;
 const PAGE_SCOPES = 'pages_show_list,pages_messaging,pages_read_engagement,pages_manage_metadata,pages_read_user_content,business_management';
-const FIELDS = 'messages,feed';
+const FIELDS = 'messages,feed,standby';
+// When another app (adsbox.biz's chatbot, a Page inbox tool…) has control of a Messenger chat, Facebook sends this app the
+// customer's messages as "standby" instead of "messaging" — they were not counted before (1 Dec 2026: RD Page 53 vs 61).
+const FIELDS_OLD = 'messages,feed';
 
 async function init() {
   await q(`
@@ -131,20 +134,35 @@ function signatureOk(raw, header) {
   const want = 'sha256=' + crypto.createHmac('sha256', cfg.fbAppSecret).update(raw).digest('hex');
   return want.length === String(header).length && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(String(header)));
 }
+// Webhook counts per day (in memory, saved every few minutes): how many customer messages came as messaging / standby.
+const hookStats = {}; let statTimer = null;
+function stat(k) {
+  const d = dayOf(Date.now()); (hookStats[d] = hookStats[d] || {})[k] = (hookStats[d][k] || 0) + 1;
+  if (!statTimer) statTimer = setTimeout(async () => { statTimer = null; try { const all = (await db.getSetting('ordersHookStats', {})) || {};
+    for (const [day, v] of Object.entries(hookStats)) { all[day] = { ...(all[day] || {}) }; for (const [x, c] of Object.entries(v)) all[day][x] = (all[day][x] || 0) + c; delete hookStats[day]; }
+    for (const day of Object.keys(all).sort().slice(0, -14)) delete all[day]; await db.setSetting('ordersHookStats', all); } catch (_) {} }, 120e3);
+}
+// Admin check (times and source only, never customer data): every order counted on one Page on one day.
+async function hits(pageId, day) {
+  return (await q(`SELECT first_at, src FROM page_order_hits WHERE page_id=$1 AND day=$2 ORDER BY first_at`, [String(pageId), day])).rows
+    .map((r) => ({ at: new Intl.DateTimeFormat('en-GB', { timeZone: cfg.tz, hour: '2-digit', minute: '2-digit' }).format(r.first_at), src: r.src }));
+}
 async function handleHook(body) {
   if (!body || body.object !== 'page') return 0;
   let n = 0;
   for (const e of body.entry || []) {
     const pageId = String(e.id || '');
     if (pageId) await q('UPDATE page_links SET last_event_at=now() WHERE page_id=$1', [pageId]).catch(() => {});
-    for (const m of e.messaging || []) {
+    for (const [kind, list] of [['messaging', e.messaging], ['standby', e.standby]]) for (const m of list || []) {
       if (!m.message || m.message.is_echo || !m.message.text) continue;
-      if (await record({ pageId: (m.recipient && m.recipient.id) || pageId, senderId: m.sender && m.sender.id, text: m.message.text, src: 'messenger', at: m.timestamp })) n++;
+      stat(kind);
+      if (await record({ pageId: (m.recipient && m.recipient.id) || pageId, senderId: m.sender && m.sender.id, text: m.message.text, src: 'messenger', at: m.timestamp })) { n++; stat(kind + 'Orders'); }
     }
     for (const c of e.changes || []) {
       const v = c.value || {};
       if (c.field !== 'feed' || v.item !== 'comment' || v.verb !== 'add' || !v.message) continue;
-      if (await record({ pageId, senderId: v.from && v.from.id, text: v.message, src: 'comment', at: v.created_time ? Number(v.created_time) * 1000 : Date.now() })) n++;
+      stat('comments');
+      if (await record({ pageId, senderId: v.from && v.from.id, text: v.message, src: 'comment', at: v.created_time ? Number(v.created_time) * 1000 : Date.now() })) { n++; stat('commentOrders'); }
     }
   }
   return n;
@@ -206,6 +224,22 @@ async function del(path, token) {
   const res = await fetch(`${GRAPH}${path}?access_token=${encodeURIComponent(token)}&appsecret_proof=${crypto.createHmac('sha256', cfg.fbAppSecret).update(token).digest('hex')}`, { method: 'DELETE' });
   return res.ok;
 }
+// standby needs the field ticked for this app on Meta; if Facebook refuses it, the Page is still subscribed without it.
+async function subscribe(pageId, token) {
+  try { await post(`/${pageId}/subscribed_apps`, { subscribed_fields: FIELDS }, token); return 'standby'; }
+  catch (e) { await post(`/${pageId}/subscribed_apps`, { subscribed_fields: FIELDS_OLD }, token); return 'old'; }
+}
+// Once: subscribe the Pages connected before standby was added to it too.
+async function resubscribeAll() {
+  if ((await db.getSetting('pageFieldsV', 0)) >= 2) return null;
+  const out = { standby: 0, old: 0, failed: 0 };
+  for (const p of (await q('SELECT page_id, token_enc FROM page_links WHERE subscribed')).rows) {
+    try { out[await subscribe(p.page_id, decrypt(p.token_enc))]++; } catch (_) { out.failed++; }
+  }
+  await db.setSetting('pageFieldsV', 2); await db.setSetting('pageFieldsResult', { ...out, at: new Date().toISOString() });
+  console.log('[own orders] resubscribed Pages:', JSON.stringify(out));
+  return out;
+}
 // After the person allowed the Page permissions: every Page they manage is saved and subscribed.
 async function connectFromUserToken(userToken, person) {
   const granted = ((await meta.get('/me/permissions', {}, userToken)).data || []).filter((p) => p.status === 'granted').map((p) => p.permission);
@@ -230,7 +264,7 @@ async function myPages(userToken) {
 }
 async function savePage(p, person) {
   let subscribed = false, error = '';
-  try { await post(`/${p.id}/subscribed_apps`, { subscribed_fields: FIELDS }, p.access_token); subscribed = true; } catch (e) { error = e.message; }
+  try { await subscribe(p.id, p.access_token); subscribed = true; } catch (e) { error = e.message; }
   await q(`INSERT INTO page_links (page_id, page_name, token_enc, connected_by, connected_name, connected_at, subscribed, last_error)
            VALUES ($1,$2,$3,$4,$5,now(),$6,$7)
            ON CONFLICT (page_id) DO UPDATE SET page_name=$2, token_enc=$3, connected_by=$4, connected_name=$5, connected_at=now(), subscribed=$6, last_error=$7`,
@@ -310,4 +344,4 @@ async function list(fbId, all) {
     notConnected: all ? await notConnected() : undefined, auto: all ? await db.getSetting('ordersAutoLast', null) : undefined };
 }
 
-module.exports = { autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };
+module.exports = { hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };

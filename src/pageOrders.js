@@ -4,7 +4,8 @@
 // token encrypted and subscribes the Page to this app, so Facebook sends every new Messenger message and comment to
 // /hooks/meta. During a Live, the Live's comments are also read every minute (Facebook does not always send those).
 //
-// Rule (same as adsbox.biz): no phone = no order. One order per customer per Page per calendar day (Phnom Penh time):
+// Rule (same as adsbox.biz): a phone in the message or comment = an order; since 1 Dec 2026 a returning customer (gave
+// their phone on this Page on an earlier day) who writes again is an order too, without typing it again. One order per customer per Page per calendar day (Phnom Penh time):
 // the same Facebook person, or the same phone, on the same day is one order; tomorrow is a new order.
 //
 // Only counts are kept. Never names, phones, addresses or message text: a customer is stored as a keyed hash of their
@@ -89,12 +90,17 @@ const dirty = new Set(); let flushTimer = null;
 // One message or comment. Returns true when it became a new order.
 async function record({ pageId, senderId, text, src, at }) {
   pageId = String(pageId || ''); senderId = String(senderId || '');
-  if (!pageId || !text || (senderId && senderId === pageId)) return false; // the Page's own replies never count
-  const phone = extractPhone(text); if (!phone) return false;
+  if (!pageId || (senderId && senderId === pageId)) return false; // the Page's own replies never count
+  const phone = extractPhone(text || '');
+  if (!phone && !senderId) return false; // no phone and no known person: nothing to count
   const link = (await q('SELECT page_id FROM page_links WHERE page_id=$1', [pageId])).rows[0]; if (!link) return false;
   const day = dayOf(at || Date.now()), m = await mode();
   if (!m.on || (m.since && day < m.since)) return false;
-  const cust = await hashKey('phone', phone), sender = senderId ? await hashKey('fb', pageId + ':' + senderId) : '';
+  const sender = senderId ? await hashKey('fb', pageId + ':' + senderId) : '';
+  // Returning customer (owner's choice, 1 Dec 2026 — the same as adsbox.biz): someone who gave their phone on this Page on an
+  // earlier day and writes again today is today's order too, even without typing the phone again.
+  let cust = phone ? await hashKey('phone', phone) : '';
+  if (!cust) { const k = (await q('SELECT cust_key FROM page_order_hits WHERE page_id=$1 AND sender_key=$2 AND day < $3 ORDER BY day DESC LIMIT 1', [pageId, sender, day])).rows[0]; if (!k) return false; cust = k.cust_key; }
   // Same Facebook person already ordered on this Page today (maybe with another phone) → still one order.
   if (sender && (await q('SELECT 1 FROM page_order_hits WHERE page_id=$1 AND day=$2 AND sender_key=$3 LIMIT 1', [pageId, day, sender])).rowCount) return false;
   const ins = await q(`INSERT INTO page_order_hits (page_id, day, cust_key, sender_key, src) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, [pageId, day, cust, sender, src === 'comment' ? 'comment' : 'messenger']);
@@ -166,15 +172,15 @@ async function handleHook(body) {
     const pageId = String(e.id || '');
     if (pageId) await q('UPDATE page_links SET last_event_at=now() WHERE page_id=$1', [pageId]).catch(() => {});
     for (const [kind, list] of [['messaging', e.messaging], ['standby', e.standby]]) for (const m of list || []) {
-      if (!m.message || m.message.is_echo || !m.message.text) continue;
+      if (!m.message || m.message.is_echo) continue; // a photo or sticker from a returning customer counts too
       stat(kind);
-      if (await record({ pageId: (m.recipient && m.recipient.id) || pageId, senderId: m.sender && m.sender.id, text: m.message.text, src: 'messenger', at: m.timestamp })) { n++; stat(kind + 'Orders'); }
+      if (await record({ pageId: (m.recipient && m.recipient.id) || pageId, senderId: m.sender && m.sender.id, text: m.message.text || '', src: 'messenger', at: m.timestamp })) { n++; stat(kind + 'Orders'); }
     }
     for (const c of e.changes || []) {
       const v = c.value || {};
-      if (c.field !== 'feed' || v.item !== 'comment' || v.verb !== 'add' || !v.message) continue;
+      if (c.field !== 'feed' || v.item !== 'comment' || v.verb !== 'add') continue;
       stat('comments');
-      if (await record({ pageId, senderId: v.from && v.from.id, text: v.message, src: 'comment', at: v.created_time ? Number(v.created_time) * 1000 : Date.now() })) { n++; stat('commentOrders'); }
+      if (await record({ pageId, senderId: v.from && v.from.id, text: v.message || '', src: 'comment', at: v.created_time ? Number(v.created_time) * 1000 : Date.now() })) { n++; stat('commentOrders'); }
     }
   }
   return n;

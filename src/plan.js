@@ -51,7 +51,7 @@ function totals(plan) {
   const budget = round2(lines.reduce((t, l) => t + l.daily * l.days, 0));
   const rate = plan && plan.tax ? sync.TAX_RATE : 0, tax = round2(budget * rate / 100);
   const starts = lines.map((l) => l.start).filter(isDay).sort();
-  const ends = lines.filter((l) => isDay(l.start)).map((l) => addDays(l.start, l.days - 1)).sort();
+  const ends = lines.filter((l) => isDay(l.start)).map((l) => addDays(l.start, l.days)).sort();
   return { budget, rate, tax, total: round2(budget + tax), from: starts[0] || '', to: ends[ends.length - 1] || '' };
 }
 
@@ -69,7 +69,7 @@ async function progress(owner, c, today = sync.todayIn()) {
 // One post's line of the plan: "1. name / $10/day × 7 days = $70 (from 1 Nov) / 🔗 link".
 function lineText(l, i, km, team) {
   const name = unent(l.post || '').replace(/&amp;/g, '&') || (km ? `Post ទី${i + 1}` : `Post ${i + 1}`);
-  const end = l.start ? addDays(l.start, Math.max(1, Number(l.days) || 1) - 1) : '';
+  const end = l.start ? addDays(l.start, Math.max(1, Number(l.days) || 1)) : '';
   const when = l.start ? (km ? ` (${dayTxt(l.start, true)} – ${dayTxt(end, true)})` : ` (${dayTxt(l.start)} – ${dayTxt(end)})`) : '';
   const link = [l.link, ...(l.extra || []).map((x) => x.link)].filter(Boolean).map((u) => `\n    🔗 ${u}`).join('')
     + (team && l.account ? `\n    💳 ${l.accountName || l.account}` : '');

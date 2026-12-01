@@ -397,6 +397,15 @@ async function plansCatchUp(log = () => {}) {
   if (last.day === today && (last.done || (last.tries || 0) >= PLAN_TRIES)) return 0;
   return morningPlans(log, { reason: 'catch-up' });
 }
+// Owner check after a new key (1 Dec 2026): one tiny request, then today's plans may try again at the next catch-up.
+async function testKey() {
+  const c = await keyConfig(); if (!c.key) throw Object.assign(new Error('No AI key is saved.'), { status: 400 });
+  const msgs = [{ role: 'user', content: 'Reply with the word OK.' }];
+  const r = c.provider === 'gemini' ? await callGemini(c.key, 'Test.', msgs, MODEL_FOR('gemini'), 8) : await callClaude(c.key, 'Test.', msgs, 8);
+  const last = (await db.getSetting(PLANS_KEY, null)) || {};
+  if (last.day === sync.todayIn() && !last.done) await db.setSetting(PLANS_KEY, { ...last, tries: 0 });
+  return { ok: true, provider: c.provider, reply: String((r && r.text) || '').slice(0, 20) };
+}
 const plansStatus = async () => (await db.getSetting(PLANS_KEY, null)) || null;
 
 
@@ -542,4 +551,4 @@ async function menuSuggest(ownerId, { kpis = [], menu = [], role = 'pm', lang = 
   return result;
 }
 
-module.exports = { noCredit, creditOut, usedToday, DAILY_LIMIT, publicConfig, saveKey, clientAdvice, adDoctorAI, askAI, plansCatchUp, plansStatus, clientData, dailyPlan, workbook, saveWorkbook, morningPlans, kpiSuggest, menuSuggest, weeklyStrategy, weeklyPlans, weeklyPick, setWeeklyPick, saveWeeklyText, weeklyMessage, weekRange, splitWeekly };
+module.exports = { testKey, noCredit, creditOut, usedToday, DAILY_LIMIT, publicConfig, saveKey, clientAdvice, adDoctorAI, askAI, plansCatchUp, plansStatus, clientData, dailyPlan, workbook, saveWorkbook, morningPlans, kpiSuggest, menuSuggest, weeklyStrategy, weeklyPlans, weeklyPick, setWeeklyPick, saveWeeklyText, weeklyMessage, weekRange, splitWeekly };

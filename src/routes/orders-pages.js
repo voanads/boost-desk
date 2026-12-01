@@ -18,6 +18,10 @@ module.exports = function mountOrdersPages(app, api, deps) {
     if (!/^\d{5,30}$/.test(page) || !isDay(day)) return res.status(400).json({ error: 'page and day please.' });
     res.json({ hits: await pageOrders.hits(page, day), live: pageOrders.liveStatus(), hookStats: await db.getSetting('ordersHookStats', {}), fields: await db.getSetting('pageFieldsResult', null) });
   }));
+  api.post('/admin/order-match', adminOnly, wrap(async (req, res) => {
+    const b = req.body || {}; if (!Array.isArray(b.phones) || !isDay(b.from) || !isDay(b.to)) return res.status(400).json({ error: 'phones, from and to please.' });
+    res.json({ found: await pageOrders.matchPhones(b.phones, b.from, b.to) });
+  }));
   api.delete('/orders/pages/:id', wrap(async (req, res) => {
     if (req.user.buyer) return res.status(403).json({ error: 'Ask your PM.' });
     const id = String(req.params.id || ''); if (!/^\d{5,30}$/.test(id)) return res.status(400).json({ error: 'Pick a Page.' });

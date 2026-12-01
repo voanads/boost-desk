@@ -126,10 +126,11 @@ async function unsend(owner, c) {
 }
 // text: the message as the PM edited it before sending — sent instead of the one Boost Desk writes.
 // replace: delete the plan sent last time first, so the client only sees the new one.
-async function send(owner, c, { to = 'client', lang, topic = '', only = null, text: edited = '', replace = false } = {}) {
+async function send(owner, c, { to = 'client', lang, topic = '', only = null, text: edited = '', replace = false, testChat = '' } = {}) {
+  if (testChat) to = 'test'; // a test send to one person's own Telegram: nothing is saved as sent
   let full = c.plan; const sub = subset(full, only), track = to === 'client' ? [] : null; c = { ...c, plan: sub.plan };
   if (!totals(c.plan).budget) throw new Error('Add at least one post with a daily budget first.');
-  let chat = to === 'team' ? cfg.telegramChatId : c.telegram;
+  let chat = to === 'test' ? String(testChat) : to === 'team' ? cfg.telegramChatId : c.telegram;
   if (to === 'client' && topic) {
     const group = String(c.telegram || '').split(':')[0];
     if (!/^-?\d+:\d+$/.test(topic) || topic.split(':')[0] !== group) throw new Error('That topic is not in this client\'s group.');

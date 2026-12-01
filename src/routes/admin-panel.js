@@ -54,6 +54,19 @@ module.exports = function mountAdminPanel(app, api, deps) {
     console.log(`[send-pm] ${req.user.name} → ${to} (${text.length} chars)`);
     res.json({ ok: true });
   }));
+  // Owner only: send a client's boost plan, exactly as the client would get it, to one team member's own Telegram (a test).
+  // body: { to: fbId of the person, name: client name (or clientId + owner) }. Nothing is marked as sent.
+  api.post('/admin/plan-test', ownerOnly, wrap(async (req, res) => {
+    const b = req.body || {}, to = String(b.to || ''), nm = String(b.name || '').trim().toLowerCase();
+    const ch = await db.getUserSetting(to, 'tgChat', null); if (!ch || !ch.id) return res.status(409).json({ error: 'This person has not linked Telegram.' });
+    let hit = null;
+    for (const u of await db.allUsers()) { if (b.owner && u.fb_id !== String(b.owner)) continue;
+      for (const c of await db.listClients(u.fb_id)) if ((b.clientId ? c.id === Number(b.clientId) : String(c.name).trim().toLowerCase() === nm) && c.plan && (c.plan.lines || []).length) { hit = { owner: u.fb_id, c }; break; }
+      if (hit) break; }
+    if (!hit) return res.status(404).json({ error: 'No client with a boost plan by that name.' });
+    await require('../plan').send(hit.owner, hit.c, { testChat: String(ch.id) });
+    res.json({ ok: true, client: hit.c.name, posts: hit.c.plan.lines.length });
+  }));
   api.get('/admin/health', adminOnly, wrap(async (req, res) => {
     const items = [], now = Date.now(), day = 864e5, today = sync.todayIn();
     const add = (level, area, title, detail, action) => items.push({ level, area, title, detail, action: action || null });

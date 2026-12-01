@@ -388,6 +388,20 @@ async function adSpendByCampaign(token, actId, campaignIds, since, until) {
   }
   return out;
 }
+// A campaign's run as Ads Manager shows it: { start, end } as 'YYYY-MM-DD' in the ad account's time zone (Meta sends
+// times with the account's offset, so the first 10 characters are the local day). end is null when it has no end date
+// ("Ongoing"). The ad sets' own schedules count when the campaign itself has none.
+function campaignDates(c) {
+  const sets = c.adsets?.data || [];
+  const day = (t) => (typeof t === 'string' && /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : null);
+  const starts = [day(c.start_time), ...sets.map((a) => day(a.start_time))].filter(Boolean).sort();
+  let end = day(c.stop_time);
+  if (!end && sets.length) {
+    const ends = sets.map((a) => day(a.end_time));
+    end = ends.every(Boolean) ? ends.sort().pop() : null;
+  }
+  return { start: starts[0] || null, end };
+}
 async function adInsights(token, actId, campaignIds, since, until) {
   const out = [];
   let reach = 0;
@@ -399,9 +413,13 @@ async function adInsights(token, actId, campaignIds, since, until) {
       time_range: { since, until }, filtering: filt, limit: 500,
     }, { field: 'ad.effective_status', operator: 'IN', value: AD_STATUSES }, token);
     const goals = {};
-    const camps = await allStatuses(`/${actId}/campaigns`, { fields: 'id,adsets.limit(5){optimization_goal}', filtering: [{ field: 'id', operator: 'IN', value: chunk }], limit: 100 },
+    const camps = await allStatuses(`/${actId}/campaigns`, { fields: 'id,start_time,stop_time,adsets.limit(25){optimization_goal,start_time,end_time}', filtering: [{ field: 'id', operator: 'IN', value: chunk }], limit: 100 },
       { field: 'effective_status', operator: 'IN', value: CAMPAIGN_STATUSES }, token);
-    for (const c of camps) goals[c.id] = (c.adsets?.data || []).map((a) => a.optimization_goal).find(Boolean) || '';
+    const dates = {};
+    for (const c of camps) {
+      goals[c.id] = (c.adsets?.data || []).map((a) => a.optimization_goal).find(Boolean) || '';
+      dates[c.id] = campaignDates(c);
+    }
     const thumbs = {};
     const adIds = rows.map((r) => r.ad_id).filter(Boolean);
     for (let j = 0; j < adIds.length; j += 50) {
@@ -416,6 +434,7 @@ async function adInsights(token, actId, campaignIds, since, until) {
         adId: r.ad_id, name: r.ad_name, campaignId: r.campaign_id, spend: Number(r.spend || 0),
         impressions: Number(r.impressions || 0), reach: Number(r.reach || 0), thumb: thumbs[r.ad_id] || '',
         ...campaignResult(r, goals[r.campaign_id]), ...engagement(r),
+        ...(dates[r.campaign_id] || { start: null, end: null }),
       });
     }
     // Reach across these ads without double counting people (like Ads Manager's total row).
@@ -573,4 +592,4 @@ function parseTime(s) {
   return Number.isNaN(t) ? null : t;
 }
 
-module.exports = { get, adAccount, videoKind, adInsights, adDiagnostics, adSpendByCampaign, campaignSetups, describeTargeting, campaignResult, activeCampaignIds, loadPageDirectory, knownPageNames, rememberPageNames, MetaError, loginUrl, exchangeCode, me, adAccounts, accountSpend, accountSpendRange, campaignSpend, campaignSpendRange };
+module.exports = { get, campaignDates, adAccount, videoKind, adInsights, adDiagnostics, adSpendByCampaign, campaignSetups, describeTargeting, campaignResult, activeCampaignIds, loadPageDirectory, knownPageNames, rememberPageNames, MetaError, loginUrl, exchangeCode, me, adAccounts, accountSpend, accountSpendRange, campaignSpend, campaignSpendRange };

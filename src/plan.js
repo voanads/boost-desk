@@ -90,6 +90,21 @@ function message(c, plan, lang = 'en', team = false) {
   ].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i)).join('\n');
 }
 
+// Cut a plan message into its head, one block per numbered post ("1. name" + its indented lines) and the rest (totals).
+// n = how many posts the plan has. Returns null when the text has no numbered post lines (then it is sent whole).
+function splitPlan(text, n) {
+  const L = String(text || '').split('\n'), starts = [];
+  L.forEach((ln, k) => { const m = ln.match(/^(\d{1,2})\.\s/); if (m && Number(m[1]) >= 1 && Number(m[1]) <= n) starts.push({ k, i: Number(m[1]) - 1 }); });
+  if (!starts.length) return null;
+  const posts = []; let end = L.length;
+  starts.forEach((st, x) => {
+    let stop = x + 1 < starts.length ? starts[x + 1].k : L.length;
+    if (x + 1 === starts.length) { for (let k = st.k + 1; k < L.length; k++) if (!L[k].trim()) { stop = k; break; } end = stop; }
+    posts.push({ i: st.i, text: L.slice(st.k, stop).join('\n').trim() });
+  });
+  return { head: L.slice(0, starts[0].k).join('\n').trim(), posts, tail: L.slice(end).join('\n').trim() };
+}
+
 // to: 'client' (their group) or 'team' (the team group).
 // topic: a destination "<group>:<thread>" inside the client's group (one of its topics) — optional.
 // only: indexes of the lines to send (the posts just added, for example); without it the whole plan goes.
@@ -131,21 +146,21 @@ async function send(owner, c, { to = 'client', lang, topic = '', only = null, te
     for (const id of [l.img, ...(l.extra || []).map((x) => x.img)].filter(Boolean)) { const im = await db.getPostImage(owner, id); if (im) pics.push(im); }
     if (pics.length) imgs.push({ i, pics });
   }
-  if (!imgs.length) await telegram.send(text, chat, track);
-  else if (edited) {
-    // An edited message is sent whole and as written: first each post's pictures numbered like its line, then the text.
-    for (const im of imgs) await telegram.sendAlbum(im.pics, `${im.i + 1}.`, chat, track);
+  // Each post goes as its own photo (or album) with that post's text right under it (owner, 1 Dec 2026), the edited text
+  // too: the message is cut at its numbered lines ("1. …", "2. …"). Posts without a picture and the totals follow as text.
+  const parts = splitPlan(text, c.plan.lines.length);
+  if (!imgs.length || !parts) {
+    if (imgs.length) for (const im of imgs) await telegram.sendAlbum(im.pics, `${im.i + 1}.`, chat, track); // text could not be cut
     await telegram.send(text, chat, track);
   } else {
-    // Every line with pictures goes as its own photo (or album) with its line under it, then the totals.
-    const head = km ? `🎯 ផែនការ Boost Post — ${c.name}` : `🎯 Boost plan — ${c.name}`;
-    const withPic = new Set(imgs.map((x) => x.i));
-    for (const [n, im] of imgs.entries()) await telegram.sendAlbum(im.pics, (n === 0 ? head + '\n\n' : '') + lineText(c.plan.lines[im.i], im.i, km, team), chat, track);
-    const rest = c.plan.lines.map((l, i) => (withPic.has(i) ? null : lineText(l, i, km, team))).filter(Boolean);
-    const t = totals(c.plan), tail = km
-      ? [...rest, rest.length ? '' : null, t.rate ? `ថវិកាផ្សាយ: ${money(t.budget)}` : null, t.rate ? `ពន្ធ ${t.rate}%: ${money(t.tax)}` : null, `💰 សរុបត្រូវបង់: ${money(t.total)}`, '', 'សូមបង់ប្រាក់មុន ដើម្បីចាប់ផ្តើម Boost 🙏']
-      : [...rest, rest.length ? '' : null, t.rate ? `Ad budget: ${money(t.budget)}` : null, t.rate ? `Tax ${t.rate}%: ${money(t.tax)}` : null, `💰 Total to pay: ${money(t.total)}`, '', 'Please pay first so we can start boosting 🙏'];
-    await telegram.send(tail.filter((x) => x !== null).join('\n'), chat, track);
+    const pic = new Map(imgs.map((x) => [x.i, x.pics])); let pending = parts.head, first = true;
+    for (const b of parts.posts) {
+      if (!pic.has(b.i)) { pending = [pending, b.text].filter(Boolean).join('\n'); continue; }
+      const cap = first && pending && (pending + '\n\n' + b.text).length <= 1024 ? pending + '\n\n' + b.text : b.text;
+      if (pending && cap === b.text) await telegram.send(pending, chat, track);
+      await telegram.sendAlbum(pic.get(b.i), cap, chat, track); pending = ''; first = false;
+    }
+    const tail = [pending, parts.tail].filter(Boolean).join('\n\n'); if (tail) await telegram.send(tail, chat, track);
   }
   if (to === 'client') { const now = new Date().toISOString(), sentIx = new Set(sub.ix); // remember which posts the client was sent
     const sentMsgs = { at: now, chat: String(chat), ids: track.map((t) => t.id).slice(0, 60) };
@@ -154,4 +169,4 @@ async function send(owner, c, { to = 'client', lang, topic = '', only = null, te
   return { ok: true };
 }
 
-module.exports = { clean, totals, progress, message, send, subset, unent, unsend, canUnsend, DELETE_HOURS };
+module.exports = { splitPlan, clean, totals, progress, message, send, subset, unent, unsend, canUnsend, DELETE_HOURS };

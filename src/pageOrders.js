@@ -169,21 +169,46 @@ async function handleHook(body) {
 }
 
 // ---------- Live comments (every minute) ----------
+// The Live running now on a Page. /live_videos needs Meta's Live Video API approval, which this app does not have yet, so
+// Facebook refuses it for most Pages (#10). Then the Page's video list is read instead: a Live is a video whose live_status
+// is LIVE, and its comments can be read with the Page's own token (1 Dec 2026: Live comment orders were mostly missed).
+const liveVia = new Map(), videosAt = new Map(), liveOn = new Set(), LATER = Symbol('later'); // page_id → 'live_videos' | 'videos'
+async function currentLive(pageId, token) {
+  if (liveVia.get(pageId) !== 'videos') {
+    try { const b = await meta.get(`/${pageId}/live_videos`, { broadcast_status: ['LIVE'], fields: 'id', limit: 3 }, token); liveVia.set(pageId, 'live_videos'); return (b.data || [])[0] || null; }
+    catch (e) { if (!isLiveReview(e.message)) throw e; liveVia.set(pageId, 'videos'); }
+  }
+  // not live: look every 3 minutes (350+ Pages); live: every minute
+  if (!liveOn.has(pageId) && Date.now() - (videosAt.get(pageId) || 0) < 170e3) return LATER;
+  videosAt.set(pageId, Date.now());
+  let b; try { b = await meta.get(`/${pageId}/videos`, { fields: 'id,live_status', limit: 5 }, token); }
+  catch (e) { liveNote(pageId, 'error', e.message); liveBlocked.set(pageId, Date.now() + 6 * 3600e3); return LATER; } // never marks the Page as broken
+  const v0 = (b.data || []).find((x) => x.live_status === 'LIVE'); if (v0) liveOn.add(pageId); else liveOn.delete(pageId);
+  const v = v0;
+  if (v) liveNote(pageId, 'found', v.id);
+  return v ? { id: v.id } : null;
+}
+// What the Live reading did lately (for admins, Orders health): found / comments read / errors, per Page.
+const liveLog = {};
+function liveNote(pageId, kind, info) { const o = liveLog[pageId] = liveLog[pageId] || {}; o[kind + 'N'] = (o[kind + 'N'] || 0) + 1; o[kind + 'At'] = new Date().toISOString(); o[kind + 'Info'] = String(info || '').slice(0, 160); o.via = liveVia.get(pageId) || ''; }
+const liveStatus = () => liveLog;
 // For each connected Page with a Live running now, read the comments since the last check.
 // Until Meta approves the Live Video API for this app, Facebook refuses /live_videos for most Pages (#10). That is not a
 // Page problem: comments on a Live still arrive through the feed webhook. So it is not shown as an error, and those
 // Pages are skipped for 6 hours instead of being asked every minute.
 const liveBlocked = new Map(); // page_id → until (ms)
 const isLiveReview = (msg) => /live-video-api|reviewed and approved/i.test(String(msg || ''));
+let polling = false;
 async function pollLives() {
+  if (polling) return 0; // the last minute's round is still going
   const m = await mode(); if (!m.on) return 0;
-  let n = 0;
+  polling = true; let n = 0;
+  try {
   for (const p of (await q('SELECT * FROM page_links WHERE subscribed')).rows) {
     if ((liveBlocked.get(p.page_id) || 0) > Date.now()) continue;
     let token; try { token = decrypt(p.token_enc); } catch (_) { continue; }
     try {
-      const lives = await meta.get(`/${p.page_id}/live_videos`, { broadcast_status: ['LIVE'], fields: 'id', limit: 3 }, token);
-      const live = (lives.data || [])[0];
+      const live = await currentLive(p.page_id, token); if (live === LATER) continue;
       if (!live) { if (p.live_id) await q(`UPDATE page_links SET live_id='', live_since=0 WHERE page_id=$1`, [p.page_id]); continue; }
       const since = p.live_id === live.id ? Number(p.live_since) || 0 : 0;
       let newest = since, url = null, pages = 0;
@@ -194,17 +219,21 @@ async function pollLives() {
           const t = Date.parse(c.created_time) || 0;
           if (t <= since) { older = true; break; }
           newest = Math.max(newest, t);
+          liveNote(p.page_id, 'comment', live.id);
           if (await record({ pageId: p.page_id, senderId: c.from && c.from.id, text: c.message, src: 'comment', at: t })) n++;
         }
         url = !older && body.paging && body.paging.next ? (() => { const u = new URL(body.paging.next); u.searchParams.delete('access_token'); u.searchParams.delete('appsecret_proof'); return u.toString(); })() : null;
       } while (url && ++pages < 10);
       await q(`UPDATE page_links SET live_id=$2, live_since=$3, last_error='' WHERE page_id=$1`, [p.page_id, live.id, newest]);
     } catch (e) {
+      liveNote(p.page_id, 'error', e.message);
+      if (liveVia.get(p.page_id) === 'videos') { liveBlocked.set(p.page_id, Date.now() + 3600e3); continue; } // the fallback never marks the Page as broken
       if (isLiveReview(e.message)) { liveBlocked.set(p.page_id, Date.now() + 6 * 3600e3); if (p.last_error) await q(`UPDATE page_links SET last_error='' WHERE page_id=$1`, [p.page_id]); continue; }
       await q('UPDATE page_links SET last_error=$2 WHERE page_id=$1', [p.page_id, String(e.message).slice(0, 300)]);
     }
   }
   return n;
+  } finally { polling = false; }
 }
 
 // ---------- connecting Pages ----------
@@ -344,4 +373,4 @@ async function list(fbId, all) {
     notConnected: all ? await notConnected() : undefined, auto: all ? await db.getSetting('ordersAutoLast', null) : undefined };
 }
 
-module.exports = { hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };
+module.exports = { liveStatus, hits, resubscribeAll, autoConnect, init, mode, record, flush, handleHook, signatureOk, verifyToken, pollLives, connectUrl, connectFromUserToken, disconnect, list, PAGE_SCOPES };

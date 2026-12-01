@@ -16,7 +16,7 @@ module.exports = function mountOrdersPages(app, api, deps) {
   api.get('/admin/order-hits', adminOnly, wrap(async (req, res) => {
     const page = String(req.query.page || ''), day = String(req.query.day || '');
     if (!/^\d{5,30}$/.test(page) || !isDay(day)) return res.status(400).json({ error: 'page and day please.' });
-    res.json({ hits: await pageOrders.hits(page, day), hookStats: await db.getSetting('ordersHookStats', {}), fields: await db.getSetting('pageFieldsResult', null) });
+    res.json({ hits: await pageOrders.hits(page, day), live: pageOrders.liveStatus(), hookStats: await db.getSetting('ordersHookStats', {}), fields: await db.getSetting('pageFieldsResult', null) });
   }));
   api.delete('/orders/pages/:id', wrap(async (req, res) => {
     if (req.user.buyer) return res.status(403).json({ error: 'Ask your PM.' });

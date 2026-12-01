@@ -219,8 +219,8 @@ async function pollLives() {
           const t = Date.parse(c.created_time) || 0;
           if (t <= since) { older = true; break; }
           newest = Math.max(newest, t);
-          liveNote(p.page_id, 'comment', live.id);
-          if (await record({ pageId: p.page_id, senderId: c.from && c.from.id, text: c.message, src: 'comment', at: t })) n++;
+          liveNote(p.page_id, 'comment', live.id); if (extractPhone(c.message || '')) liveNote(p.page_id, 'phone', ''); if (!c.from) liveNote(p.page_id, 'nofrom', '');
+          if (await record({ pageId: p.page_id, senderId: c.from && c.from.id, text: c.message, src: 'comment', at: t })) { n++; liveNote(p.page_id, 'order', ''); }
         }
         url = !older && body.paging && body.paging.next ? (() => { const u = new URL(body.paging.next); u.searchParams.delete('access_token'); u.searchParams.delete('appsecret_proof'); return u.toString(); })() : null;
       } while (url && ++pages < 10);

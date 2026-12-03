@@ -4652,3 +4652,5 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .db-col.now .db-card.col>:not(button){grid-column:1/-1}
 .db-col.now .db-card.col>button{margin-top:4px;min-height:36px}
 .db-col.now .db-card.col>button:only-of-type{grid-column:1/-1}
+/* AI: the three parts inside ✨ ដំបូន្មាន (owner, 3 Dec 2026) */
+.aib-sub{margin:4px 0 10px;display:flex;flex-wrap:wrap}

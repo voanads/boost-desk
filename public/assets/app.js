@@ -1369,24 +1369,26 @@
     loadAiStat(); wkLang = aiLang; const pf = ensureProf(c), pfOk = pf.data ? profFilled(pf.data) : true;
     const doc = cdDoc[c.id] && cdDoc[c.id].data, weak = doc ? doc.ads.filter((a) => a.level !== 'ok').length : 0;
     const comp = cdComp[c.id] && cdComp[c.id].data, nComp = comp ? comp.list.length : 0;
+    // Owner, 3 Dec 2026: two AI buttons. ✨ ដំបូន្មាន holds the advice for the period (with Ask), the 7-day weekly
+    // strategy (Monday switch inside) and the comparison with competitors; Ad Doctor stays on its own. Page profile is gone.
+    const ADV = ['advice', 'week', 'comp'];
+    if (!['advice', 'week', 'comp', 'ads'].includes(cAiTab)) cAiTab = 'advice';
     const TABS = [
       ['advice', '✨', 'ដំបូន្មាន', 'Advice', ''],
       ['ads', '🩺', 'Ad Doctor', 'ad ខ្សោយ', weak ? `<span class="aib-n bad">${weak}</span>` : ''],
-      ['comp', '🥊', 'គូប្រកួត', 'Competitors', nComp ? `<span class="aib-n">${nComp}</span>` : ''],
-      ['week', '📅', 'សប្តាហ៍', 'Weekly', ''],
-      ['profile', '📄', 'ព័ត៌មានផេក', 'Page profile', pf.data && !pfOk ? '<span class="aib-n warn" title="មិនទាន់បំពេញ">!</span>' : ''],
     ];
-    if (aiOff()) for (let i = TABS.length - 1; i >= 0; i--) if (['advice', 'week'].includes(TABS[i][0])) TABS.splice(i, 1); // need AI to work at all
-    if (!TABS.some((t) => t[0] === cAiTab)) cAiTab = TABS[0][0];
+    if (aiOff()) { TABS.splice(0, 1); if (ADV.includes(cAiTab)) cAiTab = 'ads'; } // need AI to work at all
+
     const used = aiStat && aiStat.used != null ? aiStat.used : null, lim = (aiStat && aiStat.limit) || 60;
     const chip = aiReady === false ? '<span class="aib-chip off">AI មិនទាន់ដំឡើង</span>' : aiStat && aiStat.noCredit ? '<span class="aib-chip bad">AI អស់ credit</span>' : used != null ? `<span class="aib-chip${used >= lim ? ' bad' : used >= lim * 0.8 ? ' warn' : ''}" title="AI requests you used today">AI ${used} / ${lim} ថ្ងៃនេះ</span>` : '';
     const lang = `<div class="seg ai-lang" role="group" aria-label="ភាសា AI"><button type="button" data-ailangall="km" aria-pressed="${aiLang === 'km'}">ខ្មែរ</button><button type="button" data-ailangall="en" aria-pressed="${aiLang === 'en'}">English</button></div>`;
     const warn = aiStat && aiStat.noCredit ? `<div class="aib-warn" role="alert"><b>AI អស់ credit</b><span>ដំបូន្មាន AI, ផែនការពេលព្រឹក និងយុទ្ធសាស្ត្រសប្តាហ៍ ត្រូវបានលាក់ សិន។ ${me && me.isOwner ? 'បន្ថែម credit នៅ console.anthropic.com → Plans &amp; Billing ហើយវាត្រឡប់មកវិញដោយខ្លួនឯង ក្រោយផែនការពេលព្រឹកលើកក្រោយ។' : 'ប្រាប់ម្ចាស់ app ឱ្យបន្ថែម credit។'} Ad Doctor (ពិនិត្យដោយច្បាប់) គូប្រកួត និងព័ត៌មានផេក នៅប្រើបាន។</span></div>` : '';
-    const nudge = pf.data && !pfOk && cAiTab !== 'profile' ? `<div class="aib-nudge"><span>📄 មិនទាន់មានព័ត៌មានផេក <b>${esc(c.name)}</b> — AI មិនដឹងថាផេកលក់អ្វី តម្លៃប៉ុន្មាន ឬចំណុចពិសេសអ្វីទេ។</span><button type="button" class="sm" data-aitab="profile">បំពេញឥឡូវ</button></div>` : '';
-    const part = { advice: () => cdAiSection(c), ads: () => cdDocSection(c), comp: () => cdCompSection(c), week: () => cdWeeklySection(c), profile: () => cdProfSection(c) }[cAiTab]();
+    const nudge = '';
+    const sub = ADV.includes(cAiTab) ? `<div class="seg aib-sub" role="group" aria-label="ដំបូន្មាន">${[['advice', 'ថ្ងៃដែលជ្រើស'], ['week', '7 ថ្ងៃ · Weekly'], ['comp', `ប្រៀបធៀបគូប្រកួត${nComp ? ' (' + nComp + ')' : ''}`]].map(([k, t]) => `<button type="button" data-aitab="${k}" aria-pressed="${cAiTab === k}">${t}</button>`).join('')}</div>` : '';
+    const part = sub + { advice: () => cdAiSection(c), ads: () => cdDocSection(c), comp: () => cdCompSection(c), week: () => cdWeeklySection(c) }[cAiTab]();
     return `<section class="aib" id="cdAiBar"><div class="aib-h"><div class="aib-t"><b>AI របស់ ${esc(c.name)}</b><span class="hint">ផ្អែកលើលេខពិតក្នុង Boost Desk${pfOk && pf.data ? ' + ព័ត៌មានផេក' : ''}</span></div><span class="spacer"></span>${chip}${lang}</div>
       ${warn}
-      <div class="aib-tabs" role="group" aria-label="AI parts">${TABS.map(([k, ic, km, en, badge]) => `<button type="button" data-aitab="${k}" aria-pressed="${cAiTab === k}"><span aria-hidden="true">${ic}</span><span class="aib-km">${km}</span><small>${en}</small>${badge}</button>`).join('')}</div>
+      <div class="aib-tabs" role="group" aria-label="AI parts">${TABS.map(([k, ic, km, en, badge]) => `<button type="button" data-aitab="${k}" aria-pressed="${k === 'advice' ? ADV.includes(cAiTab) : cAiTab === k}"><span aria-hidden="true">${ic}</span><span class="aib-km">${km}</span><small>${en}</small>${badge}</button>`).join('')}</div>
       ${nudge}</section>
       <div class="aib-part">${part}</div>`;
   }

@@ -84,6 +84,25 @@ async function checkNewCampaigns(user) {
   return true;
 }
 
+// Today sync every TODAY_SYNC_EVERY minutes (5, 10 or 15; default 5 — owner, 3 Dec 2026). It runs 2 minutes after each
+// new-campaign check and skips :07, when the hourly sync already pulls today. If Meta answers "slow down" for a workspace,
+// that workspace's today sync rests for 20 minutes (the hourly and 30-day syncs still run).
+const TODAY_EVERY = [5, 10, 15].includes(Number(process.env.TODAY_SYNC_EVERY)) ? Number(process.env.TODAY_SYNC_EVERY) : 5;
+function todayCron(every = TODAY_EVERY) {
+  const mins = [];
+  for (let m = 2; m < 60; m += every) if (m !== 7) mins.push(m);
+  return `${mins.join(',')} * * * *`;
+}
+const RATE_RE = /\(#(4|17|32|613|80000|80003|80004)\)/;
+const restUntil = new Map(); // owner → time (ms) its today sync may run again
+async function todaySync(user) {
+  if ((restUntil.get(user.fb_id) || 0) > Date.now()) return null;
+  let r;
+  try { r = await rangeFor(user, 1, 'today'); } catch (e) { if (e.rateLimited) restUntil.set(user.fb_id, Date.now() + 20 * 60e3); throw e; }
+  if (r && r.errors.some((e) => RATE_RE.test(e.message || ''))) { restUntil.set(user.fb_id, Date.now() + 20 * 60e3); log(`today sync for ${user.name}: Meta asked to slow down — resting 20 minutes`); }
+  return r;
+}
+
 // Run a job for every synced admin, one at a time; errors are logged, never thrown.
 async function forEachAdmin(job, label) {
   for (const user of await syncedAdmins()) {
@@ -122,13 +141,13 @@ function start(deps = {}) {
   if (process.env.AUTO_SYNC !== 'off') {
     let running = false;
     const guard = (fn) => async () => { if (running) return; running = true; try { await fn(); } finally { running = false; } };
-    H.register('New campaigns check', 5, 'every 5 minutes'); H.register('Hourly sync', 60, 'every hour at :07'); H.register('Today sync', 15, 'every 15 minutes at :22, :37, :52'); H.register('30-day refresh', 1440, 'daily at 05:30');
+    H.register('New campaigns check', 5, 'every 5 minutes'); H.register('Hourly sync', 60, 'every hour at :07'); H.register('Today sync', 15, `every ${TODAY_EVERY} minutes`); // 15: "late" only after 45 min, as the bigger syncs can hold it up H.register('30-day refresh', 1440, 'daily at 05:30');
     every('New campaigns check', '*/5 * * * *', guard(T('New campaigns check', async () => { await forEachAdmin(checkNewCampaigns, 'new-campaign check'); for (const u of await syncedAdmins()) { try { await require('./autoplan').run(u); } catch (e) { log(`auto boost plan failed for ${u.name}:`, e.message); } } })), opts);
     every('Hourly sync', '7 * * * *', guard(T('Hourly sync', () => forEachAdmin((u) => rangeFor(u, 2, 'hourly'), 'hourly sync'))), opts);
-    // Today alone every 15 minutes in between, so the Dashboard and reports are never more than a quarter hour behind Meta.
-    every('Today sync', '22,37,52 * * * *', guard(T('Today sync', () => forEachAdmin((u) => rangeFor(u, 1, 'today'), 'today sync'))), opts);
+    // Today alone every few minutes in between, so the Dashboard and reports are never more than TODAY_EVERY minutes behind Meta.
+    every('Today sync', todayCron(), guard(T('Today sync', () => forEachAdmin(todaySync, 'today sync'))), opts);
     every('30-day refresh', '30 5 * * *', guard(T('30-day refresh', () => forEachAdmin((u) => rangeFor(u, 30, 'daily 30-day'), '30-day sync'))), opts);
-    log('Background auto sync on (new campaigns every 5 min, hourly refresh, 30-day refresh at 05:30)');
+    log(`Background auto sync on (today every ${TODAY_EVERY} min, new campaigns every 5 min, hourly refresh, 30-day refresh at 05:30)`);
   }
   // Each account's own "auto daily report" (time chosen in the app): checked every minute.
   H.register('Auto reports', 1, 'every minute');
@@ -213,4 +232,4 @@ async function runNow(owner) {
   rangeFor(user, 2, 'run now').catch(async (e) => { log('run now failed for', user.name, e.message); await noteRun(owner, { why: 'run now', error: e.message }).catch(() => {}); });
 }
 
-module.exports = { start, sendDailyReport, checkNewCampaigns, syncedAdmins, rangeFor, statusAll, setEnabled, runNow };
+module.exports = { start, todayCron, sendDailyReport, checkNewCampaigns, syncedAdmins, rangeFor, statusAll, setEnabled, runNow };

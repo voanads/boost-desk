@@ -4656,3 +4656,14 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .aib-sub{margin:4px 0 10px;display:flex;flex-wrap:wrap}
 #mTopKpis{display:grid;gap:12px;margin-bottom:16px}
 #mTopKpis[hidden]{display:none}
+/* Admin › 📣 ផ្ដល់ជូនថ្មី */
+.offers .of-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.of-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.of-lab{font-weight:600;font-size:.9rem}
+.offers textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+#ofPrev{max-width:260px;border-radius:10px;border:1px solid var(--line)}
+.of-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.of-list{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}
+.of-item{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px}
+.of-item:hover{background:var(--bg-2)}
+@media (max-width:900px){.offers .of-grid{grid-template-columns:1fr}}

@@ -11,9 +11,12 @@ let running = null; // { id, total, sent, failed, done }
 async function targets() {
   const out = [];
   for (const u of await db.allUsers()) {
+    // boosting = "boosting now" on the Dashboard (status level not idle), from the same client status
+    let st = {}; try { st = Object.fromEntries((await require('./status').forOwner(u)).clients.map((x) => [x.id, x])); } catch (_) {}
     for (const c of await db.listClients(u.fb_id)) {
       if (c.archived || !c.telegram) continue;
-      out.push({ id: c.id, owner: u.fb_id, pm: u.name, name: c.name, group: c.telegram_title || '', type: c.type || 'live' });
+      const s = st[c.id];
+      out.push({ id: c.id, owner: u.fb_id, pm: u.name, name: c.name, group: c.telegram_title || '', type: c.type || 'live', boosting: !!(s && s.level !== 'idle'), lastBoost: (s && s.lastBoost) || '' });
     }
   }
   return out;

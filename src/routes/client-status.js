@@ -69,11 +69,23 @@ module.exports = function mountClientStatus(app, api, deps) {
       let inv = [], names = {}; try { inv = await db.listInvoices(u.fb_id, from, today); if (inv.length) for (const c of await db.listClients(u.fb_id)) names[c.id] = c.name; } catch (_) {}
       // db.listInvoices returns camelCase rows (clientId, sentAt, paidAt) — reading client_id / sent_at / paid_at here showed
       // every invoice as "not sent · not paid" with no client name, and Paid as $0.
-      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, client: names[i.clientId] || i.clientName || '', number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
+      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, client: names[i.clientId] || i.clientName || '', number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt, adsBox: !!i.adsBox,
         days: i.paidAt ? 0 : Math.max(0, Math.round((new Date(today) - new Date(i.date)) / 864e5)) });
     }
     rows.sort((a, b) => (a.paid - b.paid) || (b.days - a.days) || String(b.date).localeCompare(String(a.date)));
     res.json({ today, from, rows, stale, canMark: !!(isFull && await isFull(req)) });
+  }));
+  // Ads Box → draft invoices (src/adsBox.js): the last pull, and "Pull now" for a full admin.
+  api.get('/admin/ads-box', adminOnly, wrap(async (req, res) => {
+    const A = require('../adsBox');
+    res.json({ configured: A.configured(), url: A.url(), last: await db.getSetting('adsBoxLast', null), canPull: !!(isFull && await isFull(req)) });
+  }));
+  api.post('/admin/ads-box/pull', ownerOnly, wrap(async (req, res) => {
+    const A = require('../adsBox');
+    if (!A.configured()) return res.status(400).json({ error: 'Set ADS_BOX_KEY in Railway (the same value as BOOST_DESK_KEY in Ads Box) first.' });
+    const r = await A.run({ log: (...a) => console.error('[ads-box]', ...a) });
+    if (r.error) return res.status(502).json({ error: r.error });
+    res.json(r);
   }));
   // An admin marks an invoice paid (or not) after checking the bank — for invoices past the 45-day reminder stop above all.
   api.post('/admin/invoices/paid', ownerOnly, wrap(async (req, res) => {

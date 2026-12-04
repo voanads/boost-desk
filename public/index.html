@@ -167,6 +167,7 @@
   <!-- AD ACCOUNTS (admins): every ad account of every person -->
   <section id="tab-allpay" class="wrap" hidden>
     <div class="pagehead"><div><h2>Payments and invoices</h2><div class="hint">Invoices of every team in the last 120 days · not paid first, the oldest on top</div></div></div>
+    <div id="allPayAdsBox"></div>
     <div id="allPayBody"><div class="muted">Loading…</div></div>
   </section>
   <section id="tab-alllive" class="wrap" hidden>
@@ -703,6 +704,7 @@
       <label><span>Customer name</span><input type="text" id="svcCustomer" maxlength="120"></label>
       <label><span>Company name</span><input type="text" id="svcCompany" maxlength="120"></label>
       <label><span>Phone</span><input type="text" id="svcPhone" maxlength="40" inputmode="tel"></label>
+      <label class="wide"><span>Ads Box code <span class="hint">optional · e.g. RVN125 — Ads Box makes this client's invoice on the pay date</span></span><input type="text" id="svcAdsBox" maxlength="20" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></label>
     </div>
     <div class="dlg-foot"><button type="button" class="ghost" id="svcRemove">Remove service fee</button><span class="spacer"></span><button type="button" id="svcSave" class="primary">Save</button></div>
   </form>

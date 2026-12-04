@@ -180,6 +180,12 @@ function start(deps = {}) {
   every('Morning report reminder', '30 11 * * *', () => H.track('Morning report reminder', () => require('./morningRemind').run('report', log)).catch((e) => log('morning report reminder failed:', e.message)), opts);
   H.register('Invoice reminders', 1440, 'daily at 09:10');
   every('Invoice reminders', '10 9 * * *', () => H.track('Invoice reminders', () => require('./invoiceRemind').run(log)).then((n) => { if (n) log('invoice reminders sent:', n); }).catch((e) => log('invoice reminders failed:', e.message)), opts);
+  // Ads Box (owner, 4 Dec 2026): customers whose pay date has come → a draft invoice each, checked by the PM before it is sent.
+  // 08:45 for the day, 14:45 for sales entered in Ads Box during the morning. Off without ADS_BOX_KEY.
+  if (require('./adsBox').configured()) {
+    H.register('Ads Box invoices', 1440, 'daily at 08:45 and 14:45');
+    every('Ads Box invoices', '45 8,14 * * *', () => H.track('Ads Box invoices', async () => { const r = await require('./adsBox').run({ log }); if (r.error) throw new Error(r.error); if (r.made.length || r.missed.length) log('Ads Box invoices:', r.made.length, 'made,', r.missed.length, 'not matched'); }).catch((e) => log('Ads Box invoices failed:', e.message)), opts);
+  }
   every('Database backup', '20 3 * * *', () => H.track('Database backup', async () => { const r = await require('./backup').run(telegram); if (r.error) throw new Error(r.error); log('backup sent:', r.sizeMb, 'MB'); }).catch((e) => log('backup failed:', e.message)), opts);
 
   // Settings → "Alerts to my Telegram": each person's own picks, once a day per thing.

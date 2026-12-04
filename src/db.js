@@ -108,6 +108,7 @@ async function init() {
       paid_at TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS invoices_owner_date_idx ON invoices (owner, date);
+    CREATE UNIQUE INDEX IF NOT EXISTS invoices_adsbox_line ON invoices ((data->'adsBox'->>'line')) WHERE data ? 'adsBox'; -- one invoice per Ads Box sale (src/adsBox.js)
     CREATE TABLE IF NOT EXISTS campaign_setups (    -- how each boost was set up (Live videos tab), fetched once
       owner TEXT NOT NULL,
       campaign_id TEXT NOT NULL,

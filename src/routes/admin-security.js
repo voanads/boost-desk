@@ -147,7 +147,7 @@ module.exports = function mountAdminSecurity(app, api, deps) {
     }
     if (b.service && typeof b.service === 'object') { // service fee + bill-to details (Payments tab)
       const v = b.service, str = (x, n) => String(x == null ? '' : x).trim().slice(0, n);
-      c.service = { price: Math.max(0, Math.round((Number(v.price) || 0) * 100) / 100), day: Math.min(31, Math.max(0, parseInt(v.day, 10) || 0)), description: str(v.description, 160), customer: str(v.customer, 120), company: str(v.company, 120), phone: str(v.phone, 40) };
+      c.service = { price: Math.max(0, Math.round((Number(v.price) || 0) * 100) / 100), day: Math.min(31, Math.max(0, parseInt(v.day, 10) || 0)), description: str(v.description, 160), customer: str(v.customer, 120), company: str(v.company, 120), phone: str(v.phone, 40), adsBoxCode: str(v.adsBoxCode, 20).toUpperCase().replace(/[^A-Z0-9-]/g, '') };
     }
     return c;
   };

@@ -329,7 +329,7 @@
     if (name === 'board') loadBoard();
     if (name === 'allrep') loadAllRep();
     if (name === 'adaccts') loadAdAccounts();
-    if (name === 'allpay') loadAllPay();
+    if (name === 'allpay') { loadAllPay(); loadAdsBox(); }
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
     if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); }
@@ -1120,11 +1120,21 @@
   // Admin website: invoices and Live boosts of every team (read only).
   const admTeamSeg = (rows, cur, attr) => { const ts = [...new Set(rows.map((r) => r.team))].sort(); return ts.length > 1 ? `<div class="adm-seg" role="group" aria-label="Team"><button type="button" ${attr}="" aria-pressed="${!cur}">All teams</button>${ts.map((t) => `<button type="button" ${attr}="${esc(t)}" aria-pressed="${cur === t}">${esc(t)}</button>`).join('')}</div>` : ''; };
   let allPayD = null, allPayT = '', allLiveD = null, allLiveT = '';
+  // Ads Box → draft invoices (src/adsBox.js): when it last pulled, what it made, who could not be matched, and "Pull now".
+  async function loadAdsBox() { const host = $('allPayAdsBox'); if (!host) return; let d; try { d = await api('/admin/ads-box'); } catch (_) { host.innerHTML = ''; return; }
+    if (!d.configured) { host.innerHTML = ''; return; }
+    const l = d.last, when = l ? new Date(l.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const WHY = { none: 'no client found here', many: 'more than one client', price: 'no price in Ads Box', currency: 'not in USD', bad: 'bad data' };
+    host.innerHTML = `<section class="panel adm-p"><div class="row" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Ads Box</b> <span class="hint">· customers whose pay date has come get a draft invoice here (daily 08:45 and 14:45) — the PM checks it and taps Send</span><br>${l ? (l.error ? `<span class="is-bad">${esc(l.error)}</span> · ${esc(when)}` : `<span class="hint">Last pull ${esc(when)} · ${l.made.length} made · ${l.missed.length} not matched</span>`) : '<span class="hint">Not pulled yet.</span>'}</div>${d.canPull ? '<button type="button" class="sm" id="adsBoxPull">Pull now</button>' : ''}</div>
+      ${l && l.missed && l.missed.length ? `<details style="margin-top:8px"><summary>${l.missed.length} not matched — put the Ads Box code on the client (Payments → Service fee)</summary><ul class="hint">${l.missed.map((m) => `<li>${esc(m.label)} · ${money(m.price)} · pay date ${esc(m.payDate || '')} — ${esc(WHY[m.why] || m.why)}${m.clients ? ' (' + esc(m.clients.join(', ')) + ')' : ''}</li>`).join('')}</ul></details>` : ''}</section>`;
+    const b = $('adsBoxPull'); if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Pulling…';
+      try { const r = await api('/admin/ads-box/pull', { method: 'POST' }); toast(`Ads Box: ${r.made.length} invoice${r.made.length === 1 ? '' : 's'} made · ${r.missed.length} not matched`); loadAllPay(); loadAdsBox(); }
+      catch (e) { toast(e.message); b.disabled = false; b.textContent = 'Pull now'; } }; }
   async function loadAllPay() { const host = $('allPayBody'); if (!host) return; try { allPayD = await api('/admin/invoices'); } catch (e) { host.innerHTML = `<div class="panel"><div class="muted">${esc(e.message)}</div></div>`; return; } paintAllPay(); }
   function paintAllPay() { const host = $('allPayBody'), all = allPayD.rows, rows = all.filter((r) => !allPayT || r.team === allPayT), open = rows.filter((r) => !r.paid), late = open.filter((r) => r.days > 14), staleN = allPayD.stale || 45, old = open.filter((r) => r.days > staleN), can = !!allPayD.canMark;
     const sum = (rs) => rs.reduce((t, r) => t + r.total, 0), st = (r) => r.paid ? '<span class="is-ok">paid</span>' : r.days > 14 ? `<span class="is-bad">not paid · ${r.days} days</span>` : `<span class="is-warn">waiting · ${r.days} days</span>`;
     host.innerHTML = `${admTeamSeg(all, allPayT, 'data-apt')}<div class="adm-tiles"><div><span class="lb-lab">Not paid</span><b>${money(sum(open))}</b><span class="hint">${open.length} open</span></div><div><span class="lb-lab">Older than 14 days</span><b>${money(sum(late))}</b><span class="hint">${late.length} late</span></div><div><span class="lb-lab">Paid</span><b>${money(sum(rows.filter((r) => r.paid)))}</b><span class="hint">${rows.filter((r) => r.paid).length} paid</span></div><div><span class="lb-lab">Older than ${staleN} days</span><b>${money(sum(old))}</b><span class="hint">${old.length} · no more reminders — check the bank${can ? ' and tap Paid' : ''}</span></div></div>
-      <section class="panel adm-p">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${can ? '<th scope="col">Mark</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b></td><td data-l="Client">${esc(r.client || '–')}</td><td data-l="Team">${esc(r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount">${money(r.total)}</td><td data-l="Sent">${r.sent ? 'sent' : '<span class="is-warn">not sent</span>'}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? ' <span class="hint">· reminders stopped</span>' : ''}</td>${can ? `<td data-l=""><button type="button" class="sm${r.paid ? ' ghost' : ''}" data-appaid="${esc(r.owner)}|${r.id}|${r.paid ? 0 : 1}">${r.paid ? 'Undo' : '✓ Paid'}</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in the last 120 days.</div>'}</section>`;
+      <section class="panel adm-p">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${can ? '<th scope="col">Mark</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b>${r.adsBox ? ' <span class="pill mute" title="Made from Ads Box on the pay date">Ads Box</span>' : ''}</td><td data-l="Client">${esc(r.client || '–')}</td><td data-l="Team">${esc(r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount">${money(r.total)}</td><td data-l="Sent">${r.sent ? 'sent' : '<span class="is-warn">not sent</span>'}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? ' <span class="hint">· reminders stopped</span>' : ''}</td>${can ? `<td data-l=""><button type="button" class="sm${r.paid ? ' ghost' : ''}" data-appaid="${esc(r.owner)}|${r.id}|${r.paid ? 0 : 1}">${r.paid ? 'Undo' : '✓ Paid'}</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in the last 120 days.</div>'}</section>`;
     host.querySelectorAll('[data-apt]').forEach((b) => b.onclick = () => { allPayT = b.dataset.apt; paintAllPay(); });
     host.querySelectorAll('[data-appaid]').forEach((b) => b.onclick = async () => { const [owner, id, on] = b.dataset.appaid.split('|'); b.disabled = true;
       try { await api('/admin/invoices/paid', { method: 'POST', body: { owner, id: Number(id), paid: on === '1' } }); const r = allPayD.rows.find((x) => x.owner === owner && x.id === Number(id)); if (r) { r.paid = on === '1'; if (r.paid) r.days = 0; } paintAllPay(); if (on === '1') toast(`${r ? r.number : 'Invoice'} marked paid`); } catch (e) { toast(e.message); b.disabled = false; } }); }
@@ -5463,16 +5473,18 @@
     const c = payData.clients.find((x) => x.id === id), v = c.service || {}; svcId = id;
     $('svcTitle').textContent = `Service fee · ${c.name}`;
     $('svcPrice').value = v.price || ''; $('svcDay').value = v.day || ''; $('svcDesc').value = v.description || (hasSvc(c) ? '' : DEF_DESC);
-    $('svcCustomer').value = v.customer || c.name; $('svcCompany').value = v.company || c.pages.find((p) => !/^\d{6,}$/.test(p) && p !== c.name) || ''; $('svcPhone').value = v.phone || '';
+    $('svcCustomer').value = v.customer || c.name; $('svcCompany').value = v.company || c.pages.find((p) => !/^\d{6,}$/.test(p) && p !== c.name) || ''; $('svcPhone').value = v.phone || ''; $('svcAdsBox').value = v.adsBoxCode || '';
     $('svcRemove').hidden = !hasSvc(c);
     dlgOpen($('svcDlg')); setTimeout(() => $('svcPrice').focus(), 60);
   }
   async function saveSvc(remove) {
     const price = remove ? 0 : Number($('svcPrice').value) || 0, day = parseInt($('svcDay').value, 10) || 0;
-    if (!remove && !(price > 0)) return toast('Type the price.');
-    if (!remove && !(day >= 1 && day <= 31)) return toast('Type the pay date as a day from 1 to 31.');
+    const adsBoxCode = remove ? '' : $('svcAdsBox').value.trim().toUpperCase();
+    // with an Ads Box code the price and pay date come from Ads Box, so they may stay empty here
+    if (!remove && !adsBoxCode && !(price > 0)) return toast('Type the price.');
+    if (!remove && (!adsBoxCode || day) && !(day >= 1 && day <= 31)) return toast('Type the pay date as a day from 1 to 31.');
     try {
-      await api('/clients/' + svcId, { method: 'PATCH', body: { service: { price, day, description: $('svcDesc').value, customer: $('svcCustomer').value, company: $('svcCompany').value, phone: $('svcPhone').value } } });
+      await api('/clients/' + svcId, { method: 'PATCH', body: { service: { price, day, description: $('svcDesc').value, customer: $('svcCustomer').value, company: $('svcCompany').value, phone: $('svcPhone').value, adsBoxCode } } });
       $('svcDlg').close(); successBadge(remove ? 'Service fee removed' : 'Service fee saved'); loadPayments();
     } catch (e) { toast(e.message); }
   }

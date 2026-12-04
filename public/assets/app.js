@@ -2337,7 +2337,7 @@
   function setMainMode(m) {
     mMode = m; localStorage.setItem('bd-main-mode', m);
     document.querySelectorAll('#mModeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
-    $('mCompany').hidden = m !== 'company'; $('mPagesView').hidden = m !== 'pages';
+    $('mCompany').hidden = m !== 'company'; $('mPagesView').hidden = m !== 'pages'; if ($('mTopKpis')) $('mTopKpis').hidden = m !== 'pages';
     $('mHint').textContent = m === 'company' ? 'Today\'s numbers, then every team, then this month\'s money.' : 'Every team and every Page it boosts — spend, orders and cost per order.';
     if (m === 'company') loadCompany(); else loadMainPages();
   }

@@ -2748,8 +2748,8 @@
   }
   function paintOffers() {
     const d = ofData; if (!d) return;
-    const pm = $('ofPm').value, shown = d.targets.filter((c) => !pm || c.owner === pm);
-    $('ofList').innerHTML = shown.length ? shown.map((c) => `<label class="of-item"><input type="checkbox" data-ofc="${c.id}"${ofPick.has(c.id) ? ' checked' : ''}><span><b>${esc(c.name)}</b><span class="hint"> · ${esc(c.pm)}${c.group ? ' · ' + esc(c.group) : ''}</span></span></label>`).join('') : '<div class="hint">គ្មានភ្ញៀវដែលមានក្រុម Telegram</div>';
+    const shown = ofShown();
+    $('ofList').innerHTML = shown.length ? shown.map((c) => `<label class="of-item"><input type="checkbox" data-ofc="${c.id}"${ofPick.has(c.id) ? ' checked' : ''}><span><b>${esc(c.name)}</b><span class="hint"> · ${esc(c.pm)}${c.boosting ? ' · កំពុង Boost' : c.lastBoost ? ' · Boost ចុងក្រោយ ' + esc(c.lastBoost) : ''}</span></span></label>`).join('') : '<div class="hint">គ្មានភ្ញៀវក្នុងតម្រងនេះ</div>';
     $('ofList').querySelectorAll('[data-ofc]').forEach((b) => b.onchange = () => { const id = Number(b.dataset.ofc); if (b.checked) ofPick.add(id); else ofPick.delete(id); ofCount(); });
     ofCount();
     const r = d.running;
@@ -2758,14 +2758,16 @@
     $('ofLog').innerHTML = d.log.length ? `<div class="tablewrap"><table class="dtable"><thead><tr><th>ពេល</th><th>ដោយ</th><th>Caption</th><th class="r">ផ្ញើបាន</th><th class="r">បរាជ័យ</th></tr></thead><tbody>${d.log.map((x) => `<tr><td>${esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(x.by || '')}</td><td>${x.picture ? '🖼 ' : ''}${esc((x.text || '').split('\n')[0].slice(0, 80))}</td><td class="r">${x.sent} / ${x.total}</td><td class="r">${x.failed ? `<span title="${esc((x.fails || []).map((f) => f.name + ': ' + f.error).join('\n'))}">${x.failed}</span>` : 0}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">មិនទាន់មានការផ្ញើទេ</div>';
     if (r && !r.done && !ofTimer) ofTimer = setInterval(async () => { try { const s = await api('/admin/offers/status'); ofData.running = s.running; if (!s.running || s.running.done) { clearInterval(ofTimer); ofTimer = null; loadOffers(); if (s.running) successBadge(`ផ្ញើបាន ${s.running.sent} / ${s.running.total}`); } else paintOffers(); } catch (_) {} }, 3000);
   }
-  function ofCount() { const n = ofData ? ofData.targets.filter((c) => ofPick.has(c.id)).length : 0; $('ofCount').textContent = `${n} ភ្ញៀវ`; $('ofSend').textContent = `ផ្ញើទៅភ្ញៀវ ${n} នាក់`; }
-  $('ofPm').onchange = paintOffers;
-  $('ofAll').onclick = () => { const pm = $('ofPm').value; ofData.targets.filter((c) => !pm || c.owner === pm).forEach((c) => ofPick.add(c.id)); paintOffers(); };
-  $('ofNone').onclick = () => { const pm = $('ofPm').value; ofData.targets.filter((c) => !pm || c.owner === pm).forEach((c) => ofPick.delete(c.id)); paintOffers(); };
+  // Only the clients the filters show are sent to (PM · only boosting now), and of those the ticked ones.
+  function ofShown() { const pm = $('ofPm').value, b = $('ofWho').value === 'boost'; return ofData ? ofData.targets.filter((c) => (!pm || c.owner === pm) && (!b || c.boosting)) : []; }
+  function ofCount() { const n = ofShown().filter((c) => ofPick.has(c.id)).length; $('ofCount').textContent = `${n} ភ្ញៀវ`; $('ofSend').textContent = `ផ្ញើទៅភ្ញៀវ ${n} នាក់`; }
+  $('ofPm').onchange = paintOffers; $('ofWho').onchange = paintOffers;
+  $('ofAll').onclick = () => { ofShown().forEach((c) => ofPick.add(c.id)); paintOffers(); };
+  $('ofNone').onclick = () => { ofShown().forEach((c) => ofPick.delete(c.id)); paintOffers(); };
   $('ofImg').onchange = () => { const f = $('ofImg').files[0]; if (!f) { ofImg = ''; $('ofPrev').hidden = true; return; } if (f.size > 6 * 1024 * 1024) { toast('រូបធំជាង 6 MB'); $('ofImg').value = ''; return; } const rd = new FileReader(); rd.onload = () => { ofImg = rd.result; $('ofPrev').src = ofImg; $('ofPrev').hidden = false; }; rd.readAsDataURL(f); };
   $('ofTest').onclick = async () => { const to = $('ofTestTo').value; if (!to) { toast('គ្មាននរណាភ្ជាប់ Telegram'); return; } $('ofTest').disabled = true; try { await api('/admin/offers/test', { method: 'POST', body: { text: $('ofText').value, image: ofImg, to } }); successBadge('បានសាកផ្ញើ — មើល Telegram'); } catch (e) { toast(e.message); } $('ofTest').disabled = false; };
   $('ofSend').onclick = async () => {
-    const ids = ofData.targets.filter((c) => ofPick.has(c.id)).map((c) => c.id);
+    const ids = ofShown().filter((c) => ofPick.has(c.id)).map((c) => c.id);
     if (!ids.length) { toast('ជ្រើសភ្ញៀវយ៉ាងហោចណាស់ ១'); return; }
     if (!$('ofText').value.trim()) { toast('សរសេរ Caption សិន'); return; }
     if (!confirm(`ផ្ញើការផ្ដល់ជូននេះទៅក្រុម Telegram របស់ភ្ញៀវ ${ids.length} នាក់? ផ្ញើហើយ មិនអាចដកវិញបានទេ។`)) return;

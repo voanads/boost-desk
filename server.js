@@ -114,6 +114,7 @@ require('./src/routes/task-menu')(null, api, { AI, KPI, MB, MENU, TASKS_OFF, adm
 require('./src/routes/media-buyers')(app, api, { AI, LOGINS, MB, adminOnly, canSeeAdmin, isFull, ownClient, ownsBuyer, wrap });
 // ---- AI status, orders compare / Pages / pull / report, and Live or Post by hand (src/routes/orders-pages.js) ----
 require('./src/routes/orders-pages')(null, api, { adminOnly, canSeeAdmin, isDay, ownerOnly, wrap });
+require('./src/routes/offers')(api, { adminOnly, wrap }); // 📣 New offers to clients (admin website)
 // The bigger live/post window (a day or less = live): recount saved days once.
 app.use('/api', api);
 

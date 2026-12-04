@@ -2728,13 +2728,50 @@
     admSec = sec; try { localStorage.setItem('admSec', sec); } catch (_) {}
     document.querySelectorAll('#admNav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.a === sec)));
     if (sec === 'accounts') sec = 'users'; // moved to its own page
-    for (const k of ['overview', 'users', 'health', 'settings', 'activity']) $('adm-' + k).hidden = k !== sec;
+    for (const k of ['overview', 'users', 'health', 'settings', 'activity', 'offers']) $('adm-' + k).hidden = k !== sec;
+    if (sec === 'offers') loadOffers();
     if (sec === 'activity') loadActivity();
     if (sec === 'users') { loadUsers(); loadTeams(); }
     if (sec === 'health') loadHealth();
     if (sec === 'settings') loadSettings();
   }
   document.querySelectorAll('#admNav button').forEach((b) => b.onclick = () => showAdm(b.dataset.a));
+  // Admin › 📣 ផ្ដល់ជូនថ្មី (owner, 4 Dec 2026): one picture + caption to the Telegram groups of the clients picked here.
+  let ofData = null, ofPick = new Set(), ofImg = '', ofTimer = null;
+  async function loadOffers() {
+    try { ofData = await api('/admin/offers'); } catch (e) { $('ofList').innerHTML = `<div class="note">${esc(e.message)}</div>`; return; }
+    if (!ofPick.size && !ofData.__picked) { ofData.targets.forEach((c) => ofPick.add(c.id)); ofData.__picked = true; }
+    const pms = [...new Map(ofData.targets.map((c) => [c.owner, c.pm])).entries()];
+    $('ofPm').innerHTML = '<option value="">PM ទាំងអស់</option>' + pms.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+    $('ofTestTo').innerHTML = ofData.people.map((p) => `<option value="${esc(p.id)}"${p.id === ofData.me ? ' selected' : ''}>${esc(p.name)}</option>`).join('') || '<option value="">គ្មាននរណាភ្ជាប់ Telegram</option>';
+    paintOffers();
+  }
+  function paintOffers() {
+    const d = ofData; if (!d) return;
+    const pm = $('ofPm').value, shown = d.targets.filter((c) => !pm || c.owner === pm);
+    $('ofList').innerHTML = shown.length ? shown.map((c) => `<label class="of-item"><input type="checkbox" data-ofc="${c.id}"${ofPick.has(c.id) ? ' checked' : ''}><span><b>${esc(c.name)}</b><span class="hint"> · ${esc(c.pm)}${c.group ? ' · ' + esc(c.group) : ''}</span></span></label>`).join('') : '<div class="hint">គ្មានភ្ញៀវដែលមានក្រុម Telegram</div>';
+    $('ofList').querySelectorAll('[data-ofc]').forEach((b) => b.onchange = () => { const id = Number(b.dataset.ofc); if (b.checked) ofPick.add(id); else ofPick.delete(id); ofCount(); });
+    ofCount();
+    const r = d.running;
+    $('ofRun').textContent = r && !r.done ? `កំពុងផ្ញើ… ${r.sent + r.failed} / ${r.total}` : '';
+    $('ofSend').disabled = !!(r && !r.done);
+    $('ofLog').innerHTML = d.log.length ? `<div class="tablewrap"><table class="dtable"><thead><tr><th>ពេល</th><th>ដោយ</th><th>Caption</th><th class="r">ផ្ញើបាន</th><th class="r">បរាជ័យ</th></tr></thead><tbody>${d.log.map((x) => `<tr><td>${esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(x.by || '')}</td><td>${x.picture ? '🖼 ' : ''}${esc((x.text || '').split('\n')[0].slice(0, 80))}</td><td class="r">${x.sent} / ${x.total}</td><td class="r">${x.failed ? `<span title="${esc((x.fails || []).map((f) => f.name + ': ' + f.error).join('\n'))}">${x.failed}</span>` : 0}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">មិនទាន់មានការផ្ញើទេ</div>';
+    if (r && !r.done && !ofTimer) ofTimer = setInterval(async () => { try { const s = await api('/admin/offers/status'); ofData.running = s.running; if (!s.running || s.running.done) { clearInterval(ofTimer); ofTimer = null; loadOffers(); if (s.running) successBadge(`ផ្ញើបាន ${s.running.sent} / ${s.running.total}`); } else paintOffers(); } catch (_) {} }, 3000);
+  }
+  function ofCount() { const n = ofData ? ofData.targets.filter((c) => ofPick.has(c.id)).length : 0; $('ofCount').textContent = `${n} ភ្ញៀវ`; $('ofSend').textContent = `ផ្ញើទៅភ្ញៀវ ${n} នាក់`; }
+  $('ofPm').onchange = paintOffers;
+  $('ofAll').onclick = () => { const pm = $('ofPm').value; ofData.targets.filter((c) => !pm || c.owner === pm).forEach((c) => ofPick.add(c.id)); paintOffers(); };
+  $('ofNone').onclick = () => { const pm = $('ofPm').value; ofData.targets.filter((c) => !pm || c.owner === pm).forEach((c) => ofPick.delete(c.id)); paintOffers(); };
+  $('ofImg').onchange = () => { const f = $('ofImg').files[0]; if (!f) { ofImg = ''; $('ofPrev').hidden = true; return; } if (f.size > 6 * 1024 * 1024) { toast('រូបធំជាង 6 MB'); $('ofImg').value = ''; return; } const rd = new FileReader(); rd.onload = () => { ofImg = rd.result; $('ofPrev').src = ofImg; $('ofPrev').hidden = false; }; rd.readAsDataURL(f); };
+  $('ofTest').onclick = async () => { const to = $('ofTestTo').value; if (!to) { toast('គ្មាននរណាភ្ជាប់ Telegram'); return; } $('ofTest').disabled = true; try { await api('/admin/offers/test', { method: 'POST', body: { text: $('ofText').value, image: ofImg, to } }); successBadge('បានសាកផ្ញើ — មើល Telegram'); } catch (e) { toast(e.message); } $('ofTest').disabled = false; };
+  $('ofSend').onclick = async () => {
+    const ids = ofData.targets.filter((c) => ofPick.has(c.id)).map((c) => c.id);
+    if (!ids.length) { toast('ជ្រើសភ្ញៀវយ៉ាងហោចណាស់ ១'); return; }
+    if (!$('ofText').value.trim()) { toast('សរសេរ Caption សិន'); return; }
+    if (!confirm(`ផ្ញើការផ្ដល់ជូននេះទៅក្រុម Telegram របស់ភ្ញៀវ ${ids.length} នាក់? ផ្ញើហើយ មិនអាចដកវិញបានទេ។`)) return;
+    $('ofSend').disabled = true;
+    try { const r = await api('/admin/offers/send', { method: 'POST', body: { text: $('ofText').value, image: ofImg, clientIds: ids, confirm: 'SEND' } }); toast(`ចាប់ផ្តើមផ្ញើទៅ ${r.total} ភ្ញៀវ`); loadOffers(); } catch (e) { toast(e.message); $('ofSend').disabled = false; }
+  };
   // Admin › Activity: who changed what (name, action, time). Read only.
   let actLog = null;
   async function loadActivity() {

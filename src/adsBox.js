@@ -2,7 +2,7 @@
 //   «Send to the customer 3 times: on the pay date, 7 days late and 14 days late if still not paid.»
 //   · ADS BOX is the one place for customers, prices, pay dates and «paid» (its ABA slips). Boost Desk makes the invoice
 //     and sends it to the customer's own Telegram group (the bot is already there).
-//   · A PM taps «📤» for every send — nothing goes to a customer by itself (owner, 5 Dec 2026).
+//   · A PM taps a customer to see the invoice + message first (👁), then «📤 ផ្ញើ» — nothing goes to a customer by itself (owner, 5 Dec 2026).
 //   · «Paid» is never marked in Boost Desk for these invoices: it follows ADS BOX (owner, 5 Dec 2026).
 // Every day: 08:30 the list is pulled from ADS BOX and a draft invoice made for each new customer; 09:00 each PM gets the
 // sends waiting today on their own Telegram, with a 📤 button each; 15:00 a reminder of what is still not sent; every
@@ -73,7 +73,7 @@ function listText(name, items, later = false) {
     if (xs.length) lines.push('', `${STAGE_ICON[s]} ដង ${s} · ${STAGE_NAME[s]} (${xs.length})`, ...xs.map((x) => `• ${x.bill.customer || x.client.name} · ${money(x.bill.price)} · ${x.bill.invoice_no || ''}`.replace(/ · $/, '')));
   }
   if (noGroup.length) lines.push('', `⚠️ មិនទាន់ភ្ជាប់គ្រុប Telegram (${noGroup.length}) — ភ្ជាប់ដោយ /link ក្នុង Clients › Edit៖`, ...noGroup.map((x) => `• ${x.bill.customer} · ${money(x.bill.price)}`));
-  lines.push('', ready.length ? 'ចុច 📤 ដើម្បីផ្ញើវិក្កយបត្រ + សារ ទៅគ្រុបអតិថិជន។ អតិថិជនដែលបង់ហើយ (ស្លីប ABA ក្នុង ADS BOX) មិនត្រូវផ្ញើទេ។' : 'សូមភ្ជាប់គ្រុបជាមុនសិន។');
+  lines.push('', ready.length ? 'ចុចលើអតិថិជនម្នាក់ៗ ដើម្បីមើលវិក្កយបត្រ + សារ ជាមុន រួចចុច «📤 ផ្ញើ» ទៅគ្រុបអតិថិជន។ អតិថិជនដែលបង់ហើយ (ស្លីប ABA ក្នុង ADS BOX) មិនត្រូវផ្ញើទេ។' : 'សូមភ្ជាប់គ្រុបជាមុនសិន។');
   return lines.join('\n');
 }
 
@@ -192,7 +192,7 @@ async function remind(later = false, log = () => {}) {
       const user = (await db.allUsers()).find((u) => u.fb_id === owner);
       const ready = items.filter((x) => x.client && x.client.telegram);
       const buttons = [];
-      for (const x of ready.slice(0, MAX_BUTTONS)) buttons.push([{ text: `📤 ${STAGE_ICON[x.stage]} ${x.bill.customer || x.client.name}`.slice(0, 60), data: `ab:s:${x.bill.line_id}:${x.stage}` }]);
+      for (const x of ready.slice(0, MAX_BUTTONS)) buttons.push([{ text: `👁 ${STAGE_ICON[x.stage]} ${x.bill.customer || x.client.name}`.slice(0, 60), data: `ab:v:${x.bill.line_id}:${x.stage}` }]);
       buttons.push([{ text: '🔗 ADS BOX · អតិថិជនហួសថ្ងៃបង់', url: url() + '/customers?view=overdue&month=all' }]);
       let text = listText(user ? user.name : 'PM', items, later);
       if (ready.length > MAX_BUTTONS) text += `\n… និង ${ready.length - MAX_BUTTONS} ទៀត — ផ្ញើពី Payments ក្នុង Boost Desk`;
@@ -202,8 +202,8 @@ async function remind(later = false, log = () => {}) {
   return n;
 }
 
-// Send one bill's invoice (send 1, 2 or 3) to the customer's group. Checks ADS BOX first: a paid customer is not asked.
-async function sendBill(b, stage, by) {
+// What send 1, 2 or 3 of one bill would post: checks ADS BOX first (a paid customer is not asked), then draws the invoice.
+async function prepare(b, stage) {
   const st = (await call('/api/integrations/boost-desk/status', { line_ids: [b.line_id] })).rows || [];
   const s = (st[0] && st[0].state) || 'unpaid';
   if (s !== 'unpaid') {
@@ -217,9 +217,26 @@ async function sendBill(b, stage, by) {
   if (!c || !c.telegram) return { skipped: 'nogroup' };
   const inv = await db.getInvoice(b.owner, b.invoice_id); if (!inv) return { skipped: 'noinvoice' };
   const saved = await db.getUserSetting(b.owner, 'invoiceProfile', {});
-  const png = await invoice.png(inv, saved, 1654), track = [];
-  await telegram.sendPhoto(png, caption(stage, inv, b.pay_date, saved.message || invoice.DEFAULT_MESSAGE), c.telegram, track);
-  const to = c.telegram_title || c.telegram, v = { at: new Date().toISOString(), by: by || '', to, reported: false };
+  const png = await invoice.png(inv, saved, 1654);
+  return { fresh, c, inv, png, text: caption(stage, inv, b.pay_date, saved.message || invoice.DEFAULT_MESSAGE), to: c.telegram_title || c.telegram };
+}
+
+// The PM's preview (owner, 2026-12-05: «PM ចុចលើអតិថិជនម្នាក់ៗមើលមុន និងចុចផ្ញើ»): the exact picture and message, in the PM's
+// own chat, with one «📤 ផ្ញើ» button. Nothing goes to the customer here.
+async function previewBill(b, stage, chatId) {
+  const p = await prepare(b, stage); if (p.skipped) return p;
+  await telegram.sendPhoto(p.png, p.text, chatId);
+  await telegram.sendButtons(`👆 មើលមុន · ${b.customer || p.c.name} · ដង ${stage}/3\nនឹងផ្ញើទៅគ្រុប «${p.to}»។ ពិនិត្យរួច ចុច «📤 ផ្ញើ»។`, chatId,
+    [[{ text: `📤 ផ្ញើទៅ ${p.to}`.slice(0, 60), data: `ab:s:${b.line_id}:${stage}` }]]);
+  return { preview: true, to: p.to };
+}
+
+// Send one bill's invoice (send 1, 2 or 3) to the customer's group, after the PM's preview.
+async function sendBill(b, stage, by) {
+  const p = await prepare(b, stage); if (p.skipped) return p;
+  const { fresh, inv, to } = p, track = [];
+  await telegram.sendPhoto(p.png, p.text, p.c.telegram, track);
+  const v = { at: new Date().toISOString(), by: by || '', to, reported: false };
   await db.pool.query('UPDATE adsbox_bills SET sent = sent || $2::jsonb WHERE line_id=$1', [b.line_id, JSON.stringify({ [stage]: v })]);
   if (stage === 1 || !inv.sentAt) await db.markInvoice(b.owner, b.invoice_id, { sent: true });
   if (track.length) {   // the Payments tab's «Unsend» works for 48 hours, as for any invoice
@@ -230,30 +247,33 @@ async function sendBill(b, stage, by) {
   return { sent: true, to };
 }
 
-// Taps on the PM's list: «ab:s:<sale>:<1-3>», one customer per tap. Only from the PM's own chat.
+// Taps on the PM's list: «ab:v:<sale>:<1-3>» shows the preview, «ab:s:<sale>:<1-3>» (under the preview) sends it.
+// One customer per tap, only from the PM's own chat.
 // «ab:all» (send every customer at once) was removed: the PM checks and taps each customer (owner, 2026-12-05).
 async function onTelegram(fresh) {
   for (const t of (fresh && fresh.taps) || []) {
-    if (t.data === 'ab:all') { telegram.answerTap(t.qid, 'សូមចុច 📤 លើអតិថិជនម្ដងម្នាក់'); continue; }
-    const one = String(t.data).match(/^ab:s:([0-9a-f-]{36}):([123])$/i);
+    if (t.data === 'ab:all') { telegram.answerTap(t.qid, 'សូមចុចលើអតិថិជនម្ដងម្នាក់ ដើម្បីមើលមុន'); continue; }
+    const one = String(t.data).match(/^ab:([sv]):([0-9a-f-]{36}):([123])$/i), view = one && (one[1] === 'v' || !String(t.text || '').startsWith('👆'));   // a 📤 on an older list (no preview yet) shows the preview first
     if (!one) continue;
     try {
       if (!on()) { telegram.answerTap(t.qid, 'ADS BOX មិនទាន់ភ្ជាប់'); continue; }
-      const b = (await bills('line_id=$1', [one[1].toLowerCase()]))[0];
+      const b = (await bills('line_id=$1', [one[2].toLowerCase()]))[0];
       if (!b) { telegram.answerTap(t.qid, 'រកមិនឃើញអតិថិជននេះ'); continue; }
-      const list = [{ bill: b, stage: Number(one[2]) }];
+      const list = [{ bill: b, stage: Number(one[3]) }];
       const owner = list[0] && list[0].bill.owner, chat = owner && (await db.getUserSetting(owner, 'tgChat', null));
       if (!list.length) { telegram.answerTap(t.qid, 'គ្មានអ្វីត្រូវផ្ញើទេ'); continue; }
       if (!chat || String(chat.id) !== String(t.chat)) { telegram.answerTap(t.qid, 'មានតែ PM ម្ចាស់អតិថិជនទេ ដែលអាចផ្ញើបាន។'); continue; }
-      telegram.answerTap(t.qid, 'កំពុងផ្ញើ…');
+      telegram.answerTap(t.qid, view ? 'កំពុងបង្ហាញ…' : 'កំពុងផ្ញើ…');
       const done = [], skipped = [];
       for (const x of list) {
         try {
-          const r = await sendBill(x.bill, x.stage, t.name || '');
+          const r = view ? await previewBill(x.bill, x.stage, t.chat) : await sendBill(x.bill, x.stage, t.name || '');
+          if (r.preview) continue;
           if (r.sent) done.push(`✅ ${x.bill.invoice_no} · ${x.bill.customer} · ដង ${x.stage} → ${r.to}`);
           else skipped.push(`• ${x.bill.customer}: ${{ paid: 'បានបង់ហើយ (ADS BOX) — មិនផ្ញើ', stopped: 'ឈប់ (ADS BOX) — មិនផ្ញើ', void: 'ការលក់ត្រូវលុប — មិនផ្ញើ', sent: 'បានផ្ញើរួចហើយ', nogroup: 'មិនទាន់ភ្ជាប់គ្រុប' }[r.skipped] || r.skipped}`);
         } catch (e) { skipped.push(`• ${x.bill.customer}: ${e.message}`); }
       }
+      if (view && !done.length && !skipped.length) continue;
       await telegram.send([...done, ...(skipped.length ? ['', ...skipped] : [])].join('\n') || 'គ្មានអ្វីត្រូវផ្ញើទេ', t.chat).catch(() => {});
     } catch (e) { telegram.answerTap(t.qid, 'សូមសាកម្ដងទៀត'); console.error('[ads box] tap:', e.message); }
   }
@@ -263,4 +283,4 @@ async function onTelegram(fresh) {
 const isAdsBoxInvoice = (inv) => !!(inv && inv.adsBox && inv.adsBox.line);
 const slipUrl = (inv) => url() + '/customers?month=all' + (inv && inv.adsBox && inv.adsBox.code ? '&q=' + encodeURIComponent(inv.adsBox.code) : '');
 
-module.exports = { on, url, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, isAdsBoxInvoice, slipUrl, ensure };
+module.exports = { on, url, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };

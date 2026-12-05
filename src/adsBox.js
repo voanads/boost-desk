@@ -15,7 +15,7 @@ const invoice = require('./invoice');
 
 const BACK = 21;            // days late still pulled (the 3rd send is due at 14; a week to catch up a missed day)
 const KEEP_OPEN = 60;       // an open customer is still checked for «paid» this many days after the pay date
-const MAX_BUTTONS = 12;
+const MAX_BUTTONS = 40;   // Telegram allows up to 100 buttons; one per customer, no «send all» (owner, 2026-12-05)
 
 const url = () => String(process.env.ADS_BOX_URL || 'https://ads-box.onrender.com').trim().replace(/\/+$/, '');
 const key = () => { const k = String(process.env.ADS_BOX_KEY || '').trim(); return k.length >= 24 ? k : ''; };
@@ -192,11 +192,10 @@ async function remind(later = false, log = () => {}) {
       const user = (await db.allUsers()).find((u) => u.fb_id === owner);
       const ready = items.filter((x) => x.client && x.client.telegram);
       const buttons = [];
-      if (ready.length > 1) buttons.push([{ text: `📤 ផ្ញើទាំង ${ready.length} ទៅគ្រុប`, data: 'ab:all' }]);
       for (const x of ready.slice(0, MAX_BUTTONS)) buttons.push([{ text: `📤 ${STAGE_ICON[x.stage]} ${x.bill.customer || x.client.name}`.slice(0, 60), data: `ab:s:${x.bill.line_id}:${x.stage}` }]);
       buttons.push([{ text: '🔗 ADS BOX · អតិថិជនហួសថ្ងៃបង់', url: url() + '/customers?view=overdue&month=all' }]);
       let text = listText(user ? user.name : 'PM', items, later);
-      if (ready.length > MAX_BUTTONS) text += `\n… និង ${ready.length - MAX_BUTTONS} ទៀត — ផ្ញើពី Payments ក្នុង Boost Desk ឬចុច «ផ្ញើទាំងអស់»`;
+      if (ready.length > MAX_BUTTONS) text += `\n… និង ${ready.length - MAX_BUTTONS} ទៀត — ផ្ញើពី Payments ក្នុង Boost Desk`;
       await telegram.sendButtons(text, chat.id, buttons); n++;
     } catch (e) { log('ADS BOX list failed for', owner, e.message); }
   }
@@ -231,22 +230,18 @@ async function sendBill(b, stage, by) {
   return { sent: true, to };
 }
 
-// Taps on the PM's list: «ab:s:<sale>:<1-3>» one customer, «ab:all» every customer waiting. Only from the PM's own chat.
+// Taps on the PM's list: «ab:s:<sale>:<1-3>», one customer per tap. Only from the PM's own chat.
+// «ab:all» (send every customer at once) was removed: the PM checks and taps each customer (owner, 2026-12-05).
 async function onTelegram(fresh) {
   for (const t of (fresh && fresh.taps) || []) {
-    const one = String(t.data).match(/^ab:s:([0-9a-f-]{36}):([123])$/i), all = t.data === 'ab:all';
-    if (!one && !all) continue;
+    if (t.data === 'ab:all') { telegram.answerTap(t.qid, 'សូមចុច 📤 លើអតិថិជនម្ដងម្នាក់'); continue; }
+    const one = String(t.data).match(/^ab:s:([0-9a-f-]{36}):([123])$/i);
+    if (!one) continue;
     try {
       if (!on()) { telegram.answerTap(t.qid, 'ADS BOX មិនទាន់ភ្ជាប់'); continue; }
-      let list = [];
-      if (one) {
-        const b = (await bills('line_id=$1', [one[1].toLowerCase()]))[0];
-        if (!b) { telegram.answerTap(t.qid, 'រកមិនឃើញអតិថិជននេះ'); continue; }
-        list = [{ bill: b, stage: Number(one[2]) }];
-      } else {
-        const known = (await db.getSetting('tgPmChats', {})) || {}, owner = known[String(t.chat)];
-        list = owner ? ((await waiting(owner))[owner] || []).filter((x) => x.client && x.client.telegram) : [];
-      }
+      const b = (await bills('line_id=$1', [one[1].toLowerCase()]))[0];
+      if (!b) { telegram.answerTap(t.qid, 'រកមិនឃើញអតិថិជននេះ'); continue; }
+      const list = [{ bill: b, stage: Number(one[2]) }];
       const owner = list[0] && list[0].bill.owner, chat = owner && (await db.getUserSetting(owner, 'tgChat', null));
       if (!list.length) { telegram.answerTap(t.qid, 'គ្មានអ្វីត្រូវផ្ញើទេ'); continue; }
       if (!chat || String(chat.id) !== String(t.chat)) { telegram.answerTap(t.qid, 'មានតែ PM ម្ចាស់អតិថិជនទេ ដែលអាចផ្ញើបាន។'); continue; }

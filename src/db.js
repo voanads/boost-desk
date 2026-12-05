@@ -139,6 +139,7 @@ async function init() {
     ALTER TABLE page_orders ADD COLUMN IF NOT EXISTS o_ad INT NOT NULL DEFAULT 0;        -- orders from ads
     ALTER TABLE page_orders ADD COLUMN IF NOT EXISTS customers INT NOT NULL DEFAULT 0;
   `);
+  await require('./adsBox').ensure();   // ADS BOX pay dates → invoices and sends (src/adsBox.js)
   await migrateToWorkspaces();
 }
 

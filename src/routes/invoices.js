@@ -15,7 +15,7 @@ module.exports = function mountInvoices(app, api, { isDay, isFull, wrap }) {
     res.json({
       month: ym, today: sync.todayIn(),
       clients: clients.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, pages: c.pages, telegram: c.telegram, telegramTitle: c.telegram_title, service: c.service })),
-      invoices, bot: telegram.hasBot(),
+      invoices, bot: telegram.hasBot(), adsBoxUrl: require('../adsBox').on() ? require('../adsBox').url() : '',
       tgSent: Object.fromEntries(Object.entries(await sentInvoices(req.user.fb_id)).map(([k, v]) => [k, { at: v.at, to: v.to }])),
     });
   }));
@@ -107,6 +107,10 @@ module.exports = function mountInvoices(app, api, { isDay, isFull, wrap }) {
   api.patch('/invoices/:id', wrap(async (req, res) => {
     const inv = await db.getInvoice(req.user.fb_id, Number(req.params.id)); if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
     const b = req.body || {};
+    // owner (Vannak), 5 Dec 2026: an ADS BOX invoice is «paid» when its ABA slip is in ADS BOX (src/adsBox.js), and keeps its number
+    if (require('../adsBox').isAdsBoxInvoice(inv) && (b.paid !== undefined || b.number !== undefined)) {
+      return res.status(409).json({ error: 'This invoice comes from ADS BOX: it turns paid by itself when the ABA slip is entered in ADS BOX.', slipUrl: require('../adsBox').slipUrl(inv) });
+    }
     if (b.number !== undefined) {
       const number = cleanNumber(b.number);
       if (!number) return res.status(400).json({ error: 'Type the invoice number.' });
@@ -115,5 +119,10 @@ module.exports = function mountInvoices(app, api, { isDay, isFull, wrap }) {
     }
     res.json(await db.markInvoice(req.user.fb_id, inv.id, { paid: b.paid === undefined ? undefined : !!b.paid }));
   }));
-  api.delete('/invoices/:id', wrap(async (req, res) => { await db.deleteInvoice(req.user.fb_id, Number(req.params.id)); res.json({ ok: true }); }));
+  api.delete('/invoices/:id', wrap(async (req, res) => {
+    await db.deleteInvoice(req.user.fb_id, Number(req.params.id));
+    // an ADS BOX invoice that is deleted is not offered for sending any more
+    await db.pool.query("UPDATE adsbox_bills SET state='deleted', closed_at=now() WHERE owner=$1 AND invoice_id=$2 AND state='open'", [req.user.fb_id, Number(req.params.id)]).catch(() => {});
+    res.json({ ok: true });
+  }));
 };

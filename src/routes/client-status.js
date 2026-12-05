@@ -70,10 +70,13 @@ module.exports = function mountClientStatus(app, api, deps) {
       // db.listInvoices returns camelCase rows (clientId, sentAt, paidAt) — reading client_id / sent_at / paid_at here showed
       // every invoice as "not sent · not paid" with no client name, and Paid as $0.
       for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, client: names[i.clientId] || i.clientName || '', number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
+        adsBox: require('../adsBox').isAdsBoxInvoice(i) ? require('../adsBox').slipUrl(i) : '',
         days: i.paidAt ? 0 : Math.max(0, Math.round((new Date(today) - new Date(i.date)) / 864e5)) });
     }
     rows.sort((a, b) => (a.paid - b.paid) || (b.days - a.days) || String(b.date).localeCompare(String(a.date)));
-    res.json({ today, from, rows, stale, canMark: !!(isFull && await isFull(req)) });
+    // ADS BOX customers due whose Boost Desk client was not found (src/adsBox.js): someone adds the «ADS BOX code»
+    const adsBox = require('../adsBox').on() ? { unmatched: (await db.getSetting('adsBoxUnmatched', { rows: [] })).rows || [], last: await db.getSetting('adsBoxLastPull', null) } : null;
+    res.json({ today, from, rows, stale, adsBox, canMark: !!(isFull && await isFull(req)) });
   }));
   // An admin marks an invoice paid (or not) after checking the bank — for invoices past the 45-day reminder stop above all.
   api.post('/admin/invoices/paid', ownerOnly, wrap(async (req, res) => {
@@ -81,6 +84,7 @@ module.exports = function mountClientStatus(app, api, deps) {
     if (!Number.isInteger(id) || !/^[\w:.@-]{3,80}$/.test(owner)) return res.status(400).json({ error: 'Pick an invoice.' });
     const row = (await db.pool.query('SELECT id FROM invoices WHERE id=$1 AND owner=$2', [id, owner])).rows[0];
     if (!row) return res.status(404).json({ error: 'That invoice is no longer there.' });
+    if (require('../adsBox').isAdsBoxInvoice(await db.getInvoice(owner, id))) return res.status(409).json({ error: 'This invoice comes from ADS BOX: it turns paid when the ABA slip is entered in ADS BOX.' });
     await db.markInvoice(owner, id, { paid: b.paid !== false });
     res.json({ ok: true, paid: b.paid !== false });
   }));

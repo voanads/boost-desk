@@ -58,7 +58,7 @@ async function onTelegram(fresh, AI) {
     telegram.sendButtons(`📋 ${b.name}, here are your tasks for today.`, c.id, [[{ text: '📋 My tasks', url: dashLink(b) + '#dashboard' }]]).catch(() => {});
   }
   for (const t of fresh.taps || []) {
-    if (/^(cs|inv):/.test(String(t.data))) continue; // client status taps: src/status.js · invoice "paid" taps: src/invoiceRemind.js
+    if (/^(cs|inv|ab):/.test(String(t.data))) continue; // client status taps: src/status.js · invoice "paid" taps: src/invoiceRemind.js · ADS BOX sends: src/adsBox.js
     const m = String(t.data).match(/^td:(\d+):([a-f0-9]{6,20})$/); if (!m) { telegram.answerTap(t.qid); continue; }
     try {
       const cid = m[1], tid = m[2];

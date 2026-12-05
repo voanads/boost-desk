@@ -725,6 +725,8 @@
       <label><span>Customer name</span><input type="text" id="svcCustomer" maxlength="120"></label>
       <label><span>Company name</span><input type="text" id="svcCompany" maxlength="120"></label>
       <label><span>Phone</span><input type="text" id="svcPhone" maxlength="40" inputmode="tel"></label>
+      <label><span>ADS BOX code</span><input type="text" id="svcAdsBox" maxlength="20" placeholder="e.g. NSK104" autocapitalize="characters"></label>
+      <div class="wide hint" id="svcAdsBoxHint">ADS BOX code: the customer's code in ADS BOX. Invoices come from ADS BOX by themselves on the pay date (price from ADS BOX), and you send them with 📤 on Telegram. Price and pay date here are then optional.</div>
     </div>
     <div class="dlg-foot"><button type="button" class="ghost" id="svcRemove">Remove service fee</button><span class="spacer"></span><button type="button" id="svcSave" class="primary">Save</button></div>
   </form>

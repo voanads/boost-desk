@@ -180,6 +180,16 @@ function start(deps = {}) {
   every('Morning report reminder', '30 11 * * *', () => H.track('Morning report reminder', () => require('./morningRemind').run('report', log)).catch((e) => log('morning report reminder failed:', e.message)), opts);
   H.register('Invoice reminders', 1440, 'daily at 09:10');
   every('Invoice reminders', '10 9 * * *', () => H.track('Invoice reminders', () => require('./invoiceRemind').run(log)).then((n) => { if (n) log('invoice reminders sent:', n); }).catch((e) => log('invoice reminders failed:', e.message)), opts);
+  // ADS BOX pay dates (owner, 5 Dec 2026): 08:30 pull + draft invoices, 09:00 each PM's list (📤 per customer; sends on the
+  // pay date, 7 and 14 days late), 15:00 what is still not sent, every 15 min «paid» from ADS BOX. Only with ADS_BOX_KEY.
+  if (require('./adsBox').on()) {
+    const AB = require('./adsBox');
+    H.register('ADS BOX pull', 1440, 'daily at 08:30'); H.register('ADS BOX list to PMs', 1440, 'daily at 09:00 and 15:00'); H.register('ADS BOX paid check', 15, 'every 15 minutes');
+    every('ADS BOX pull', '30 8 * * *', () => H.track('ADS BOX pull', () => AB.pull(log)).then((r) => { if (r.made) log('ADS BOX invoices made:', r.made); }).catch((e) => log('ADS BOX pull failed:', e.message)), opts);
+    every('ADS BOX list to PMs', '0 9 * * *', () => H.track('ADS BOX list to PMs', async () => { try { await AB.pull(log); } catch (e) { log('ADS BOX pull (09:00 catch-up) failed:', e.message); } return AB.remind(false, log); }).then((n) => { if (n) log('ADS BOX lists sent:', n); }).catch((e) => log('ADS BOX list failed:', e.message)), opts);
+    every('ADS BOX afternoon reminder', '0 15 * * *', () => H.track('ADS BOX list to PMs', () => AB.remind(true, log)).catch((e) => log('ADS BOX 15:00 reminder failed:', e.message)), opts);
+    every('ADS BOX paid check', '*/15 * * * *', () => H.track('ADS BOX paid check', () => AB.checkPaid(log)).catch((e) => log('ADS BOX paid check failed:', e.message)), opts);
+  }
   every('Database backup', '20 3 * * *', () => H.track('Database backup', async () => { const r = await require('./backup').run(telegram); if (r.error) throw new Error(r.error); log('backup sent:', r.sizeMb, 'MB'); }).catch((e) => log('backup failed:', e.message)), opts);
 
   // Settings → "Alerts to my Telegram": each person's own picks, once a day per thing.

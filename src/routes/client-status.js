@@ -78,6 +78,18 @@ module.exports = function mountClientStatus(app, api, deps) {
     const adsBox = require('../adsBox').on() ? { unmatched: (await db.getSetting('adsBoxUnmatched', { rows: [] })).rows || [], last: await db.getSetting('adsBoxLastPull', null) } : null;
     res.json({ today, from, rows, stale, adsBox, canMark: !!(isFull && await isFull(req)) });
   }));
+  // owner (Vannak), 5 Dec 2026: run the ADS BOX steps now (to test the same day) instead of waiting for 08:30 / 09:00.
+  // pull = customers due → draft invoices · list = each PM's list with 📤 on Telegram · paid = «paid» from ADS BOX.
+  api.post('/admin/adsbox/run', ownerOnly, wrap(async (req, res) => {
+    const AB = require('../adsBox'), step = String((req.body || {}).step || '');
+    if (!AB.on()) return res.status(400).json({ error: 'ADS BOX is not connected: set ADS_BOX_KEY in Railway.' });
+    try {
+      if (step === 'pull') return res.json({ ok: true, ...(await AB.pull(console.log)), last: await db.getSetting('adsBoxLastPull', null) });
+      if (step === 'list') return res.json({ ok: true, sent: await AB.remind(false, console.log) });
+      if (step === 'paid') return res.json({ ok: true, closed: await AB.checkPaid(console.log) });
+    } catch (e) { return res.status(502).json({ error: e.message }); }
+    res.status(400).json({ error: 'step: pull, list or paid' });
+  }));
   // An admin marks an invoice paid (or not) after checking the bank — for invoices past the 45-day reminder stop above all.
   api.post('/admin/invoices/paid', ownerOnly, wrap(async (req, res) => {
     const b = req.body || {}, id = Number(b.id), owner = String(b.owner || '');

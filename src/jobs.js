@@ -107,9 +107,20 @@ async function todaySync(user) {
   return r;
 }
 
-// Run a job for every synced admin, one at a time; errors are logged, never thrown.
+// Run a job for every synced admin; errors are logged, never thrown. Workspaces go a few at a time (SYNC_WORKSPACES,
+// default 3 — 7 Dec 2026: with 13 workspaces one by one, a round took so long that later workspaces went hours without
+// a sync), and the one synced longest ago goes first, so none is always last. Each uses its own Facebook login.
 async function forEachAdmin(job, label) {
-  for (const user of await syncedAdmins()) {
+  const users = await syncedAdmins();
+  const last = {};
+  for (const u of users) { try { last[u.fb_id] = Date.parse((await db.getUserSetting(u.fb_id, 'autoSyncLast', null))?.at) || 0; } catch (_) { last[u.fb_id] = 0; } }
+  users.sort((x, y) => last[x.fb_id] - last[y.fb_id]);
+  const PAR = Math.max(1, Math.min(6, Number(process.env.SYNC_WORKSPACES) || 3));
+  let nx = 0;
+  await Promise.all(Array.from({ length: Math.min(PAR, users.length) }, async () => {
+    while (nx < users.length) await runOne(users[nx++]);
+  }));
+  async function runOne(user) {
     try { await job(user); } catch (e) {
       log(`${label} failed for ${user.name}:`, e.message);
       await noteRun(user.fb_id, { why: label, error: e.message }).catch(() => {});

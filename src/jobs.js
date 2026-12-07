@@ -60,13 +60,17 @@ async function checkNewCampaigns(user) {
   const known = await db.getUserSetting(user.fb_id, 'activeCampaigns', null);
   const now = {};
   const fresh = [];
-  for (const act of accounts) {
-    try {
-      now[act] = await meta.activeCampaignIds(pick(act), act);
-    } catch (e) {
-      now[act] = known?.[act] || [];
-      continue;
+  // Read the accounts a few at a time (7 Dec 2026): one by one, 40 accounts took most of the 5 minutes and held up the today sync.
+  const ok = {}, PAR = Math.max(1, Math.min(8, Number(process.env.SYNC_PARALLEL) || 6));
+  let nx = 0;
+  await Promise.all(Array.from({ length: Math.min(PAR, accounts.length) }, async () => {
+    while (nx < accounts.length) {
+      const act = accounts[nx++];
+      try { now[act] = await meta.activeCampaignIds(pick(act), act); ok[act] = true; } catch (e) { now[act] = known?.[act] || []; }
     }
+  }));
+  for (const act of accounts) {
+    if (!ok[act]) continue;
     if (!known || addedIds.has(act)) continue; // first run / a just-added account (already loaded above): just record a baseline
     const seen = new Set(known[act] || []);
     for (const id of now[act]) if (!seen.has(id)) fresh.push(id);
@@ -139,9 +143,15 @@ function start(deps = {}) {
   // every copy of the app keeps its timers, but each run happens in one copy only (see runOnce.js)
   const every = (name, expr, fn, o) => cron.schedule(expr, require('./runOnce').once(name, fn), o);
   if (process.env.AUTO_SYNC !== 'off') {
-    let running = false;
-    const guard = (fn) => async () => { if (running) return; running = true; try { await fn(); } finally { running = false; } };
-    H.register('New campaigns check', 5, 'every 5 minutes'); H.register('Hourly sync', 60, 'every hour at :07'); H.register('Today sync', 15, `every ${TODAY_EVERY} minutes`); // 15: "late" only after 45 min, as the bigger syncs can hold it up H.register('30-day refresh', 1440, 'daily at 05:30');
+    // One auto job at a time. A run going for over 25 minutes is treated as stuck, so it can't stop every sync after it.
+    let running = null;
+    const guard = (fn) => async () => {
+      if (running && Date.now() - running.at < 25 * 60e3) return;
+      if (running) log('an auto sync job has run for over 25 minutes — starting the next one anyway');
+      const me = { at: Date.now() }; running = me;
+      try { await fn(); } finally { if (running === me) running = null; }
+    };
+    H.register('New campaigns check', 5, 'every 5 minutes'); H.register('Hourly sync', 60, 'every hour at :07'); H.register('Today sync', 15, `every ${TODAY_EVERY} minutes`); /* 15: "late" only after 45 min, as the bigger syncs can hold it up */ H.register('30-day refresh', 1440, 'daily at 05:30');
     every('New campaigns check', '*/5 * * * *', guard(T('New campaigns check', async () => { await forEachAdmin(checkNewCampaigns, 'new-campaign check'); for (const u of await syncedAdmins()) { try { await require('./autoplan').run(u); } catch (e) { log(`auto boost plan failed for ${u.name}:`, e.message); } } })), opts);
     every('Hourly sync', '7 * * * *', guard(T('Hourly sync', () => forEachAdmin((u) => rangeFor(u, 2, 'hourly'), 'hourly sync'))), opts);
     // Today alone every few minutes in between, so the Dashboard and reports are never more than TODAY_EVERY minutes behind Meta.

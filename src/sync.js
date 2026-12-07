@@ -425,12 +425,16 @@ async function freshenToday(user, clientId, day) {
 }
 
 // One sync at a time per admin — the Sync button and background syncs share this.
-const busy = new Set();
-const isBusy = (owner) => busy.has(owner);
+// owner → { at } of the sync running now. One older than 20 minutes is treated as stuck (7 Dec 2026: auto sync stopped
+// for 1.5 hours) — the next sync may start, and the stuck one can no longer clear the new one's mark.
+const busy = new Map(), STUCK_MS = 20 * 60e3;
+const isBusy = (owner) => { const b = busy.get(owner); return !!b && Date.now() - b.at < STUCK_MS; };
 async function exclusive(owner, fn) {
-  if (busy.has(owner)) return null;
-  busy.add(owner);
-  try { return await fn(); } finally { busy.delete(owner); }
+  if (isBusy(owner)) return null;
+  if (busy.has(owner)) console.error('[sync] a sync stuck for over 20 minutes — starting a new one');
+  const mark = { at: Date.now() };
+  busy.set(owner, mark);
+  try { return await fn(); } finally { if (busy.get(owner) === mark) busy.delete(owner); }
 }
 
 // Re-match every saved day after clients change — uses the saved campaign rows, no Meta call.

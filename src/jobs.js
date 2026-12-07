@@ -143,8 +143,14 @@ function start(deps = {}) {
   // every copy of the app keeps its timers, but each run happens in one copy only (see runOnce.js)
   const every = (name, expr, fn, o) => cron.schedule(expr, require('./runOnce').once(name, fn), o);
   if (process.env.AUTO_SYNC !== 'off') {
-    let running = false;
-    const guard = (fn) => async () => { if (running) return; running = true; try { await fn(); } finally { running = false; } };
+    // One auto job at a time. A run going for over 25 minutes is treated as stuck, so it can't stop every sync after it.
+    let running = null;
+    const guard = (fn) => async () => {
+      if (running && Date.now() - running.at < 25 * 60e3) return;
+      if (running) log('an auto sync job has run for over 25 minutes — starting the next one anyway');
+      const me = { at: Date.now() }; running = me;
+      try { await fn(); } finally { if (running === me) running = null; }
+    };
     H.register('New campaigns check', 5, 'every 5 minutes'); H.register('Hourly sync', 60, 'every hour at :07'); H.register('Today sync', 15, `every ${TODAY_EVERY} minutes`); /* 15: "late" only after 45 min, as the bigger syncs can hold it up */ H.register('30-day refresh', 1440, 'daily at 05:30');
     every('New campaigns check', '*/5 * * * *', guard(T('New campaigns check', async () => { await forEachAdmin(checkNewCampaigns, 'new-campaign check'); for (const u of await syncedAdmins()) { try { await require('./autoplan').run(u); } catch (e) { log(`auto boost plan failed for ${u.name}:`, e.message); } } })), opts);
     every('Hourly sync', '7 * * * *', guard(T('Hourly sync', () => forEachAdmin((u) => rangeFor(u, 2, 'hourly'), 'hourly sync'))), opts);

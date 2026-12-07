@@ -211,8 +211,12 @@ async function fetchRange(since, until, user, onProgress = () => {}) {
   const owner = user.fb_id;
   meta.rememberPageNames(await db.getSetting('pageNames', {}));
   // Always load this admin's current ad accounts first, so a sync only ever reads what they can access.
-  onProgress({ phase: 'accounts', done: 0, total: 0, account: 'loading your ad accounts…' });
-  try { await refreshAccounts(user); } catch (e) { if (e.needsLogin) throw e; console.error('[sync] could not refresh ad accounts:', e.message); }
+  const manual = !/^Auto (sync|report)$/.test(String(user.name || ''));
+  // An auto sync skips this (7 Dec 2026): the new-campaign check reloads the ad account list every 5 minutes anyway.
+  if (manual) {
+    onProgress({ phase: 'accounts', done: 0, total: 0, account: 'loading your ad accounts…' });
+    try { await refreshAccounts(user); } catch (e) { if (e.needsLogin) throw e; console.error('[sync] could not refresh ad accounts:', e.message); }
+  }
   const ids = await db.enabledAccountIds(owner);
   const names = Object.fromEntries((await db.listAccounts(owner)).map((a) => [a.id, a.name]));
   const pick = await tokenPicker(user); // an ad account found through an extra Facebook login is read with that login
@@ -222,12 +226,11 @@ async function fetchRange(since, until, user, onProgress = () => {}) {
   // Ad accounts Meta refused for permission (#200 "Cannot call API … on behalf of user"): tried again only
   // every 6 hours, so one lost account doesn't fill the logs every 5 minutes. A manual Sync always tries.
   const noAccess = (await db.getUserSetting(owner, 'acctNoAccess', {})) || {};
-  const manual = !/^Auto (sync|report)$/.test(String(user.name || ''));
   let noAccessChanged = false;
   // Ad accounts are read a few at a time (28 Nov 2026): one by one, a sync of many accounts took 1–3.5 minutes. Meta's
-  // limits are per ad account, so SYNC_PARALLEL (default 4) accounts at once is safe. Results keep the account order.
+  // limits are per ad account, so SYNC_PARALLEL (default 6) accounts at once is safe. Results keep the account order.
   // A Meta "slow down" stops new accounts from starting (as the old loop stopped); an expired login stops the sync.
-  const PAR = Math.max(1, Math.min(8, Number(process.env.SYNC_PARALLEL) || 4));
+  const PAR = Math.max(1, Math.min(8, Number(process.env.SYNC_PARALLEL) || 6));
   const itemsBy = ids.map(() => []), errBy = ids.map(() => []), checkBy = ids.map(() => []);
   let next = 0, doneN = 0, stop = false, fatal = null; const started = ids.map(() => false);
   const readAccount = async (i, id) => {
@@ -240,7 +243,8 @@ async function fetchRange(since, until, user, onProgress = () => {}) {
       let total = null;
       try { total = round2(await meta.accountSpendRange(pick(id), id, since, until)); } catch (e) { if (e.needsLogin || e.rateLimited) throw e; diagN.totalErr++; diagN.firstErr = diagN.firstErr || `${names[id] || id}: ${(e.code ? '#' + e.code + ' ' : '') + String(e.message || '').slice(0, 140)}`; }
       if (total > 0) diagN.withTotal++;
-      let rows = await spendRangeSplit(pick(id), id, since, until, names[id]);
+      // Nothing spent in the period (most accounts on a quiet day): no need to ask campaign by campaign (7 Dec 2026).
+      let rows = total === 0 ? [] : await spendRangeSplit(pick(id), id, since, until, names[id]);
       // The account's total says campaigns are missing: ask again for every campaign status and merge.
       if (total != null && total - rows.reduce((t, r) => t + r.spend, 0) > Math.max(1, rows.length * 0.005)) {
         try {

@@ -2626,7 +2626,8 @@
   const cpoText = (spend, n) => (n > 0 && spend > 0 ? money(spend / n) : '–');
   const oPulled = new Set();
   const oSrc = 'all'; // orders from every source (the Messenger / Comment / Ads filter was removed)
-  let oSortK = (() => { try { return localStorage.getItem('oSort') || 'cpo'; } catch (_) { return 'cpo'; } })();
+  let oSortK = (() => { try { return localStorage.getItem('oSort2') || 'spend'; } catch (_) { return 'spend'; } })();
+  const oOpen = new Set(); // clients opened to show each Page
   async function loadOrders() {
     if (!dDate) dDate = me.today;
     paintPeriod();
@@ -2659,29 +2660,47 @@
     rollTo($('oSpend'), money(t.spend));
     const p = d.prev, pAvg = p && p.orders ? p.spend / p.orders : null;
     $('oTrend').innerHTML = avg != null && pAvg ? (() => { const ch = Math.round((avg - pAvg) / pAvg * 100); return ch === 0 ? '<span class="muted">Same cost per order as the period before</span>' : `<span class="${ch < 0 ? 'is-ok' : 'is-danger'}">${ch < 0 ? '▼' : '▲'} ${Math.abs(ch)}% ${ch < 0 ? 'cheaper' : 'more expensive'}</span> <span class="muted">than the ${d.from === d.to ? 'day' : 'period'} before (${money(pAvg)})</span>`; })() : '';
-    // cards
-    const tone = (cpo) => (cpo == null || avg == null ? '' : cpo <= avg * 0.8 ? 'good' : cpo >= avg * 1.5 ? 'bad' : 'mid');
-    const toneTxt = { good: 'cheap', mid: 'average', bad: 'expensive', '': '' };
-    const minCpo = Math.min(...all.filter((c) => c.orders).map((c) => ordSpendOf(c) / c.orders));
-    const list = all.filter((c) => !q || [c.name, ...c.pages.map((x) => x.page)].some((x) => String(x).toLowerCase().includes(q)))
-      .map((c) => ({ ...c, cpo: c.orders ? ordSpendOf(c) / c.orders : null }));
+    // Orders page, new look (owner, 9 Dec 2026): problems first, then one list to compare, then orders without ad spend.
+    const vsAvg = (cpo) => (cpo == null || !avg ? null : cpo / avg);
+    const tone = (cpo) => { const x = vsAvg(cpo); return x == null ? '' : x <= 0.8 ? 'good' : x >= 1.5 ? 'bad' : 'mid'; };
+    const vsTxt = (x) => (x == null ? '' : x < 0.95 ? Math.round((1 - x) * 100) + '% less' : x <= 1.05 ? 'average' : (x < 10 ? x.toFixed(1) : Math.round(x)) + '× avg');
+    const paid = all.filter((c) => c.spend > 0).map((c) => ({ ...c, cpo: c.orders ? ordSpendOf(c) / c.orders : null }));
+    const free = all.filter((c) => !(c.spend > 0) && c.orders > 0).sort((a, b) => b.orders - a.orders);
+    const freeN = free.reduce((n, c) => n + c.orders, 0);
+    $('oOrdSub').textContent = t.orders ? `${(t.orders - freeN).toLocaleString('en-US')} from boosted Pages${freeN ? ` · ${freeN.toLocaleString('en-US')} without ads` : ''}` : '';
+    $('oSpendSub').textContent = paid.length ? `${paid.length} client${paid.length === 1 ? '' : 's'} boosting` : '';
+    // Needs a look: money spent with no orders, or an order costing 3× the average or more ($5+ spent, so tiny tests don't show).
+    const alerts = paid.filter((c) => c.spend >= 5 && (!c.orders || (vsAvg(c.cpo) || 0) >= 3)).sort((a, b) => b.spend - a.spend);
+    $('oWarnKpi').hidden = !alerts.length; $('oAlerts').hidden = !alerts.length;
+    $('oWarnN').textContent = alerts.length;
+    $('oWarnSub').textContent = alerts.length ? money(alerts.reduce((n, c) => n + c.spend, 0)) + ' spent with few or no orders' : '';
+    $('oAlertList').innerHTML = alerts.map((c) => `<div class="oal"><div class="oal-t"><b>${esc(c.name)}</b>${typeTags(c.type)}<div class="hint">${c.orders
+      ? `${c.orders.toLocaleString('en-US')} order${c.orders === 1 ? '' : 's'} for ${money(c.spend)} — ${vsTxt(vsAvg(c.cpo)).replace(' avg', '')} your average.`
+      : `${money(c.spend)} spent, no orders counted. Is the client's Page connected under <b>Pages</b>?`}</div></div><b class="oal-v num">${c.orders ? money(c.cpo) + ' / order' : '0 orders'}</b>${c.orders ? '' : '<button type="button" class="ghost sm" data-opg>Check Pages</button>'}</div>`).join('');
+    // The list
+    const list = paid.filter((c) => !q || [c.name, ...c.pages.map((x) => x.page)].some((x) => String(x).toLowerCase().includes(q)));
     const cmp = { cpo: (a, b) => (a.cpo ?? 1e9) - (b.cpo ?? 1e9), orders: (a, b) => b.orders - a.orders, spend: (a, b) => b.spend - a.spend }[oSortK] || ((a, b) => 0);
     list.sort((a, b) => cmp(a, b) || b.spend - a.spend);
-    $('oCards').innerHTML = list.map((c, i) => {
-      const tn = tone(c.cpo), score = c.cpo ? Math.max(6, Math.round(minCpo / c.cpo * 100)) : 0;
+    const bar = (cpo) => { const x = vsAvg(cpo), tn = x == null ? 'bad' : tone(cpo); return `<div class="obar ${tn}"><span class="obar-t"><i style="width:${x == null ? 100 : Math.max(3, Math.min(100, Math.round(x * 33)))}%"></i><em title="Your average ${avg != null ? money(avg) : ''}"></em></span><span class="obar-l">${x == null ? 'no orders' : vsTxt(x)}</span></div>`; };
+    $('oCards').innerHTML = list.length ? `<table class="otbl"><thead><tr><th>Client</th><th class="num">Orders</th><th class="num">Spent</th><th class="num">Per order</th><th class="obar-h">Compared with average</th></tr></thead><tbody>${list.map((c) => {
       const pages = c.pages.filter((x) => x.spend > 0 || x.orders > 0).sort((a, b) => b.orders - a.orders || b.spend - a.spend);
-      return `<article class="ocard ${tn}" style="--i:${Math.min(i, 12)}">
-        <header><div class="oc-n"><b>${esc(c.name)}</b>${typeTags(c.type)}</div><div class="oc-cpo ${tn}"><span class="num">${c.cpo != null ? money(c.cpo) : '–'}</span><small>${c.cpo != null ? 'per order' : 'no orders'}</small></div></header>
-        <div class="oc-sub"><span><b class="num">${c.orders.toLocaleString('en-US')}</b> orders</span><span>·</span><span class="num">${money(c.spend)}</span> spent${c.orders && c.spend - ordSpendOf(c) > 0.5 ? `<span class="oc-noord" title="Spend on this client's Pages that had no orders — not counted in cost per order">· ${money(c.spend - ordSpendOf(c))} on Pages with no orders</span>` : ''}</div>
-        ${c.cpo != null ? `<div class="oc-bar ${tn}" title="${toneTxt[tn]} compared with your average ${money(avg)}"><i style="width:${score}%"></i></div><div class="oc-tone ${tn}">${toneTxt[tn] === 'average' ? 'about average' : toneTxt[tn]} · avg ${money(avg)}</div>` : '<div class="oc-tone">Spent but no orders matched — check the Page ID in the client.</div>'}
-        ${pages.length > 1 || (pages.length === 1 && pages[0].page !== c.name) ? `<ul class="oc-pages">${pages.map((x) => `<li><span class="op-n" title="${esc(x.page)}">${pageLabel(x)}</span><span class="op-o num">${x.orders ? x.orders.toLocaleString('en-US') : '–'}</span><span class="op-c num ${tone(x.orders ? x.spend / x.orders : null)}">${x.orders ? money(x.spend / x.orders) : '–'}</span></li>`).join('')}</ul>` : ''}
-      </article>`;
-    }).join('') || `<div class="empty">${q ? 'No client matches your search.' : 'No spend or orders in this period.'}</div>`;
+      const more = pages.length > 1 || (pages.length === 1 && pages[0].page !== c.name), open = more && oOpen.has(c.name);
+      const extra = c.orders && c.spend - ordSpendOf(c) > 0.5 ? `<div class="hint">${money(c.spend - ordSpendOf(c))} on Pages with no orders — not in per order</div>` : '';
+      return `<tr class="orow${more ? ' can' : ''}${open ? ' open' : ''}"${more ? ` data-ocl="${esc(c.name)}" tabindex="0" aria-expanded="${open}"` : ''}><td><div class="oname"><span class="ochev" aria-hidden="true">${more ? (open ? '⌄' : '›') : ''}</span><b>${esc(c.name)}</b>${typeTags(c.type)}</div>${extra}</td>
+        <td class="num">${c.orders.toLocaleString('en-US')}</td><td class="num">${money(c.spend)}</td><td class="num ocpo ${c.cpo == null ? 'bad' : tone(c.cpo)}">${c.cpo != null ? money(c.cpo) : 'No orders'}</td><td>${bar(c.cpo)}</td></tr>`
+        + (open ? `<tr class="osubrow"><td colspan="5"><ul class="opages">${pages.map((x) => `<li><span class="op-n" title="${esc(x.page)}">${pageLabel(x)}</span><span class="num">${x.orders ? x.orders.toLocaleString('en-US') + ' orders' : 'no orders'}</span><span class="num">${money(x.spend)}</span><b class="num ocpo ${tone(x.orders ? x.spend / x.orders : null)}">${x.orders && x.spend ? money(x.spend / x.orders) : '–'}</b></li>`).join('')}</ul></td></tr>` : '');
+    }).join('')}</tbody></table>` : `<div class="empty">${q ? 'No client matches your search.' : 'No boost spend in this period.'}</div>`;
+    $('oFoot').innerHTML = list.length && avg != null ? `The dark line is your average, <b>${money(avg)}</b> per order. Tap a client to see each Page.` : '';
+    $('oFree').hidden = !free.length;
+    $('oFreeH').textContent = `Orders without ad spend · ${freeN.toLocaleString('en-US')}`;
+    $('oFreeList').innerHTML = free.map((c) => `<span class="ofree-i">${esc(c.name)} · <b class="num">${c.orders.toLocaleString('en-US')}</b></span>`).join('');
     $('oUnPanel').hidden = !d.unmatched.length;
     $('oUnBody').innerHTML = d.unmatched.map((u) => `<div class="ounrow"><span><b>${esc(u.page || 'Unknown Page')}</b>${u.pageId ? `<span class="hint num"> · ${esc(u.pageId)}</span>` : ''}</span><span class="num">${u.orders.toLocaleString('en-US')} orders</span></div>`).join('');
   }
-  document.querySelectorAll('#oSortSeg button').forEach((b) => b.onclick = () => { oSortK = b.dataset.k; try { localStorage.setItem('oSort', oSortK); } catch (_) {} document.querySelectorAll('#oSortSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderOrders(); });
+  document.querySelectorAll('#oSortSeg button').forEach((b) => b.onclick = () => { oSortK = b.dataset.k; try { localStorage.setItem('oSort2', oSortK); } catch (_) {} document.querySelectorAll('#oSortSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderOrders(); });
   $('oSearch').oninput = () => renderOrders();
+  const oToggle = (ev) => { if (ev.target.closest('[data-opg]')) { $('oPgBtn').click(); return; } const r = ev.target.closest('[data-ocl]'); if (!r || (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ')) return; ev.preventDefault(); const n = r.dataset.ocl; if (oOpen.has(n)) oOpen.delete(n); else oOpen.add(n); renderOrders(); };
+  $('oCards').addEventListener('click', oToggle); $('oCards').addEventListener('keydown', oToggle); $('oAlerts').addEventListener('click', oToggle);
   $('oSync').onclick = async () => {
     const b = $('oSync'); b.disabled = true; b.classList.add('spin');
     const [from, to] = dRange();

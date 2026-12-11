@@ -5,7 +5,7 @@ const assert = require('assert');
 const db = require('../src/db');
 const users = { pm1: { fb_id: 'pm1', name: 'Sokhy', token_expires: null } };
 db.getUser = async (id) => users[id] || null;
-db.setUserSetting = async () => {};
+const seenSet = []; db.setUserSetting = async (u, k) => { if (k === 'lastSeen') seenSet.push(u); };
 const people = [{ email: 'boss@gmail.com', name: 'Boss', linkTo: '' }];
 const uses = [], noop = () => {};
 require('../src/routes/sites')({ get: noop, post: noop, use: (fn) => uses.push(fn) }, null, { lastSeenMem: new Map(), sitePerson: async (e) => people.find((p) => p.email === e) || null, wrap: (f) => f });
@@ -30,5 +30,6 @@ const run = (path, session) => new Promise((resolve) => {
   const s2 = { fbId: 'me1', gEmail: 'boss@gmail.com', asPm: 'pm1' };
   r = await run('/api/clients', s2); assert.strictEqual(r.user.fb_id, 'pm1', 'also when signed in with Facebook too');
   r = await run('/admin', s2); assert.strictEqual(r.user.fb_id, 'me1'); assert.strictEqual(s2.asPm, null);
+  assert.ok(!seenSet.includes('pm1'), 'working as a PM does not update the PM\'s last seen');
   console.log('workAs ok');
 })().catch((e) => { console.error(e); process.exit(1); });

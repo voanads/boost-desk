@@ -143,7 +143,7 @@ module.exports = function mountTeam(app, api, deps) {
     const id = String((req.body || {}).id || ''), u = id && (await db.getUser(id));
     if (!u || id === (await db.ownerId()) || (await roleMap())[id] === 'mb') return res.status(404).json({ error: 'PM not found.' });
     req.session.asPm = id;
-    auditBuf.push({ at: new Date().toISOString(), by: req.user.name, role: 'Admin', what: 'Started working as a PM', where: 'work-as', for: u.name });
+    auditBuf.push({ at: new Date().toISOString(), by: (req.user.actingBy || {}).name || req.user.name, role: 'Admin', what: 'Started working as a PM', where: 'work-as', for: u.name });
     res.json({ ok: true, go: '/projectmanager#dashboard' });
   }));
   api.post('/work-as/stop', wrap(async (req, res) => {

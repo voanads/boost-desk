@@ -24,7 +24,7 @@
     if (css) document.write('<link rel="stylesheet" id="bdFontCss" href="https://fonts.googleapis.com/css2?family=' + css + '&display=swap">'); })();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;600&display=swap">
-<link rel="stylesheet" href="/assets/app.css?v=338">
+<link rel="stylesheet" href="/assets/app.css?v=339">
 </head>
 <body>
 <div class="wrap">
@@ -227,10 +227,42 @@
       <div class="syncinfo"><span class="dot" aria-hidden="true"></span><div class="syncinfo-t"><div class="status" id="syncStatus"></div><div class="status" id="syncCheck"></div></div></div>
       <div class="phead-a">
       <button id="syncBtn" class="primary syncbtn" title="Pulls the last 30 days from Ads Manager — or the period you're viewing, if it's older">Sync from Meta</button>
+      <button id="dAttBtn" class="teambtn" type="button" hidden>ភ្ញៀវត្រូវមើល</button>
       <button id="dTeamReport" class="teambtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.5 11l7 2.5 2.5 7 9.5-17Z"/><path d="m9.5 13.5 5-5"/></svg><span>Team report</span></button>
       </div>
     </div>
     <section id="hoCard" class="ho" aria-label="Handoff" hidden></section>
+    <section id="pmHome" class="pmh" aria-label="PM Dashboard" hidden>
+      <section class="pmh-sec" aria-labelledby="pmhTodoT">
+        <div class="pmh-h"><h2 id="pmhTodoT">ការងារត្រូវធ្វើថ្ងៃនេះ</h2><span class="pmh-hint">ធ្វើតាមលំដាប់ ① → ⑤</span></div>
+        <div class="pmh-todo">
+          <div class="pmh-card" id="pmhUrg"><span class="pmh-lab">① Urgent</span><span class="pmh-big" id="pmhUrgN">–</span><span class="pmh-note" id="pmhUrgT">Ad account, Plan គ្មានចំណាយ</span><button type="button" class="pmh-link" id="pmhUrgGo">ដោះស្រាយ →</button></div>
+          <div class="pmh-card" id="pmhChk"><span class="pmh-lab">② Checked ភ្ញៀវ</span><span class="pmh-big"><span id="pmhChkN">–</span><small> / <span id="pmhChkD">–</span></small></span><div class="pmh-bar"><i id="pmhChkBar"></i></div><span class="pmh-note">គោលដៅ មុន 09:30</span></div>
+          <div class="pmh-card" id="pmhRep"><span class="pmh-lab">③ Report ម្សិលមិញ</span><span class="pmh-big"><span id="pmhRepN">–</span><small> / <span id="pmhRepD">–</span></small></span><div class="pmh-bar"><i id="pmhRepBar"></i></div><span class="pmh-note">គោលដៅ មុន 11:30</span></div>
+          <div class="pmh-card" id="pmhPrice"><span class="pmh-lab">④ គ្មានតម្លៃសេវា</span><span class="pmh-big" id="pmhPriceN">–</span><span class="pmh-note">មិនអាចចេញវិក្កយបត្របាន</span><button type="button" class="pmh-link" id="pmhPriceGo">ដាក់តម្លៃ →</button></div>
+          <div class="pmh-card" id="pmhPaid"><span class="pmh-lab">⑤ មិនទាន់បង់</span><span class="pmh-big" id="pmhPaidN">–</span><span class="pmh-note">វិក្កយបត្រ · បង់ហើយ → ចុច Paid</span><button type="button" class="pmh-link" id="pmhPaidGo">មើលវិក្កយបត្រ →</button></div>
+        </div>
+      </section>
+      <section class="pmh-sec" aria-labelledby="pmhResT">
+        <div class="pmh-h"><h2 id="pmhResT">លទ្ធផល Boost ថ្ងៃនេះ</h2></div>
+        <div class="pmh-res">
+          <div class="pmh-card"><span class="pmh-lab">ចំណាយ</span><span class="pmh-num" id="pmhSpend">–</span><span class="pmh-note" id="pmhSpendY"></span></div>
+          <div class="pmh-card"><span class="pmh-lab">Orders</span><span class="pmh-num" id="pmhOrders">–</span><span class="pmh-note" id="pmhOrdersY"></span></div>
+          <div class="pmh-card"><span class="pmh-lab">Cost per order</span><span class="pmh-num" id="pmhCpo">–</span><span class="pmh-note" id="pmhCpoY"></span></div>
+          <div class="pmh-card"><span class="pmh-lab">Live ថ្ងៃនេះ</span><span class="pmh-num" id="pmhLives">–</span><span class="pmh-note" id="pmhLivesN"></span></div>
+        </div>
+      </section>
+      <div class="pmh-row">
+        <section class="pmh-card pmh-att" id="pmhAtt" aria-label="ភ្ញៀវត្រូវមើល">
+          <div class="pmh-atth"><button type="button" class="primary pmh-send" id="pmhSendAll">ផ្ញើរបាយការណ៍ទាំងអស់</button><span class="pmh-hint" id="pmhAttN"></span></div>
+          <div class="pmh-tw"><table class="pmh-t"><thead><tr><th scope="col">កម្រិត</th><th scope="col">ភ្ញៀវ</th><th scope="col">បញ្ហា</th><th scope="col" class="r">ចំណាយ</th></tr></thead><tbody id="pmhAttBody"><tr><td colspan="4" class="hint">កំពុងផ្ទុក…</td></tr></tbody></table></div>
+        </section>
+        <div class="pmh-side">
+          <section class="pmh-card" aria-labelledby="pmhTrT"><h2 id="pmhTrT">Report ដែលបានផ្ញើ</h2><p class="pmh-hint" id="pmhTrSub">6 ថ្ងៃចុងក្រោយ · គោលដៅ 80%</p><div id="pmhChart" class="pmh-chart"></div></section>
+          <section class="pmh-card" aria-labelledby="pmhDayT"><h2 id="pmhDayT">ម៉ោងការងារថ្ងៃនេះ</h2><div class="pmh-sched" id="pmhSched"></div></section>
+        </div>
+      </div>
+    </section>
     <div class="progress" id="syncProg" hidden>
       <div class="ptext"><span id="syncProgText">Starting…</span><span class="num hint" id="syncProgTime"></span></div>
       <div class="pbar"><i id="syncProgBar"></i></div>
@@ -883,7 +915,7 @@
   <div class="seg fp-size" role="radiogroup" aria-label="Text size"><button type="button" role="radio" data-size="s" style="font-size:12px">A</button><button type="button" role="radio" data-size="m" style="font-size:14px">A</button><button type="button" role="radio" data-size="l" style="font-size:16px">A</button><button type="button" role="radio" data-size="xl" style="font-size:19px">A</button></div>
 </div>
 <script src="/assets/adscheck-bridge-sdk.js?v=243"></script>
-<script src="/assets/app.js?v=345"></script>
+<script src="/assets/app.js?v=346"></script>
 <script src="/assets/i18n.js?v=8"></script>
 </body>
 </html>

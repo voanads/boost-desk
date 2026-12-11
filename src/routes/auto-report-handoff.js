@@ -40,6 +40,48 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
     const today = sync.todayIn(), day = isDay(req.query.day) && req.query.day <= today ? req.query.day : today;
     res.json({ day, today, bot: telegram.hasBot(), ...(await reportStatus(req.user.fb_id, day)) });
   }));
+  // PM Dashboard home (owner, 11 Dec 2026): today's to-do ①–⑤, today's results vs yesterday, clients to look at,
+  // the last 6 days of reports and the day's schedule — one call, cached a minute per workspace.
+  const homeCache = new Map();
+  async function pmHome(user) {
+    const owner = user.fb_id, today = sync.todayIn(), yest = sync.addDays(today, -1);
+    const st = await require('../status').forOwner({ fb_id: owner, name: user.name });
+    const cl = st.clients || [], on = cl.filter((c) => c.level !== 'idle');
+    let items = []; try { items = (await pm.todo({ fb_id: owner, name: user.name })).items || []; } catch (_) {}
+    const ofKind = (...k) => items.filter((x) => k.includes(x.kind));
+    const [rt, ry] = await Promise.all([reportStatus(owner, today), reportStatus(owner, yest)]);
+    const days = [];
+    for (let i = 6; i >= 1; i--) { const d = sync.addDays(today, -i), r = i === 1 ? ry : await reportStatus(owner, d); days.push({ day: d, sent: r.totals.sent, due: r.totals.sent + r.totals.unsent }); }
+    let lv = []; try { lv = await require('../lives').listLives(owner, today, today); } catch (_) {}
+    const lvSent = new Set(rt.rows.filter((r) => r.sent).map((r) => r.id));
+    const rank = { bad: 0, warn: 1 };
+    const att = cl.filter((c) => c.level === 'bad' || c.level === 'warn').map((c) => {
+      const r = (c.reasons || [])[0] || {};
+      return { id: c.id, name: c.name, level: c.level, kind: r.kind || '', text: r.text || '', spend: c.spend || 0, checked: !!c.checked };
+    }).sort((a, b) => rank[a.level] - rank[b.level] || b.spend - a.spend);
+    const urgent = att.filter((a) => a.level === 'bad');
+    return {
+      today, yest, name: user.name,
+      todo: {
+        active: on.length, checked: on.filter((c) => c.checked).length,
+        urgent: urgent.length, urgentText: urgent[0] ? urgent[0].text : '', urgentId: urgent[0] ? urgent[0].id : null,
+        ySent: ry.totals.sent, yDue: ry.totals.sent + ry.totals.unsent, tUnsent: rt.totals.unsent,
+        noPrice: ofKind('setup-price').length, noPriceId: (ofKind('setup-price')[0] || {}).clientId || null,
+        unpaid: ofKind('unpaid', 'invoice').length,
+      },
+      results: {
+        spend: rt.totals.spend, orders: rt.totals.orders, cpo: rt.totals.cpo,
+        ySpend: ry.totals.spend, yOrders: ry.totals.orders, yCpo: ry.totals.cpo,
+        lives: lv.length, comments: lv.reduce((t, l) => t + (Number(l.comments) || 0), 0), livesReported: lv.filter((l) => lvSent.has(l.clientId)).length,
+      },
+      attention: att.slice(0, 8), attentionTotal: att.length, days,
+    };
+  }
+  api.get('/pm-home', wrap(async (req, res) => {
+    const k = req.user.fb_id, hit = homeCache.get(k);
+    if (hit && Date.now() - hit.at < 60e3 && !req.query.fresh) return res.json(hit.data);
+    const data = await pmHome(req.user); homeCache.set(k, { at: Date.now(), data }); res.json(data);
+  }));
   // Team reports (leaders): the same day for every team, one group per Project Manager. Read only.
   api.get('/admin/reports', adminOnly, wrap(async (req, res) => {
     const today = sync.todayIn(), day = isDay(req.query.day) && req.query.day <= today ? req.query.day : today;

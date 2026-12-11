@@ -4661,3 +4661,47 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .wa-p{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:transparent;color:inherit;text-align:left;cursor:pointer}
 .wa-p:hover{border-color:var(--brand)}.wa-p small{color:var(--muted);font-size:11px}
 .wa-foot{display:flex;justify-content:flex-end;margin-top:12px}
+
+/* PM Dashboard home (owner, 11 Dec 2026): to-do ①–⑤, today's results, clients to look at, report trend, schedule */
+.pmh{display:flex;flex-direction:column;gap:22px;margin:0 0 22px}
+.pmh-sec{display:flex;flex-direction:column;gap:12px}
+.pmh-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pmh h2{margin:0;font-size:17px;font-weight:600}
+.pmh-hint{font-size:13px;color:var(--muted)}
+.pmh-todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:12px}
+.pmh-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.pmh-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pmh-card.is-bad{border-color:color-mix(in srgb,var(--live) 40%,var(--line))}
+.pmh-lab{font-size:13px;color:var(--muted);font-weight:600}
+.pmh-card.is-bad .pmh-lab,.pmh-card.is-bad .pmh-big{color:var(--live)}
+.pmh-big{font-size:32px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.pmh-big small{font-size:16px;color:var(--muted);font-weight:500}
+.pmh-num{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.pmh-note{font-size:12px;color:var(--muted)}
+.pmh-note.good{color:var(--ok);font-weight:500}.pmh-note.bad{color:var(--live);font-weight:500}
+.pmh-bar{height:6px;background:var(--bg-2);border-radius:3px;overflow:hidden}
+.pmh-bar i{display:block;height:100%;border-radius:3px;background:var(--live)}
+.pmh-bar i.mid{background:var(--warn)}.pmh-bar i.ok{background:var(--ok)}
+.pmh-link{margin-top:auto;align-self:flex-start;background:none;border:0;padding:6px 0;min-height:32px;color:var(--brand);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.pmh-link[hidden]{display:none}
+.pmh-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.pmh-att{flex:2 1 520px;padding:18px 18px 6px}
+.pmh-side{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.pmh-atth{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pmh-send{min-height:44px;padding:0 18px;border-radius:10px}
+.pmh-tw{overflow-x:auto}
+.pmh-t{width:100%;border-collapse:collapse;font-size:14px}
+.pmh-t th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.pmh-t td{padding:11px 10px;border-bottom:1px solid var(--bg-2);vertical-align:middle}
+.pmh-t tbody tr:last-child td{border-bottom:0}
+.pmh-t tbody tr[data-cid]{cursor:pointer}.pmh-t tbody tr[data-cid]:hover td{background:var(--bg-2)}
+.pmh-t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pmh-t .nm{font-weight:500}.pmh-t .why{color:var(--muted)}
+.pmh-pill{display:inline-block;white-space:nowrap;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--warn-soft);color:var(--warn)}
+.pmh-pill.bad{background:var(--live-soft);color:var(--live)}.pmh-pill.idle{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}
+.pmh-chart svg{display:block;width:100%;height:auto}
+.pmh-sched{display:flex;flex-direction:column;gap:12px;font-size:13px}
+.pmh-sched div{display:flex;gap:12px}.pmh-sched b{flex:none;width:48px}
+.pmh-sched .late b,.pmh-sched .late em{color:var(--live)}.pmh-sched .next b{color:var(--brand)}.pmh-sched .done b{color:var(--ok)}.pmh-sched .later{color:var(--muted)}
+.pmh-sched em{font-style:normal}
+body.pm-home #dayBoard{display:none}

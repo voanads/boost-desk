@@ -2237,7 +2237,7 @@
 
   // ---------- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes ----------
   //   «I made this to follow the real state of our work with each client: when we work well, they pay on time.»
-  let pcData = null, pcG = '', pcPM = '', pcUnl = false;
+  let pcData = null, pcG = '', pcPM = '', pcUnl = false, pcBd = false; // pcBd: «Client ក្នុង Boost Desk» checked against ADS BOX (owner, 11 Dec 2026)
   // owner, 11 Dec 2026: «only the clients linked to Boost Desk, and show how many are not linked yet» — the unlinked ones
   // are counted on a button that lists only them (so they can be linked); everything else counts the linked ones only
   // owner, 11 Dec 2026: the PM chips group by the Boost Desk account that owns the client (the real PM), not ADS BOX's
@@ -2266,6 +2266,11 @@
     const inPm = (r) => !pcPM || pcPmOf(r) === pcPM, rows = pcRows();
     const unl = (d.rows || []).filter((r) => !r.client && inPm(r)).length, ub = $('pcUnl');
     ub.hidden = !unl && !pcUnl; ub.classList.toggle('on', pcUnl); ub.setAttribute('aria-pressed', String(pcUnl));
+    const bd = (d.bdClients || []).filter((c) => !pcPM || (c.ownerName || '') === pcPM), bdOff = bd.filter((c) => !c.adsBox.length).length, bb = $('pcBd');
+    bb.hidden = !d.bdClients; bb.classList.toggle('on', pcBd); bb.setAttribute('aria-pressed', String(pcBd));
+    bb.innerHTML = pcBd ? '← ត្រឡប់ទៅភ្ញៀវ ADS BOX' : `🗂 Client ក្នុង Boost Desk ${bd.length} · មិនភ្ជាប់ ADS BOX <b>${bdOff}</b>`; bb.onclick = () => { pcBd = !pcBd; paintPmClients(); };
+    $('pcMainPanel').hidden = pcBd; $('pcBdPanel').hidden = !pcBd; ub.hidden = ub.hidden || pcBd;
+    if (pcBd) pcBdTable(bd);
     ub.innerHTML = pcUnl ? '← ត្រឡប់ទៅភ្ញៀវដែលភ្ជាប់ Boost Desk' : `🔗 មិនទាន់ភ្ជាប់ Boost Desk <b>${unl}</b>`; ub.onclick = () => { pcUnl = !pcUnl; pcG = ''; paintPmClients(); };
     const n = (g) => rows.filter((r) => r.group === g && inPm(r)).length;
     const need = rows.filter((r) => pcRed(r) && inPm(r)), done = need.filter((r) => r.note && r.note.action).length;
@@ -2279,6 +2284,26 @@
     $('pcPms').querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pcPM = b.dataset.pm; paintPmClients(); });
     pcTable();
   }
+  // every Boost Desk client, ✓ linked to an ADS BOX customer or ✗ not; ✗ with spend this month first; link from here
+  function pcBdTable(all) {
+    const q = $('pcQ').value.trim().toLowerCase(), bd = q ? all.filter((c) => [c.name, c.ownerName, ...c.adsBox.map((a) => a.code + ' ' + a.name)].join(' ').toLowerCase().includes(q)) : all;
+    const free = (pcData.rows || []).filter((r) => !r.client).sort((a, b) => a.name.localeCompare(b.name));
+    const opts = free.map((r) => `<option value="${esc(r.key)}">${esc(r.code || '–')} · ${esc(r.name)}${pcMineMode() ? '' : ` · ${esc(r.pm)}`}</option>`).join('');
+    $('pcBdBody').innerHTML = bd.map((c) => `<tr data-cid="${c.id}">
+      <td><b>${esc(c.name)}</b>${c.telegram ? '' : ' <span class="pc-pill idle">គ្មានគ្រុប</span>'}</td>
+      <td>${esc(c.ownerName || '–')}</td>
+      <td>${c.adsBox.length ? c.adsBox.map((a) => `<div><span class="pc-pill ok">✓</span> ${esc(a.code || '–')} · ${esc(a.name)}</div>`).join('') + (c.adsBox.length > 1 ? `<div><span class="pc-pill warn">ADS BOX ${c.adsBox.length} នាក់ → Client តែមួយ</span></div>` : '') : '<span class="pc-pill bad">✗ មិនភ្ជាប់ ADS BOX</span>'}</td>
+      <td class="r num">${c.spend > 0 ? `${money(c.spend)}<div class="hint">${c.spendDays} ថ្ងៃ</div>` : '<span class="hint">–</span>'}</td>
+      <td>${!c.adsBox.length && free.length ? `<div class="pc-link"><select data-bdkey aria-label="ADS BOX customer"><option value="">ជ្រើសភ្ញៀវ ADS BOX…</option>${opts}</select><button type="button" class="sm" data-bdgo>ភ្ជាប់</button></div>` : ''}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="hint">គ្មាន Client</td></tr>';
+    $('pcBdBody').querySelectorAll('[data-bdgo]').forEach((b) => b.onclick = async () => {
+      const tr = b.closest('tr'), key = tr.querySelector('[data-bdkey]').value; if (!key) { toast('ជ្រើសភ្ញៀវ ADS BOX ជាមុនសិន'); return; }
+      b.disabled = true;
+      try { pcData = await api(pcMineMode() ? '/pm-clients/link' : '/admin/pm-clients/link', { method: 'POST', body: { key, clientId: Number(tr.dataset.cid) } }); paintPmClients(); toast('បានភ្ជាប់'); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+    $('pcCount').textContent = `${bd.length} Client`;
+  }
   const pcSel = (k, list, v, ph) => `<select data-f="${k}" aria-label="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   function pcTable() {
     const d = pcData; if (!d) return;
@@ -2286,7 +2311,7 @@
     const list = pcRows().filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || pcPmOf(r) === pcPM) && (!noAct || !(r.note && r.note.action))
       && (!help || /ជួយ/.test((r.note && r.note.help) || '')) && (!weak || r.work.level === 'weak' || r.work.level === 'mid')
       && (!q || [r.name, r.code, r.mb, r.page].join(' ').toLowerCase().includes(q)));
-    $('pcCount').textContent = `${list.length} នាក់`;
+    if (!pcBd) $('pcCount').textContent = `${list.length} នាក់`;
     let html = '';
     for (const g of d.groups) {
       const xs = list.filter((r) => r.group === g); if (!xs.length) continue;
@@ -2320,7 +2345,7 @@
     });
     $('pcBody').querySelectorAll('.pc-open').forEach((b) => b.onclick = () => { if (b.dataset.owner === (me && me.id)) { showTab('clients'); selectClient(Number(b.dataset.cid)); } else toast('ភ្ញៀវនេះនៅក្នុង Boost Desk របស់ PM ផ្សេង'); });
   }
-  ['pcQ', 'pcNoAct', 'pcHelp', 'pcWeak', 'pcOk'].forEach((id) => { $(id).oninput = pcTable; });
+  ['pcQ', 'pcNoAct', 'pcHelp', 'pcWeak', 'pcOk'].forEach((id) => { $(id).oninput = () => (pcBd ? paintPmClients() : pcTable()); });
   $('pcRefresh').onclick = async () => { const b = $('pcRefresh'); b.disabled = true; b.textContent = 'កំពុងទាញ…'; try { await loadPmClients(true); } finally { b.disabled = false; b.textContent = '⟳ ទាញពី ADS BOX'; } };
   $('pcCsv').onclick = () => {
     if (!pcData) return;

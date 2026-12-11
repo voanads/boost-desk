@@ -20,6 +20,12 @@ module.exports = function mountPmClients(api, deps) {
     res.json(await PMC.view({ pm: me(req) }));
   }));
   // ---- owner / OM: every PM ----
+  api.post('/admin/pm-clients/link', adminOnly, wrap(async (req, res) => {
+    const b = req.body || {}, v = await PMC.view();
+    if (!v.rows.some((r) => r.key === b.key)) return res.status(404).json({ error: 'Unknown customer.' });
+    try { await PMC.linkAny(b.key, b.clientId); } catch (e) { return res.status(e.status || 500).json({ error: e.message }); }
+    res.json(await PMC.view());
+  }));
   api.get('/admin/pm-clients', adminOnly, wrap(async (req, res) => res.json(await PMC.view())));
   // «⟳ ទាញពី ADS BOX»: pull now, then the page again
   api.post('/admin/pm-clients/refresh', adminOnly, wrap(async (req, res) => {

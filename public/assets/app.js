@@ -5849,6 +5849,31 @@ Thank you for working with Ads Box!`,
 
   // ---------- boot ----------
   const SITE = document.body.dataset.site || '', ADMIN_SITE = SITE === 'admin', PM_SITE = SITE === 'pm' || SITE === 'mb', MB_SITE = SITE === 'mb', OWNER_SITE = SITE === 'owner';
+  // ---------- Work as a PM (owner, 11 Dec 2026): a Gmail admin opens a PM's account and does that PM's work ----------
+  async function workAsPm() {
+    let d = $('waDlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'waDlg'; d.className = 'wa-dlg'; document.body.appendChild(d); }
+    d.innerHTML = '<h3>👤 ធ្វើការជំនួស PM</h3><p class="muted">ជ្រើស PM ម្នាក់ ដើម្បីបើកគណនីរបស់គាត់ ហើយធ្វើការងារទាំងអស់ជំនួសគាត់ (Clients, Orders, Reports, Payments…)។ សកម្មភាពនីមួយៗ ចុះឈ្មោះអ្នកក្នុង Activity log។</p><input type="search" id="waQ" placeholder="ស្វែងរកឈ្មោះ…"><div id="waList" class="wa-list"><p class="muted">កំពុងផ្ទុក…</p></div><div class="wa-foot"><button type="button" class="btn ghost" id="waClose">បិទ</button></div>';
+    $('waClose').onclick = () => d.close();
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+    let people = [];
+    const paint = () => {
+      const q = $('waQ').value.trim().toLowerCase(), list = people.filter((p) => !q || p.name.toLowerCase().includes(q));
+      $('waList').innerHTML = list.length ? list.map((p) => `<button type="button" class="wa-p" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(String(p.role || 'pm').toUpperCase())}</small></button>`).join('') : '<p class="muted">រកមិនឃើញ</p>';
+      $('waList').querySelectorAll('.wa-p').forEach((b) => { b.onclick = async () => { b.disabled = true; try { const r = await api('/admin/work-as', { method: 'POST', body: { id: b.dataset.id } }); location.href = r.go; } catch (e) { b.disabled = false; toast(e.message); } }; });
+    };
+    $('waQ').oninput = paint;
+    try { people = (await api('/admin/work-as')).people; paint(); $('waQ').focus(); } catch (e) { $('waList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  }
+  async function stopWorkAs() { try { const r = await api('/work-as/stop', { method: 'POST' }); location.href = r.go; } catch (e) { toast(e.message); } }
+  function workAsNav() { // a "Work as PM" link in the admin website's Manage group
+    const nav = document.querySelector('nav.tabs'), after = document.querySelector('nav.tabs [data-tab=settings]') || document.querySelector('nav.tabs [data-tab=admin]');
+    if (!nav || $('waNav')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'waNav'; b.className = 'navlink navlink-site';
+    b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="full">ធ្វើការជំនួស PM</span><span class="short">PM</span>';
+    b.onclick = workAsPm;
+    if (after) after.insertAdjacentElement('afterend', b); else nav.appendChild(b);
+  }
   if (MB_SITE) { const sm = document.querySelector('#tab-dashboard .summary'), mm = $('mbMine'); if (sm && mm) sm.before(mm); } // per the design canvas: a media buyer's tasks come first
   (async () => {
     try {
@@ -5859,6 +5884,14 @@ Thank you for working with Ads Box!`,
         const ex = w.extras.length ? `${main ? ' ' : ''}<b>${w.extras.map(esc).join(', ')}</b> need${w.extras.length === 1 ? 's' : ''} connecting again (Settings → Facebook account).` : '';
         bar.innerHTML = `<span>🔑 ${main}${ex}</span>${main ? '<a class="btn" href="/auth/facebook">Reconnect Facebook</a>' : '<a class="btn" href="#settings">Open Settings</a>'}`;
         const first = document.querySelector('section.wrap'); if (first) first.parentNode.insertBefore(bar, first);
+      }
+      if (me.actingBy) { // a Gmail admin working as this PM: say so on every page, with the way back
+        const bar = document.createElement('div'); bar.id = 'waBar'; bar.className = 'fbwarn wa-bar'; bar.setAttribute('role', 'status');
+        bar.innerHTML = `<span>👤 <b>${esc(me.actingBy.name)}</b> កំពុងធ្វើការជំនួស <b>${esc(me.name)}</b> — អ្វីដែលអ្នកធ្វើ នឹងចុះឈ្មោះអ្នកក្នុង Activity log។</span><span class="wa-acts"><button type="button" class="btn ghost" id="waSwitch">ប្ដូរ PM</button><button type="button" class="btn" id="waStop">ត្រឡប់ទៅ Admin</button></span>`;
+        const first = document.querySelector('section.wrap'); if (first) first.parentNode.insertBefore(bar, first);
+        $('waStop').onclick = stopWorkAs; $('waSwitch').onclick = workAsPm;
+        document.querySelectorAll('a[href^="/admin"]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); stopWorkAs(); }; });
+        me.login = null; // the PM's own username / password stays with the PM
       }
       if (me.login && me.login.must) setTimeout(() => { location.hash = 'settings'; toast('Welcome — choose your own password in Settings → Username & password.'); }, 1500); // a temporary password must be replaced
       if (ADMIN_SITE && me.google) { // Google-only people on the admin website: only the Main Dashboard and Admin
@@ -5872,6 +5905,7 @@ Thank you for working with Ads Box!`,
         $('whoAvatar').textContent = (me.name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
         if (me.google && me.google.picture) $('whoAvatar').innerHTML = `<img src="${esc(me.google.picture)}" alt="" referrerpolicy="no-referrer">`;
         $('whoName').title = me.google ? me.google.email : '';
+        workAsNav();
         showTab(['admin', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
         window.scrollTo(0, 0); return;
       }
@@ -5900,6 +5934,7 @@ Thank you for working with Ads Box!`,
         const grp = document.createElement('span'); grp.className = 'navgrp'; grp.textContent = 'Sites'; grp.id = 'navGrpSites'; nav.appendChild(grp); grp.hidden = false;
         if (me.isOwner) nav.appendChild(mk('/owner#main', 'Owner site'));
         nav.appendChild(mk('/admin#main', 'Admin site'));
+        if (me.actingBy) nav.querySelectorAll('a[href^="/admin"]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); stopWorkAs(); }; });
       }
       if (ADMIN_SITE) { // /admin: only the Admin group — Main Dashboard, Clients Board, All ad accounts, Target, Profit, Admin
         ['dashboard', 'clients', 'lives', 'orders', 'reports', 'payments', 'accounts'].forEach((k) => { const b = document.querySelector(`nav.tabs [data-tab=${k}]`); if (b) b.hidden = true; });

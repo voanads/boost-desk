@@ -4683,6 +4683,7 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .pmh-bar i{display:block;height:100%;border-radius:3px;background:var(--live)}
 .pmh-bar i.mid{background:var(--warn)}.pmh-bar i.ok{background:var(--ok)}
 .pmh-link{margin-top:auto;align-self:flex-start;background:none;border:0;padding:6px 0;min-height:32px;color:var(--brand);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.pmh .pmh-link{border:0;background:none;box-shadow:none;height:auto;padding:4px 0;border-radius:0}
 .pmh-link[hidden]{display:none}
 .pmh-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .pmh-att{flex:2 1 520px;padding:18px 18px 6px}

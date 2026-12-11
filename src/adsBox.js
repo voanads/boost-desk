@@ -44,7 +44,7 @@ function matchClient(row, clients) {
     if (hit.length > 1) return { client: null, why: 'same code on ' + hit.length + ' clients' };
   }
   const want = [row.page, row.customer].map(norm).filter(Boolean);
-  const hit = clients.filter((c) => !(c.service || {}).adsBox && [c.name, ...(c.pages || [])].map(norm).some((x) => x && want.includes(x)));
+  const hit = clients.filter((c) => !(c.service || {}).adsBox && !(c.service || {}).adsBoxAlso && [c.name, ...(c.pages || [])].map(norm).some((x) => x && want.includes(x)));
   if (hit.length === 1) return { client: hit[0], how: 'page' };
   return { client: null, why: hit.length ? hit.length + ' clients have this Page' : 'no client with this code or Page' };
 }

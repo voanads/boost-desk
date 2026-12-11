@@ -60,4 +60,19 @@ assert.ok(!/PMC\.view\(\{ pm: me\(req\) \}\);\n\s+if \(!v\.rows/.test(routes) &&
 assert.ok(/'all', given\)/.test(src), 'page orders read once');
 const app = fs.readFileSync(__dirname + '/../public/assets/app.js', 'utf8');
 assert.ok(/pcSafeUrl\(r\.link\)/.test(app) && /\[=\+\\-@/.test(app), 'safe Page link and CSV cells');
+// one ADS BOX customer, several Boost Desk Pages (owner, 11 Dec 2026): main + extra Pages, work added up
+const AB = require('../src/adsBox');
+const cl = (id, name, sv = {}) => ({ id, name, owner: 'o', pages: [name], service: sv });
+const cs = [cl(1, 'Shop A', { adsBox: 'X1' }), cl(2, 'Shop A 2', { adsBoxAlso: 'X1' }), cl(3, 'Shop A 3', { adsBoxAlso: 'X1' }), cl(4, 'Other')];
+const g = P.clientsFor({ team_code: 'x1', customer: 'A', page: 'A' }, cs, AB.matchClient);
+assert.deepStrictEqual([g.main.id, ...g.all.map((c) => c.id)], [1, 1, 2, 3]);
+assert.strictEqual(AB.matchClient({ team_code: 'X1' }, cs).client.id, 1, 'the invoice feed still finds exactly the main client');
+assert.strictEqual(AB.matchClient({ team_code: '', page: 'Shop A 2', customer: 'z' }, cs).client, null, 'an extra Page is not page-matched to another customer');
+const two = P.clientsFor({ team_code: 'Y' }, [cl(7, 'b', { adsBox: 'Y' }), cl(5, 'a', { adsBox: 'Y' })], AB.matchClient);
+assert.ok(two.dup && two.main.id === 5 && two.all.length === 2, 'a code on two clients: lowest id is main, flagged');
+assert.strictEqual(P.clientsFor({ team_code: 'Z' }, cs, AB.matchClient).main, null);
+const sw = P.sumWork([{ spend: 10, spendDays: 2, reported: 1, lastReport: '2026-12-09', orders: 4, telegram: false }, { spend: 30, spendDays: 3, reported: 3, lastReport: '2026-12-10', orders: 6, telegram: true }, null]);
+assert.deepStrictEqual([sw.spend, sw.spendDays, sw.reported, sw.lastReport, sw.orders, sw.telegram, sw.cpo], [40, 5, 4, '2026-12-10', 10, true, 4]);
+assert.strictEqual(P.sumWork([null]), null);
+assert.ok(P.GROUPS.includes('noab'), 'Boost Desk clients without an ADS BOX customer have their own group');
 console.log('pmClients ok');

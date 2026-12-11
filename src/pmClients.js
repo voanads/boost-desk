@@ -21,7 +21,7 @@ const LISTS = {
     'ធ្វើ Boost ដោយខ្លួនឯង', 'សេវាកម្មយឺត / ឆ្លើយតបយឺត', 'ទាក់ទងមិនបាន', 'ភ្លេចបង់ / នឹងបង់', 'ផ្សេងៗ (សរសេរក្នុង Notes)'],
   help: ['ទេ', 'ចង់ឲ្យ OM ជួយ', 'ចង់ឲ្យ CEO ជួយ'],
 };
-const GROUPS = ['over', 'soon', 'week', 'new', 'miss', 'ok'];
+const GROUPS = ['over', 'soon', 'week', 'new', 'miss', 'noab', 'ok'];   // noab: a Boost Desk client boosting this month with no ADS BOX customer
 
 // ---- pure helpers (tested in test/pmClients.test.js) ----
 // Khmer typing often leaves invisible zero-width characters around a word (the database trims spaces only), so they are
@@ -29,6 +29,32 @@ const GROUPS = ['over', 'soon', 'week', 'new', 'miss', 'ok'];
 const bare = (s) => String(s || '').replace(/[\s\u200b-\u200d\u2060\ufeff]/g, '');
 const isNew = (status) => bare(status).startsWith('ថ្មី');
 /** A person's name, for matching ADS BOX's «PM» to a Boost Desk account: case, spaces and word order ignored. */
+// owner, 11 Dec 2026: «some customers use 2–3 Pages in Boost Desk, ADS BOX has only one». The first client linked to an
+// ADS BOX code keeps it in service.adsBox (the invoice feed sends to that one); more Pages of the same customer are linked
+// with service.adsBoxAlso — counted together here, never used by the invoice feed.
+const codeOf = (c) => String((c.service || {}).adsBox || '').trim().toUpperCase();
+const alsoOf = (c) => String((c.service || {}).adsBoxAlso || '').trim().toUpperCase();
+/** The Boost Desk clients of an ADS BOX customer: the main one (matchClient, or the lowest id when two hold the code), then the extra Pages. */
+function clientsFor(row, clients, matchClient) {
+  const code = String(row.team_code || '').trim().toUpperCase(), m = matchClient(row, clients);
+  const mains = code ? clients.filter((c) => codeOf(c) === code).sort((a, b) => a.id - b.id) : [];
+  const main = m.client || mains[0] || null;
+  if (!main) return { main: null, all: [], dup: false };
+  const extra = code ? [...mains, ...clients.filter((c) => alsoOf(c) === code)].filter((c) => c.id !== main.id) : [];
+  return { main, all: [main, ...new Map(extra.map((c) => [c.id, c])).values()], dup: mains.length > 1 };
+}
+/** Work of several clients added up (one customer, several Pages). */
+function sumWork(ws) {
+  const xs = ws.filter(Boolean); if (!xs.length) return null;
+  const t = { spend: 0, spendDays: 0, reported: 0, lastReport: null, orders: null, telegram: false };
+  for (const w of xs) {
+    t.spend += w.spend || 0; t.spendDays += w.spendDays || 0; t.reported += w.reported || 0; t.telegram = t.telegram || !!w.telegram;
+    if (w.lastReport && (!t.lastReport || w.lastReport > t.lastReport)) t.lastReport = w.lastReport;
+    if (w.orders != null) t.orders = (t.orders || 0) + w.orders;
+  }
+  t.spend = Math.round(t.spend * 100) / 100; t.cpo = t.orders > 0 && t.spend > 0 ? Math.round(t.spend / t.orders * 100) / 100 : null;
+  return t;
+}
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[\u200b-\u200d\u2060\ufeff]/g, '').split(/[\s.]+/).filter(Boolean).sort().join(' ');
 /** What is missing for a customer (ADS BOX data, or no Boost Desk client to read the work from). */
 function missingOf(row, matched) {
@@ -120,37 +146,49 @@ async function view(opts = {}) {
     .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
   const userName = Object.fromEntries((await db.pool.query('SELECT fb_id, name FROM users')).rows.map((u) => [u.fb_id, u.name || '']));
   const notes = Object.fromEntries((await db.pool.query("SELECT key, real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, by_name, updated_at FROM pm_client_notes")).rows.map((n) => [n.key, n]));
-  const matched = (last.rows || []).map((row) => ({ row, m: adsBox.matchClient(row, clients) }));
+  const matched = (last.rows || []).map((row) => { const g = clientsFor(row, clients, adsBox.matchClient); return { row, m: { client: g.main }, g }; });
   // every Boost Desk client in view (a PM: their own) is checked against ADS BOX too (owner, 11 Dec 2026: «all the clients in
   // Boost Desk, ticked against ADS BOX — how many are not linked?»)
   const pm = opts.pm, scoped = clients.filter((c) => !pm || c.owner === pm.fbId);
   // a PM: work for their own clients only (review 11 Dec 2026: every PM's clients were computed and thrown away)
-  const linked = matched.filter((x) => x.m.client && (!pm || x.m.client.owner === pm.fbId)).map((x) => x.m.client);
+  const linked = matched.filter((x) => x.m.client && (!pm || x.g.all.some((c) => c.owner === pm.fbId))).flatMap((x) => x.g.all);
   const work = await workByClient([...new Map([...linked, ...scoped].map((c) => [c.id, c])).values()], from, today);
   // days_left is counted again against today, so a list pulled yesterday still sorts right
   const daysLeft = (r) => (r.pay_date ? Math.round((Date.parse(r.pay_date) - Date.parse(today)) / 864e5) : null);
-  const rows = matched.map(({ row, m }) => {
+  const rows = matched.map(({ row, m, g }) => {
     const r = { ...row, days_left: daysLeft(row) }, missing = missingOf(r, !!m.client), key = noteKey(r), n = notes[key];
     return {
       key, line_id: r.line_id, code: r.team_code || '', name: r.customer || r.page || '', page: r.page || '', link: r.facebook_url || r.tiktok_url || '',
       service: r.service || '', status: String(r.status || '').replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim(), price: r.price, currency: r.currency, payDate: r.pay_date, daysLeft: r.days_left,
       paid: !!r.paid, slip: r.slip || null, pm: (r.lead || []).join(', ') || '(គ្មាន PM)', mb: (r.assistant || []).join(', ') || '(គ្មាន)',
       sends: r.sends || [], missing, group: groupOf(r, missing),
-      client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner, ownerName: userName[m.client.owner] || '' } : null, work: workOf(m.client ? work[m.client.id] : null),
+      client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner, ownerName: userName[m.client.owner] || '' } : null,
+      pages: g.all.map((c) => ({ id: c.id, name: c.name, owner: c.owner, main: c.id === g.main.id })), dupCode: g.dup,
+      work: workOf(m.client ? sumWork(g.all.map((c) => work[c.id])) : null),
       note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null,
     };
   });
-  const mine = pm ? rows.filter((r) => (r.client && r.client.owner === pm.fbId) || (!r.client && r.pm.split(', ').some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name)))) : rows;
+  // Boost Desk clients boosting this month that no ADS BOX customer covers: in the table too (owner, 11 Dec 2026)
+  const covered = new Set(rows.flatMap((r) => r.pages.map((c) => c.id)));
+  for (const c of scoped) {
+    const w = work[c.id]; if (covered.has(c.id) || !w || !(w.spend > 0)) continue;
+    const key = 'client:' + c.id, n = notes[key];
+    rows.push({ key, line_id: null, code: '', name: c.name, page: '', link: '', service: '', status: '', price: null, currency: null, payDate: null, daysLeft: null,
+      paid: false, slip: null, pm: userName[c.owner] || '', mb: '', sends: [], missing: [], group: 'noab', bdOnly: true,
+      client: { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '' }, pages: [{ id: c.id, name: c.name, owner: c.owner, main: true }], dupCode: false,
+      work: workOf(w), note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null });
+  }
+  const mine = pm ? rows.filter((r) => (r.client && r.pages.some((c) => c.owner === pm.fbId)) || (!r.client && r.pm.split(', ').some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name)))) : rows;
   const rank = Object.fromEntries(GROUPS.map((g, i) => [g, i]));
   mine.sort((a, b) => rank[a.group] - rank[b.group] || (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || a.name.localeCompare(b.name));
   const byClient = {};
-  for (const r of rows) if (r.client) (byClient[r.client.id] = byClient[r.client.id] || []).push({ key: r.key, code: r.code, name: r.name, group: r.group });
+  for (const r of rows) if (r.client && !r.bdOnly) for (const c of r.pages) (byClient[c.id] = byClient[c.id] || []).push({ key: r.key, code: r.code, name: r.name, group: r.group, main: c.main });
   const codeCount = {}; for (const c of clients) { const k = String((c.service || {}).adsBox || '').trim().toUpperCase(); if (k) codeCount[k] = (codeCount[k] || 0) + 1; }
   const codesInAdsBox = new Set((last.rows || []).map((r) => String(r.team_code || '').trim().toUpperCase()).filter(Boolean));
   const bdClients = scoped.map((c) => {
     const w = work[c.id] || {}, ab = byClient[c.id] || [];
-    const code = String((c.service || {}).adsBox || '').trim().toUpperCase();
-    return { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '', code, codeShared: code ? (codeCount[code] || 0) > 1 : false,
+    const code = codeOf(c) || alsoOf(c);
+    return { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '', code, extraPage: !codeOf(c) && !!alsoOf(c), codeShared: codeOf(c) ? (codeCount[code] || 0) > 1 : false,
       codeKnown: code ? codesInAdsBox.has(code) : false, adsBox: ab,
       spend: w.spend || 0, spendDays: w.spendDays || 0, telegram: !!c.telegram };
   }).sort((a, b) => (a.adsBox.length > 0) - (b.adsBox.length > 0) || b.spend - a.spend || a.name.localeCompare(b.name));
@@ -158,7 +196,7 @@ async function view(opts = {}) {
 }
 
 async function saveNote(key, body, byName) {
-  if (!/^(code|line):[\w-]{1,60}$/.test(String(key || ''))) throw Object.assign(new Error('Unknown customer.'), { status: 400 });
+  if (!/^(code|line|client):[\w-]{1,60}$/.test(String(key || ''))) throw Object.assign(new Error('Unknown customer.'), { status: 400 });
   const n = cleanNote(body || {});
   await db.pool.query(`INSERT INTO pm_client_notes (key, real, reason, action, follow, help, by_name, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now())
     ON CONFLICT (key) DO UPDATE SET real=$2, reason=$3, action=$4, follow=$5, help=$6, by_name=$7, updated_at=now()`,
@@ -175,21 +213,35 @@ async function link(owner, key, clientId) {
   if (!c) throw Object.assign(new Error('Client not found.'), { status: 404 });
   // review 11 Dec 2026 (🔴): the code is also what the ADS BOX invoice feed matches on, so never overwrite a client's other
   // code (that customer would lose their invoices) and never put one code on two clients (both would be unmatched)
-  const have = String((c.service || {}).adsBox || '').trim().toUpperCase();
+  const have = codeOf(c) || alsoOf(c);
   if (have === code[1]) return { clientId: c.id, code: code[1] };
   if (have) throw Object.assign(new Error(`«${c.name}» ភ្ជាប់ ${have} រួចហើយ — ចុច «ផ្ដាច់» ជាមុនសិន`), { status: 409 });
+  // the code already on another client: this one is another Page of the same customer (owner, 11 Dec 2026) — kept apart from
+  // service.adsBox, so the invoice feed still finds exactly one client for the code
+  // the customer may already be on a client by Page name (no code yet): that client keeps it — the code is written on it first,
+  // so the new client becomes an extra Page instead of taking the customer away (found in testing, 11 Dec 2026)
+  const last = await db.getSetting('pmClients', null), row = ((last && last.rows) || []).find((r) => noteKey(r) === key);
+  if (row) {
+    const all = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
+      .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
+    const g = clientsFor(row, all, adsBox.matchClient);
+    if (g.main && g.main.id !== c.id && codeOf(g.main) !== code[1] && !alsoOf(g.main)) {
+      await db.updateClient(g.main.owner, g.main.id, { service: { ...(g.main.service || {}), adsBox: code[1] } });
+      console.log('[pm-clients] code', code[1], 'written on its Page-matched client', g.main.id);
+    }
+  }
   const other = (await db.pool.query("SELECT name FROM clients WHERE NOT archived AND id <> $1 AND upper(btrim(service->>'adsBox')) = $2", [c.id, code[1]])).rows[0];
-  if (other) throw Object.assign(new Error(`${code[1]} ភ្ជាប់ទៅ «${other.name}» រួចហើយ`), { status: 409 });
-  await db.updateClient(owner, c.id, { service: { ...(c.service || {}), adsBox: code[1] } });
-  console.log('[pm-clients] link', code[1], '→ client', c.id, 'owner', owner);
-  return { clientId: c.id, code: code[1] };
+  const field = other ? 'adsBoxAlso' : 'adsBox';
+  await db.updateClient(owner, c.id, { service: { ...(c.service || {}), [field]: code[1] } });
+  console.log('[pm-clients] link', code[1], '→ client', c.id, 'owner', owner, other ? '(another Page of ' + other.name + ')' : '');
+  return { clientId: c.id, code: code[1], extraPage: !!other };
 }
 
 /** «ផ្ដាច់»: take the ADS BOX code off a client (a wrong link), so it can be linked again. */
 async function unlink(owner, clientId) {
   const c = (await db.listClients(owner)).find((x) => x.id === Number(clientId));
   if (!c) throw Object.assign(new Error('Client not found.'), { status: 404 });
-  const sv = { ...(c.service || {}) }, had = sv.adsBox || ''; delete sv.adsBox;
+  const sv = { ...(c.service || {}) }, had = sv.adsBox || sv.adsBoxAlso || ''; delete sv.adsBox; delete sv.adsBoxAlso;
   await db.updateClient(owner, c.id, { service: sv });
   console.log('[pm-clients] unlink', had, '← client', c.id, 'owner', owner);
   return { clientId: c.id, code: had };
@@ -198,13 +250,15 @@ const ownerOf = async (clientId) => (await db.pool.query('SELECT owner FROM clie
 
 /** Is this ADS BOX customer on the PM's list? (light: no work numbers, no orders) */
 async function ownsKey(pm, key) {
+  const cid = /^client:(\d{1,12})$/.exec(String(key || ''));
+  if (cid) return (await db.pool.query('SELECT 1 FROM clients WHERE id=$1 AND owner=$2', [Number(cid[1]), pm.fbId])).rows.length > 0;
   const last = await db.getSetting('pmClients', null); if (!last || !key) return false;
   const clients = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
     .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
   return (last.rows || []).some((row) => {
     if (noteKey(row) !== key) return false;
-    const m = adsBox.matchClient(row, clients);
-    return m.client ? m.client.owner === pm.fbId : (row.lead || []).some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name));
+    const g = clientsFor(row, clients, adsBox.matchClient);
+    return g.main ? g.all.some((c) => c.owner === pm.fbId) : (row.lead || []).some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name));
   });
 }
 
@@ -220,4 +274,4 @@ async function unlinkAny(clientId) {
   return unlink(owner, clientId);
 }
 
-module.exports = { ownsKey, unlink, unlinkAny, linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };
+module.exports = { clientsFor, sumWork, codeOf, alsoOf, ownsKey, unlink, unlinkAny, linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };

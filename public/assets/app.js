@@ -2237,7 +2237,7 @@
 
   // ---------- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes ----------
   //   «I made this to follow the real state of our work with each client: when we work well, they pay on time.»
-  let pcData = null, pcG = '', pcPM = '', pcUnl = false, pcBd = false; // pcBd: «Client ក្នុង Boost Desk» checked against ADS BOX (owner, 11 Dec 2026)
+  let pcData = null, pcG = '', pcPM = '', pcUnl = false, pcBd = false, pcDbl = false; // pcDbl: «⚠ ហានិភ័យទ្វេ» — late / due ≤3 days and our work weak or mid // pcBd: «Client ក្នុង Boost Desk» checked against ADS BOX (owner, 11 Dec 2026)
   // owner, 11 Dec 2026: «only the clients linked to Boost Desk, and show how many are not linked yet» — the unlinked ones
   // are counted on a button that lists only them (so they can be linked); everything else counts the linked ones only
   // owner, 11 Dec 2026: the PM chips group by the Boost Desk account that owns the client (the real PM), not ADS BOX's
@@ -2261,6 +2261,7 @@
   }
   const PC_WORK = { good: ['ok', 'ការងារល្អ'], mid: ['warn', 'មធ្យម'], weak: ['bad', 'ការងារខ្សោយ'], idle: ['idle', 'មិនទាន់ Boost ខែនេះ'], none: ['idle', 'មិនភ្ជាប់ Boost Desk'] };
   const pcSafeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''); // review 11 Dec 2026: no javascript: links from ADS BOX
+  const pcDouble = (r) => (r.group === 'over' || r.group === 'soon') && r.work && (r.work.level === 'weak' || r.work.level === 'mid');
   const pcRed = (r) => r.group === 'over' || r.group === 'soon' || r.group === 'week';
   const pcDmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '–');
   const pcWhen = (r) => r.daysLeft == null ? '' : r.paid ? '' : r.daysLeft < 0 ? `ហួស ${-r.daysLeft} ថ្ងៃ` : r.daysLeft === 0 ? 'ថ្ងៃនេះ' : `នៅ ${r.daysLeft} ថ្ងៃ`;
@@ -2284,6 +2285,12 @@
     bb.hidden = !d.bdClients; bb.classList.toggle('on', pcBd); bb.setAttribute('aria-pressed', String(pcBd));
     bb.innerHTML = pcBd ? '← ត្រឡប់ទៅភ្ញៀវ ADS BOX' : `🗂 Client Boost ខែនេះ ${bd.length} · មិនភ្ជាប់ ADS BOX <b>${bdOff}</b>`; bb.onclick = () => { pcBd = !pcBd; paintPmClients(); };
     $('pcMainPanel').hidden = pcBd; $('pcBdPanel').hidden = !pcBd; ub.hidden = ub.hidden || pcBd;
+    // one line to check against the Dashboard (operations plan 6.1, 11 Dec 2026)
+    { const lk = bd.length - bdOff, rr = rows.filter((r) => pcRed(r) && inPm(r)), ra = rr.filter((r) => r.note && r.note.action).length, dbl = rows.filter((r) => pcDouble(r) && inPm(r)).length;
+      $('pcSum').innerHTML = `<span>Boost ខែនេះ <b>${bd.length}</b></span><span>✓ ភ្ជាប់ ADS BOX <b>${lk}</b></span><span class="${bdOff ? 'bad' : ''}">✗ មិនភ្ជាប់ <b>${bdOff}</b></span><span class="${rr.length && ra < rr.length ? 'bad' : 'ok'}">🔴🟠 មានសកម្មភាព <b>${ra}/${rr.length}</b>${rr.length ? ` (${Math.round(ra / rr.length * 100)}%)` : ''}</span>`
+        + (dbl || pcDbl ? `<button type="button" class="pc-dbl${pcDbl ? ' on' : ''}" id="pcDblBtn" aria-pressed="${pcDbl}">⚠ ហានិភ័យទ្វេ <b>${dbl}</b> — ហួស + ការងារយើងមិនទាន់ល្អ</button>` : '');
+      const db = $('pcDblBtn'); if (db) db.onclick = () => { pcDbl = !pcDbl; pcG = ''; paintPmClients(); };
+      $('pcSum').hidden = pcBd; }
     if (pcBd) pcBdTable(bd);
     ub.innerHTML = pcUnl ? '← ត្រឡប់ទៅភ្ញៀវដែលភ្ជាប់ Boost Desk' : `🔗 មិនទាន់ភ្ជាប់ Boost Desk <b>${unl}</b>`; ub.onclick = () => { pcUnl = !pcUnl; pcG = ''; paintPmClients(); };
     const n = (g) => rows.filter((r) => r.group === g && inPm(r)).length;
@@ -2321,7 +2328,7 @@
   function pcTable() {
     const d = pcData; if (!d) return;
     const q = $('pcQ').value.trim().toLowerCase(), noAct = $('pcNoAct').checked, help = $('pcHelp').checked, weak = $('pcWeak').checked, okToo = $('pcOk').checked || pcG === 'ok';
-    const list = pcRows().filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || pcPmOf(r) === pcPM) && (!noAct || !(r.note && r.note.action))
+    const list = pcRows().filter((r) => (!pcDbl || pcDouble(r)) && (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || pcPmOf(r) === pcPM) && (!noAct || !(r.note && r.note.action))
       && (!help || /ជួយ/.test((r.note && r.note.help) || '')) && (!weak || r.work.level === 'weak' || r.work.level === 'mid')
       && (!q || [r.name, r.code, r.mb, r.page].join(' ').toLowerCase().includes(q)));
     if (!pcBd) $('pcCount').textContent = `${list.length} នាក់`;

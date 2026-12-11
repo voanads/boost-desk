@@ -198,9 +198,11 @@ async function view(opts = {}) {
 async function saveNote(key, body, byName) {
   if (!/^(code|line|client):[\w-]{1,60}$/.test(String(key || ''))) throw Object.assign(new Error('Unknown customer.'), { status: 400 });
   const n = cleanNote(body || {});
+  const prevHelp = (await db.pool.query('SELECT help FROM pm_client_notes WHERE key=$1', [key])).rows[0]?.help || '';
   await db.pool.query(`INSERT INTO pm_client_notes (key, real, reason, action, follow, help, by_name, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now())
     ON CONFLICT (key) DO UPDATE SET real=$2, reason=$3, action=$4, follow=$5, help=$6, by_name=$7, updated_at=now()`,
   [key, n.real, n.reason, n.action, n.follow || null, n.help, String(byName || '').slice(0, 120)]);
+  require('./pmClientsRemind').onNote(key, n, prevHelp, byName); // asking OM / CEO for help → leaders' Telegram at once (not awaited)
   return { ...n, by: byName, at: new Date().toISOString() };
 }
 

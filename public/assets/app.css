@@ -4813,3 +4813,7 @@ button.pc-tile{align-items:stretch}
 .pc-unl.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-text)}
 .pc-bdt{min-width:900px}.pc-bdt td{vertical-align:middle}.pc-bdt .pc-link{margin-top:0}.pc-bdt .pc-link select{max-width:260px}
 .pc-unlink{font-size:12px;color:var(--danger)!important;margin-top:4px}
+.pc-sum{margin-top:12px;display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.pc-sum b{color:var(--ink);font-variant-numeric:tabular-nums}.pc-sum .bad b{color:var(--danger)}.pc-sum .ok b{color:var(--ok)}
+.pc-dbl{height:30px;border-radius:999px;border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line));background:var(--danger-soft);color:var(--danger);padding:0 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;box-shadow:none}
+.pc-dbl b{color:var(--danger)}.pc-dbl.on{background:var(--danger);color:#fff}.pc-dbl.on b{color:#fff}

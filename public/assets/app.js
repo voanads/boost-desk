@@ -2246,7 +2246,19 @@
   const pcRows = () => ((pcData && pcData.rows) || []).filter((r) => (pcUnl ? !r.client : !!r.client));
   const pcMineMode = () => document.body.dataset.site === 'pm' && !!me && !me.buyer; // a PM's own list (/projectmanager «ភ្ញៀវរបស់ខ្ញុំ»)
   const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
-    new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], ok: ['🟢 ធម្មតា', 'ok', ''] };
+    new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], noab: ['🔗 Boost ខែនេះ តែមិនភ្ជាប់ ADS BOX', '', 'ជ្រើសភ្ញៀវ ADS BOX ហើយ «ភ្ជាប់»'], ok: ['🟢 ធម្មតា', 'ok', ''] };
+  // ADS BOX customers to link a Boost Desk client to; one already linked can take another Page (owner, 11 Dec 2026: «2–3 Pages in Boost Desk, 1 in ADS BOX»)
+  const pcAbOpts = () => ((pcData && pcData.rows) || []).filter((r) => !r.bdOnly && r.code).sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => `<option value="${esc(r.key)}">${esc(r.code)} · ${esc(r.name)}${pcMineMode() ? '' : ` · ${esc(r.pm)}`}${r.client ? ' · + Page' : ''}</option>`).join('');
+  const pcLinkBox = (cid) => `<div class="pc-link" data-lcid="${cid}"><select data-bdkey aria-label="ADS BOX customer"><option value="">ជ្រើសភ្ញៀវ ADS BOX…</option>${pcAbOpts()}</select><button type="button" class="sm" data-bdgo>ភ្ជាប់</button></div>`;
+  function pcWireLinks(host) {
+    host.querySelectorAll('[data-bdgo]').forEach((b) => b.onclick = async () => {
+      const box = b.closest('[data-lcid]'), key = box.querySelector('[data-bdkey]').value; if (!key) { toast('ជ្រើសភ្ញៀវ ADS BOX ជាមុនសិន'); return; }
+      b.disabled = true;
+      try { pcData = await api(pcMineMode() ? '/pm-clients/link' : '/admin/pm-clients/link', { method: 'POST', body: { key, clientId: Number(box.dataset.lcid) } }); paintPmClients(); toast('បានភ្ជាប់'); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+  }
   const PC_WORK = { good: ['ok', 'ការងារល្អ'], mid: ['warn', 'មធ្យម'], weak: ['bad', 'ការងារខ្សោយ'], idle: ['idle', 'មិនទាន់ Boost ខែនេះ'], none: ['idle', 'មិនភ្ជាប់ Boost Desk'] };
   const pcSafeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''); // review 11 Dec 2026: no javascript: links from ADS BOX
   const pcRed = (r) => r.group === 'over' || r.group === 'soon' || r.group === 'week';
@@ -2289,21 +2301,15 @@
   // every Boost Desk client, ✓ linked to an ADS BOX customer or ✗ not; ✗ with spend this month first; link from here
   function pcBdTable(all) {
     const q = $('pcQ').value.trim().toLowerCase(), bd = q ? all.filter((c) => [c.name, c.ownerName, ...c.adsBox.map((a) => a.code + ' ' + a.name)].join(' ').toLowerCase().includes(q)) : all;
-    const free = (pcData.rows || []).filter((r) => !r.client).sort((a, b) => a.name.localeCompare(b.name));
-    const opts = free.map((r) => `<option value="${esc(r.key)}">${esc(r.code || '–')} · ${esc(r.name)}${pcMineMode() ? '' : ` · ${esc(r.pm)}`}</option>`).join('');
+    const free = ((pcData && pcData.rows) || []).filter((r) => !r.bdOnly && r.code);
     $('pcBdBody').innerHTML = bd.map((c) => `<tr data-cid="${c.id}">
       <td><b>${esc(c.name)}</b>${c.telegram ? '' : ' <span class="pc-pill idle">គ្មានគ្រុប</span>'}</td>
       <td>${esc(c.ownerName || '–')}</td>
-      <td>${c.adsBox.length ? c.adsBox.map((a) => `<div><span class="pc-pill ok">✓</span> ${esc(a.code || '–')} · ${esc(a.name)}</div>`).join('') + (c.adsBox.length > 1 ? `<div><span class="pc-pill warn">ADS BOX ${c.adsBox.length} នាក់ → Client តែមួយ</span></div>` : '') : '<span class="pc-pill bad">✗ មិនភ្ជាប់ ADS BOX</span>'}${c.code && c.codeShared ? `<div><span class="pc-pill bad">កូដ ${esc(c.code)} នៅលើ Client 2 — ផ្ដាច់មួយ</span></div>` : c.code && !c.adsBox.length && !c.codeKnown ? `<div><span class="pc-pill warn">កូដ ${esc(c.code)} មិនមានក្នុង ADS BOX ខែនេះ</span></div>` : ''}${c.code ? `<div><button type="button" class="linkbtn pc-unlink" data-unlink="${c.id}">ផ្ដាច់ ${esc(c.code)}</button></div>` : ''}</td>
+      <td>${c.adsBox.length ? c.adsBox.map((a) => `<div><span class="pc-pill ok">✓</span> ${esc(a.code || '–')} · ${esc(a.name)}${a.main === false ? ' <span class="hint">(Page បន្ថែម)</span>' : ''}</div>`).join('') + (c.adsBox.length > 1 ? `<div><span class="pc-pill warn">ADS BOX ${c.adsBox.length} នាក់ → Client តែមួយ</span></div>` : '') : '<span class="pc-pill bad">✗ មិនភ្ជាប់ ADS BOX</span>'}${c.code && c.codeShared ? `<div><span class="pc-pill bad">កូដ ${esc(c.code)} នៅលើ Client 2 — ផ្ដាច់មួយ</span></div>` : c.code && !c.adsBox.length && !c.codeKnown ? `<div><span class="pc-pill warn">កូដ ${esc(c.code)} មិនមានក្នុង ADS BOX ខែនេះ</span></div>` : ''}${c.code ? `<div><button type="button" class="linkbtn pc-unlink" data-unlink="${c.id}">ផ្ដាច់ ${esc(c.code)}</button></div>` : ''}</td>
       <td class="r num">${c.spend > 0 ? `${money(c.spend)}<div class="hint">${c.spendDays} ថ្ងៃ</div>` : '<span class="hint">–</span>'}</td>
-      <td>${!c.adsBox.length && !c.code && free.length ? `<div class="pc-link"><select data-bdkey aria-label="ADS BOX customer"><option value="">ជ្រើសភ្ញៀវ ADS BOX…</option>${opts}</select><button type="button" class="sm" data-bdgo>ភ្ជាប់</button></div>` : ''}</td></tr>`).join('')
+      <td>${!c.adsBox.length && !c.code && free.length ? pcLinkBox(c.id) : ''}</td></tr>`).join('')
       || '<tr><td colspan="5" class="hint">គ្មាន Client</td></tr>';
-    $('pcBdBody').querySelectorAll('[data-bdgo]').forEach((b) => b.onclick = async () => {
-      const tr = b.closest('tr'), key = tr.querySelector('[data-bdkey]').value; if (!key) { toast('ជ្រើសភ្ញៀវ ADS BOX ជាមុនសិន'); return; }
-      b.disabled = true;
-      try { pcData = await api(pcMineMode() ? '/pm-clients/link' : '/admin/pm-clients/link', { method: 'POST', body: { key, clientId: Number(tr.dataset.cid) } }); paintPmClients(); toast('បានភ្ជាប់'); }
-      catch (e) { toast(e.message); b.disabled = false; }
-    });
+    pcWireLinks($('pcBdBody'));
     $('pcBdBody').querySelectorAll('[data-unlink]').forEach((b) => b.onclick = async () => {
       b.disabled = true;
       try { pcData = await api(pcMineMode() ? '/pm-clients/unlink' : '/admin/pm-clients/unlink', { method: 'POST', body: { clientId: Number(b.dataset.unlink) } }); paintPmClients(); toast('បានផ្ដាច់ · អាចភ្ជាប់ម្ដងទៀត'); }
@@ -2327,10 +2333,10 @@
         const pay = r.paid ? (r.slip === 'pending' ? '<span class="pc-pill warn">ស្លីប ABA រង់ចាំពិនិត្យ</span>' : '<span class="pc-pill ok">បានបង់</span>') : '<span class="pc-pill bad">មិនទាន់បង់</span>';
         const workTxt = w.level === 'none' ? '' : `<div class="hint">Report ${w.reported || 0} / ${w.spendDays || 0} ថ្ងៃ Boost${w.lastReport ? ` · ចុងក្រោយ ${pcDmy(w.lastReport)}` : ''}</div><div class="hint">${w.orders != null ? `${w.orders} orders${w.cpo != null ? ` · ${money(w.cpo)}/order` : ''} · ` : ''}${money(w.spend || 0)} · ${w.telegram ? '✈ គ្រុប ✓' : '<span class="pc-no">✈ គ្មានគ្រុប</span>'}</div>`;
         return `<tr data-key="${esc(r.key)}">
-          <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${pcSafeUrl(r.link) ? ` · <a href="${esc(pcSafeUrl(r.link))}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}</td>
-          <td>${esc(r.pm)}<div class="hint">MB: ${esc(r.mb)}</div></td>
+          <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${pcSafeUrl(r.link) ? ` · <a href="${esc(pcSafeUrl(r.link))}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.pages && r.pages.length > 1 ? `<div class="hint" title="${esc(r.pages.map((c) => c.name).join(' · '))}">📄 ${r.pages.length} Page ក្នុង Boost Desk</div>` : ''}${r.dupCode ? '<div><span class="pc-pill bad">កូដនៅលើ Client 2 — ផ្ដាច់មួយក្នុង 🗂</span></div>' : ''}${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}</td>
+          <td>${esc(r.pm)}${r.bdOnly ? '' : `<div class="hint">MB: ${esc(r.mb)}</div>`}</td>
           <td>${esc(r.service || '–')}<div class="hint">${esc(r.status || '')}</div></td>
-          <td>${pay}<div class="hint">ថ្ងៃបង់ ${pcDmy(r.payDate)}${when ? ` · <span class="${r.daysLeft < 0 || r.daysLeft === 0 ? 'pc-late' : ''}">${when}</span>` : ''}</div>${r.price ? `<div class="hint">${money(r.price)}${r.sends.length ? ` · 🧾 ផ្ញើ ${r.sends.length}/3` : ''}</div>` : ''}</td>
+          <td>${r.bdOnly ? `<span class="pc-pill idle">មិនមានក្នុង ADS BOX</span>${pcLinkBox(r.client.id)}` : `${pay}<div class="hint">ថ្ងៃបង់ ${pcDmy(r.payDate)}${when ? ` · <span class="${r.daysLeft < 0 || r.daysLeft === 0 ? 'pc-late' : ''}">${when}</span>` : ''}</div>${r.price ? `<div class="hint">${money(r.price)}${r.sends.length ? ` · 🧾 ផ្ញើ ${r.sends.length}/3` : ''}</div>` : ''}`}</td>
           <td><span class="pc-pill ${wc}">${wl}</span>${workTxt}${!r.client && r.code && pcMineMode() ? `<div class="pc-link"><select data-link aria-label="ភ្ជាប់ទៅ Client"><option value="">ភ្ជាប់ទៅ Client…</option>${clients.filter((c) => !c.archived).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button type="button" class="sm" data-linkgo>ភ្ជាប់</button></div>` : ''}</td>
           <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពពិត…')}${pcSel('reason', d.lists.reason, nt.reason, 'មូលហេតុ…')}
             <input class="w" data-f="action" maxlength="300" placeholder="សកម្មភាព / ការផ្ដល់ជូន…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
@@ -2346,6 +2352,7 @@
         catch (e) { toast(e.message); }
       });
     });
+    pcWireLinks($('pcBody'));
     $('pcBody').querySelectorAll('[data-linkgo]').forEach((b) => b.onclick = async () => {
       const tr = b.closest('tr'), cid = Number(tr.querySelector('[data-link]').value); if (!cid) { toast('ជ្រើស Client ជាមុនសិន'); return; }
       b.disabled = true; try { pcData = await api('/pm-clients/link', { method: 'POST', body: { key: tr.dataset.key, clientId: cid } }); paintPmClients(); toast('បានភ្ជាប់ · ការងារខែនេះនឹងបង្ហាញ'); } catch (e) { toast(e.message); b.disabled = false; }

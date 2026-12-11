@@ -217,6 +217,10 @@ function start(deps = {}) {
     // «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): the month's customers from ADS BOX for the owner / OM page
     H.register('ADS BOX PM client status', 15, 'every 15 minutes');
     every('ADS BOX PM client status', '7-59/15 * * * *', () => H.track('ADS BOX PM client status', () => require('./pmClients').pull()).catch((e) => log('ADS BOX PM client status failed:', e.message)), opts);
+    // «ស្ថានភាពភ្ញៀវ PM» Telegram (owner, 11 Dec 2026): 09:40 each PM's to-do, 17:00 the leaders' summary
+    H.register('PM client status to PMs', 1440, 'daily at 09:40'); H.register('PM client status to leaders', 1440, 'daily at 17:00');
+    every('PM client status to PMs', '40 9 * * *', () => H.track('PM client status to PMs', () => require('./pmClientsRemind').runPm(log)).then((n) => { if (n) log('PM client status sent to PMs:', n); }).catch((e) => log('PM client status to PMs failed:', e.message)), opts);
+    every('PM client status to leaders', '0 17 * * *', () => H.track('PM client status to leaders', () => require('./pmClientsRemind').runLeaders(log)).catch((e) => log('PM client status to leaders failed:', e.message)), opts);
   }
   every('Database backup', '20 3 * * *', () => H.track('Database backup', async () => { const r = await require('./backup').run(telegram); if (r.error) throw new Error(r.error); log('backup sent:', r.sizeMb, 'MB'); }).catch((e) => log('backup failed:', e.message)), opts);
 

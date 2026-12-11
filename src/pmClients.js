@@ -99,8 +99,10 @@ async function workByClient(clients, from, to) {
     if (e.reportSent && e.reportSent.at) { w.reported++; if (!w.lastReport || r.day > w.lastReport) w.lastReport = r.day; }
   }
   const owners = [...new Set(clients.map((c) => c.owner))];
-  for (const o of owners) {
-    let oc = { clients: {} }; try { oc = await require('./orders').byClient(o, from, to); } catch (_) { /* orders not connected */ }
+  // the month's Page orders are read once and handed to each owner (review 11 Dec 2026: one read per owner before)
+  let given = []; try { given = (await db.pool.query('SELECT day::text AS day, page_id, page_name, orders, new_c, old_c, total FROM page_orders WHERE day BETWEEN $1 AND $2', [from, to])).rows; } catch (_) { /* no orders table */ }
+  for (const o of given.length ? owners : []) {
+    let oc = { clients: {} }; try { oc = await require('./orders').byClient(o, from, to, 'all', given); } catch (_) { /* orders not connected */ }
     for (const [id, x] of Object.entries(oc.clients || {})) if (out[id] && x && x.orders != null) out[id].orders = Number(x.orders) || 0;
   }
   for (const w of Object.values(out)) { w.spend = Math.round(w.spend * 100) / 100; w.cpo = w.orders > 0 && w.spend > 0 ? Math.round(w.spend / w.orders * 100) / 100 : null; }
@@ -110,9 +112,8 @@ async function workByClient(clients, from, to) {
 /** The page: the last list from ADS BOX with each customer's priority, work and note. */
 /** opts.pm = { fbId, name }: only that PM's customers — those on their Boost Desk clients, or with their name as «PM» in ADS BOX. */
 async function view(opts = {}) {
-  await ensure();
   const last = await db.getSetting('pmClients', null), err = await db.getSetting('pmClientsError', null);
-  const base = { on: adsBox.on(), url: adsBox.url(), lists: LISTS, groups: GROUPS, at: last ? last.at : null, day: last ? last.day : null, error: err && (!last || err.at > last.at) ? err : null };
+  const base = { on: adsBox.on(), ...(opts.pm ? {} : { url: adsBox.url() }), lists: LISTS, groups: GROUPS, at: last ? last.at : null, day: last ? last.day : null, error: err && (!last || err.at > last.at) ? err : null };
   if (!last) return { ...base, rows: [] };
   const today = sync.todayIn(), from = today.slice(0, 8) + '01';
   const clients = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
@@ -123,7 +124,9 @@ async function view(opts = {}) {
   // every Boost Desk client in view (a PM: their own) is checked against ADS BOX too (owner, 11 Dec 2026: «all the clients in
   // Boost Desk, ticked against ADS BOX — how many are not linked?»)
   const pm = opts.pm, scoped = clients.filter((c) => !pm || c.owner === pm.fbId);
-  const work = await workByClient([...new Map([...matched.filter((x) => x.m.client).map((x) => x.m.client), ...scoped].map((c) => [c.id, c])).values()], from, today);
+  // a PM: work for their own clients only (review 11 Dec 2026: every PM's clients were computed and thrown away)
+  const linked = matched.filter((x) => x.m.client && (!pm || x.m.client.owner === pm.fbId)).map((x) => x.m.client);
+  const work = await workByClient([...new Map([...linked, ...scoped].map((c) => [c.id, c])).values()], from, today);
   // days_left is counted again against today, so a list pulled yesterday still sorts right
   const daysLeft = (r) => (r.pay_date ? Math.round((Date.parse(r.pay_date) - Date.parse(today)) / 864e5) : null);
   const rows = matched.map(({ row, m }) => {
@@ -142,16 +145,19 @@ async function view(opts = {}) {
   mine.sort((a, b) => rank[a.group] - rank[b.group] || (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || a.name.localeCompare(b.name));
   const byClient = {};
   for (const r of rows) if (r.client) (byClient[r.client.id] = byClient[r.client.id] || []).push({ key: r.key, code: r.code, name: r.name, group: r.group });
+  const codeCount = {}; for (const c of clients) { const k = String((c.service || {}).adsBox || '').trim().toUpperCase(); if (k) codeCount[k] = (codeCount[k] || 0) + 1; }
+  const codesInAdsBox = new Set((last.rows || []).map((r) => String(r.team_code || '').trim().toUpperCase()).filter(Boolean));
   const bdClients = scoped.map((c) => {
     const w = work[c.id] || {}, ab = byClient[c.id] || [];
-    return { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '', code: String((c.service || {}).adsBox || ''), adsBox: ab,
+    const code = String((c.service || {}).adsBox || '').trim().toUpperCase();
+    return { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '', code, codeShared: code ? (codeCount[code] || 0) > 1 : false,
+      codeKnown: code ? codesInAdsBox.has(code) : false, adsBox: ab,
       spend: w.spend || 0, spendDays: w.spendDays || 0, telegram: !!c.telegram };
   }).sort((a, b) => (a.adsBox.length > 0) - (b.adsBox.length > 0) || b.spend - a.spend || a.name.localeCompare(b.name));
   return { ...base, today, rows: mine, bdClients };
 }
 
 async function saveNote(key, body, byName) {
-  await ensure();
   if (!/^(code|line):[\w-]{1,60}$/.test(String(key || ''))) throw Object.assign(new Error('Unknown customer.'), { status: 400 });
   const n = cleanNote(body || {});
   await db.pool.query(`INSERT INTO pm_client_notes (key, real, reason, action, follow, help, by_name, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now())
@@ -167,15 +173,51 @@ async function link(owner, key, clientId) {
   if (!code) throw Object.assign(new Error('This customer has no ADS BOX code — add it in ADS BOX first.'), { status: 400 });
   const c = (await db.listClients(owner)).find((x) => x.id === Number(clientId) && !x.archived);
   if (!c) throw Object.assign(new Error('Client not found.'), { status: 404 });
+  // review 11 Dec 2026 (🔴): the code is also what the ADS BOX invoice feed matches on, so never overwrite a client's other
+  // code (that customer would lose their invoices) and never put one code on two clients (both would be unmatched)
+  const have = String((c.service || {}).adsBox || '').trim().toUpperCase();
+  if (have === code[1]) return { clientId: c.id, code: code[1] };
+  if (have) throw Object.assign(new Error(`«${c.name}» ភ្ជាប់ ${have} រួចហើយ — ចុច «ផ្ដាច់» ជាមុនសិន`), { status: 409 });
+  const other = (await db.pool.query("SELECT name FROM clients WHERE NOT archived AND id <> $1 AND upper(btrim(service->>'adsBox')) = $2", [c.id, code[1]])).rows[0];
+  if (other) throw Object.assign(new Error(`${code[1]} ភ្ជាប់ទៅ «${other.name}» រួចហើយ`), { status: 409 });
   await db.updateClient(owner, c.id, { service: { ...(c.service || {}), adsBox: code[1] } });
+  console.log('[pm-clients] link', code[1], '→ client', c.id, 'owner', owner);
   return { clientId: c.id, code: code[1] };
+}
+
+/** «ផ្ដាច់»: take the ADS BOX code off a client (a wrong link), so it can be linked again. */
+async function unlink(owner, clientId) {
+  const c = (await db.listClients(owner)).find((x) => x.id === Number(clientId));
+  if (!c) throw Object.assign(new Error('Client not found.'), { status: 404 });
+  const sv = { ...(c.service || {}) }, had = sv.adsBox || ''; delete sv.adsBox;
+  await db.updateClient(owner, c.id, { service: sv });
+  console.log('[pm-clients] unlink', had, '← client', c.id, 'owner', owner);
+  return { clientId: c.id, code: had };
+}
+const ownerOf = async (clientId) => (await db.pool.query('SELECT owner FROM clients WHERE id=$1', [Number(clientId)])).rows[0]?.owner || null;
+
+/** Is this ADS BOX customer on the PM's list? (light: no work numbers, no orders) */
+async function ownsKey(pm, key) {
+  const last = await db.getSetting('pmClients', null); if (!last || !key) return false;
+  const clients = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
+    .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
+  return (last.rows || []).some((row) => {
+    if (noteKey(row) !== key) return false;
+    const m = adsBox.matchClient(row, clients);
+    return m.client ? m.client.owner === pm.fbId : (row.lead || []).some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name));
+  });
 }
 
 /** Owner / OM: link any client (its owner is looked up). */
 async function linkAny(key, clientId) {
-  const r = (await db.pool.query('SELECT owner FROM clients WHERE id=$1 AND NOT archived', [Number(clientId)])).rows[0];
-  if (!r) throw Object.assign(new Error('Client not found.'), { status: 404 });
-  return link(r.owner, key, clientId);
+  const owner = await ownerOf(clientId);
+  if (!owner) throw Object.assign(new Error('Client not found.'), { status: 404 });
+  return link(owner, key, clientId);
+}
+async function unlinkAny(clientId) {
+  const owner = await ownerOf(clientId);
+  if (!owner) throw Object.assign(new Error('Client not found.'), { status: 404 });
+  return unlink(owner, clientId);
 }
 
-module.exports = { linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };
+module.exports = { ownsKey, unlink, unlinkAny, linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };

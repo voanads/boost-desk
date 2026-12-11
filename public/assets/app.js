@@ -2248,6 +2248,7 @@
   const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
     new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], ok: ['🟢 ធម្មតា', 'ok', ''] };
   const PC_WORK = { good: ['ok', 'ការងារល្អ'], mid: ['warn', 'មធ្យម'], weak: ['bad', 'ការងារខ្សោយ'], idle: ['idle', 'មិនទាន់ Boost ខែនេះ'], none: ['idle', 'មិនភ្ជាប់ Boost Desk'] };
+  const pcSafeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''); // review 11 Dec 2026: no javascript: links from ADS BOX
   const pcRed = (r) => r.group === 'over' || r.group === 'soon' || r.group === 'week';
   const pcDmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '–');
   const pcWhen = (r) => r.daysLeft == null ? '' : r.paid ? '' : r.daysLeft < 0 ? `ហួស ${-r.daysLeft} ថ្ងៃ` : r.daysLeft === 0 ? 'ថ្ងៃនេះ' : `នៅ ${r.daysLeft} ថ្ងៃ`;
@@ -2293,14 +2294,19 @@
     $('pcBdBody').innerHTML = bd.map((c) => `<tr data-cid="${c.id}">
       <td><b>${esc(c.name)}</b>${c.telegram ? '' : ' <span class="pc-pill idle">គ្មានគ្រុប</span>'}</td>
       <td>${esc(c.ownerName || '–')}</td>
-      <td>${c.adsBox.length ? c.adsBox.map((a) => `<div><span class="pc-pill ok">✓</span> ${esc(a.code || '–')} · ${esc(a.name)}</div>`).join('') + (c.adsBox.length > 1 ? `<div><span class="pc-pill warn">ADS BOX ${c.adsBox.length} នាក់ → Client តែមួយ</span></div>` : '') : '<span class="pc-pill bad">✗ មិនភ្ជាប់ ADS BOX</span>'}</td>
+      <td>${c.adsBox.length ? c.adsBox.map((a) => `<div><span class="pc-pill ok">✓</span> ${esc(a.code || '–')} · ${esc(a.name)}</div>`).join('') + (c.adsBox.length > 1 ? `<div><span class="pc-pill warn">ADS BOX ${c.adsBox.length} នាក់ → Client តែមួយ</span></div>` : '') : '<span class="pc-pill bad">✗ មិនភ្ជាប់ ADS BOX</span>'}${c.code && c.codeShared ? `<div><span class="pc-pill bad">កូដ ${esc(c.code)} នៅលើ Client 2 — ផ្ដាច់មួយ</span></div>` : c.code && !c.adsBox.length && !c.codeKnown ? `<div><span class="pc-pill warn">កូដ ${esc(c.code)} មិនមានក្នុង ADS BOX ខែនេះ</span></div>` : ''}${c.code ? `<div><button type="button" class="linkbtn pc-unlink" data-unlink="${c.id}">ផ្ដាច់ ${esc(c.code)}</button></div>` : ''}</td>
       <td class="r num">${c.spend > 0 ? `${money(c.spend)}<div class="hint">${c.spendDays} ថ្ងៃ</div>` : '<span class="hint">–</span>'}</td>
-      <td>${!c.adsBox.length && free.length ? `<div class="pc-link"><select data-bdkey aria-label="ADS BOX customer"><option value="">ជ្រើសភ្ញៀវ ADS BOX…</option>${opts}</select><button type="button" class="sm" data-bdgo>ភ្ជាប់</button></div>` : ''}</td></tr>`).join('')
+      <td>${!c.adsBox.length && !c.code && free.length ? `<div class="pc-link"><select data-bdkey aria-label="ADS BOX customer"><option value="">ជ្រើសភ្ញៀវ ADS BOX…</option>${opts}</select><button type="button" class="sm" data-bdgo>ភ្ជាប់</button></div>` : ''}</td></tr>`).join('')
       || '<tr><td colspan="5" class="hint">គ្មាន Client</td></tr>';
     $('pcBdBody').querySelectorAll('[data-bdgo]').forEach((b) => b.onclick = async () => {
       const tr = b.closest('tr'), key = tr.querySelector('[data-bdkey]').value; if (!key) { toast('ជ្រើសភ្ញៀវ ADS BOX ជាមុនសិន'); return; }
       b.disabled = true;
       try { pcData = await api(pcMineMode() ? '/pm-clients/link' : '/admin/pm-clients/link', { method: 'POST', body: { key, clientId: Number(tr.dataset.cid) } }); paintPmClients(); toast('បានភ្ជាប់'); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+    $('pcBdBody').querySelectorAll('[data-unlink]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { pcData = await api(pcMineMode() ? '/pm-clients/unlink' : '/admin/pm-clients/unlink', { method: 'POST', body: { clientId: Number(b.dataset.unlink) } }); paintPmClients(); toast('បានផ្ដាច់ · អាចភ្ជាប់ម្ដងទៀត'); }
       catch (e) { toast(e.message); b.disabled = false; }
     });
     $('pcCount').textContent = `${bd.length} Client`;
@@ -2321,7 +2327,7 @@
         const pay = r.paid ? (r.slip === 'pending' ? '<span class="pc-pill warn">ស្លីប ABA រង់ចាំពិនិត្យ</span>' : '<span class="pc-pill ok">បានបង់</span>') : '<span class="pc-pill bad">មិនទាន់បង់</span>';
         const workTxt = w.level === 'none' ? '' : `<div class="hint">Report ${w.reported || 0} / ${w.spendDays || 0} ថ្ងៃ Boost${w.lastReport ? ` · ចុងក្រោយ ${pcDmy(w.lastReport)}` : ''}</div><div class="hint">${w.orders != null ? `${w.orders} orders${w.cpo != null ? ` · ${money(w.cpo)}/order` : ''} · ` : ''}${money(w.spend || 0)} · ${w.telegram ? '✈ គ្រុប ✓' : '<span class="pc-no">✈ គ្មានគ្រុប</span>'}</div>`;
         return `<tr data-key="${esc(r.key)}">
-          <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${r.link ? ` · <a href="${esc(r.link)}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}</td>
+          <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${pcSafeUrl(r.link) ? ` · <a href="${esc(pcSafeUrl(r.link))}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}</td>
           <td>${esc(r.pm)}<div class="hint">MB: ${esc(r.mb)}</div></td>
           <td>${esc(r.service || '–')}<div class="hint">${esc(r.status || '')}</div></td>
           <td>${pay}<div class="hint">ថ្ងៃបង់ ${pcDmy(r.payDate)}${when ? ` · <span class="${r.daysLeft < 0 || r.daysLeft === 0 ? 'pc-late' : ''}">${when}</span>` : ''}</div>${r.price ? `<div class="hint">${money(r.price)}${r.sends.length ? ` · 🧾 ផ្ញើ ${r.sends.length}/3` : ''}</div>` : ''}</td>
@@ -2351,7 +2357,7 @@
   $('pcCsv').onclick = () => {
     if (!pcData) return;
     const cols = ['អាទិភាព', 'PM', 'MB ជួយ', 'កូដ', 'ឈ្មោះភ្ញៀវ', 'Link ផេក', 'សេវា', 'ស្ថានភាព (ប្រព័ន្ធ)', 'ការបង់ប្រាក់', 'ថ្ងៃបង់', 'ពេលវេលា', 'ទិន្នន័យខ្វះ', 'ការងារ', 'Report / ថ្ងៃ Boost', 'Orders', 'ស្ថានភាពពិត', 'មូលហេតុ', 'សកម្មភាព', 'ថ្ងៃតាមដាន', 'ត្រូវការជំនួយ?'];
-    const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const cell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; }; // no formulas when opened in Excel
     const lines = [cols.map(cell).join(',')].concat(pcRows().map((r) => { const w = r.work || {}, nt = r.note || {}; return [PC_G[r.group][0], r.pm, r.mb, r.code, r.name, r.link, r.service, r.status, r.paid ? (r.slip === 'pending' ? 'ស្លីប ABA រង់ចាំ' : 'បានបង់') : 'មិនទាន់បង់', r.payDate, pcWhen(r), r.missing.join('; '), (PC_WORK[w.level] || PC_WORK.none)[1], w.spendDays != null ? `${w.reported || 0}/${w.spendDays}` : '', w.orders != null ? w.orders : '', nt.real, nt.reason, nt.action, nt.follow, nt.help].map(cell).join(','); }));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = `PM_Client_Status_${(pcData.today || '').replace(/-/g, '')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };

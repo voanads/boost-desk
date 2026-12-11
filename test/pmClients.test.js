@@ -52,4 +52,12 @@ assert.ok(fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8').includes("requi
 // PMs: their own list, notes only on it, link only to their own client; buyers kept out
 assert.ok(/api\.get\('\/pm-clients', noBuyer/.test(routes) && /api\.put\('\/pm-clients\/note', noBuyer/.test(routes) && /api\.post\('\/pm-clients\/link', noBuyer/.test(routes));
 assert.ok((routes.match(/This customer is not on your list/g) || []).length === 2, 'note and link check the PM\'s own list');
+// review 11 Dec 2026: «ភ្ជាប់» never overwrites another code nor puts one code on two clients; «ផ្ដាច់» exists; light ownership check
+const src = fs.readFileSync(__dirname + '/../src/pmClients.js', 'utf8');
+assert.ok(/if \(have\) throw/.test(src) && /id <> \$1 AND upper\(btrim\(service->>'adsBox'\)\) = \$2/.test(src), 'link refuses an overwrite and a second client with the code');
+assert.ok(/async function unlink\(/.test(src) && /'\/pm-clients\/unlink', noBuyer/.test(routes) && /'\/admin\/pm-clients\/unlink', adminOnly/.test(routes));
+assert.ok(!/PMC\.view\(\{ pm: me\(req\) \}\);\n\s+if \(!v\.rows/.test(routes) && (routes.match(/PMC\.ownsKey/g) || []).length === 2, 'note / link check ownership without building the page');
+assert.ok(/'all', given\)/.test(src), 'page orders read once');
+const app = fs.readFileSync(__dirname + '/../public/assets/app.js', 'utf8');
+assert.ok(/pcSafeUrl\(r\.link\)/.test(app) && /\[=\+\\-@/.test(app), 'safe Page link and CSV cells');
 console.log('pmClients ok');

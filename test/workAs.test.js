@@ -26,5 +26,9 @@ const run = (path, session) => new Promise((resolve) => {
   r = await run('/admin', s); assert.ok(r.user.google, 'opening the admin website ends it'); assert.strictEqual(s.asPm, null);
   r = await run('/api/clients', { gEmail: 'gone@gmail.com', asPm: 'pm1' });
   assert.strictEqual(r.code, 401, 'a removed Gmail person cannot work as anyone');
+  users.me1 = { fb_id: 'me1', name: 'Boss FB' };
+  const s2 = { fbId: 'me1', gEmail: 'boss@gmail.com', asPm: 'pm1' };
+  r = await run('/api/clients', s2); assert.strictEqual(r.user.fb_id, 'pm1', 'also when signed in with Facebook too');
+  r = await run('/admin', s2); assert.strictEqual(r.user.fb_id, 'me1'); assert.strictEqual(s2.asPm, null);
   console.log('workAs ok');
 })().catch((e) => { console.error(e); process.exit(1); });

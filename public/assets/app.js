@@ -2299,13 +2299,13 @@
       <polyline points="${p.map((q) => q.join(',')).join(' ')}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>
       ${pts.map((x, i) => `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="4" fill="${x.rate >= 0.8 ? 'var(--ok)' : i === pts.length - 1 && x.rate < 0.5 ? 'var(--live)' : 'var(--brand)'}"><title>${x.sent} / ${x.due}</title></circle><text x="${p[i][0]}" y="${p[i][1] - 9}" font-size="10" text-anchor="middle" fill="var(--ink)">${pct(x.rate)}</text><text x="${p[i][0]}" y="144" font-size="10" text-anchor="middle" fill="var(--muted)">${Number(x.day.slice(8))}</text>`).join('')}
     </svg>`;
-    // the clock: time pills on ②③④ and the "now" banner (replaces the schedule card)
+    // the clock: time pills on ②③④ (late / next / done); the "now" banner was removed (owner, 11 Dec)
     const hm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: (me && me.tz) || undefined });
     const chkLeft = t.active - t.checked, tLeft = t.tUnsent || 0;
     const steps = [
-      { id: 'Chk', time: '09:30', left: chkLeft, text: `Checked ភ្ញៀវ ${n(t.checked)} / ${n(t.active)}`, late: `Checked នៅ ${chkLeft}`, go: () => { showTab('clients'); } },
-      { id: 'Rep', time: '11:30', left: yLeft, text: `ផ្ញើ Report ម្សិលមិញ ${n(t.ySent)} / ${n(t.yDue)}`, late: `Report ម្សិលមិញ នៅ ${yLeft}`, go: () => $('pmhRepGo').click() },
-      { id: 'Tod', time: '19:00', left: tLeft, text: `ផ្ញើ Report ថ្ងៃនេះ ${n(t.tSent || 0)} / ${n(t.tDue != null ? t.tDue : tLeft)}`, late: `Report ថ្ងៃនេះ នៅ ${tLeft}`, go: () => $('pmhTodGo').click() },
+      { id: 'Chk', time: '09:30', left: chkLeft },
+      { id: 'Rep', time: '11:30', left: yLeft },
+      { id: 'Tod', time: '19:00', left: tLeft },
     ];
     let next = null;
     for (const st of steps) {
@@ -2315,11 +2315,6 @@
       $('pmh' + st.id).classList.toggle('is-late', late); $('pmh' + st.id).classList.toggle('is-next', st.state === 'next');
     }
     $('pmhUrgP').textContent = t.urgent ? '!' : '✓'; $('pmhUrgP').className = 'pmh-time ' + (t.urgent ? 'late' : 'done');
-    const leftTo = (time) => { const [h, m] = time.split(':').map(Number), [H, M] = hm.split(':').map(Number), d0 = h * 60 + m - (H * 60 + M); return d0 > 0 ? `នៅ ${Math.floor(d0 / 60) ? Math.floor(d0 / 60) + 'ម៉ោង ' : ''}${d0 % 60}នាទី` : ''; };
-    const lates = steps.filter((x) => x.state === 'late');
-    $('pmhNow').innerHTML = `<div><div class="pmh-now-t">ឥឡូវនេះ · ${hm}</div><div class="pmh-now-b">${next ? `បន្ទាប់៖ ${esc(next.text)} មុន ${next.time} <span class="pmh-now-l">· ${esc(leftTo(next.time))}</span>` : lates.length ? 'បញ្ចប់ការងារដែលហួសម៉ោង' : '🎉 ការងារថ្ងៃនេះ រួចរាល់ហើយ'}</div></div>`
-      + (lates.length ? `<div class="pmh-now-late">${lates.map((x, i) => `<button type="button" class="pmh-pill bad" data-late="${i}">ហួសម៉ោង · ${esc(x.late)} (${x.time}) →</button>`).join('')}</div>` : '');
-    $('pmhNow').querySelectorAll('[data-late]').forEach((b) => b.onclick = () => lates[Number(b.dataset.late)].go());
   }
 
   async function loadTodo() {

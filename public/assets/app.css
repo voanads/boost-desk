@@ -4808,3 +4808,6 @@ button.pc-tile{align-items:stretch}
 .pc-saved{grid-column:span 2;font-size:11px;color:var(--ok)}
 .pc-todo{grid-column:span 2;font-size:11px;color:var(--danger)}
 .pc-link{display:flex;gap:6px;margin-top:6px}.pc-link select{height:30px;font-size:12px;max-width:170px}.pc-link button{height:30px}
+.pc-unl{height:34px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 14px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;box-shadow:none;display:inline-flex;align-items:center;gap:6px}
+.pc-unl b{background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:0 8px}
+.pc-unl.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-text)}

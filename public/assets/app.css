@@ -4668,7 +4668,10 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .pmh-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .pmh h2{margin:0;font-size:17px;font-weight:600}
 .pmh-hint{font-size:13px;color:var(--muted)}
-.pmh-todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:12px}
+.pmh-todo{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.pmh-sec{container-type:inline-size}
+@container (max-width:900px){.pmh-todo{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:480px){.pmh-todo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pmh-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .pmh-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .pmh-card.is-bad{border-color:color-mix(in srgb,var(--live) 40%,var(--line))}
@@ -4706,4 +4709,19 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .pmh-sched .late b,.pmh-sched .late em{color:var(--live)}.pmh-sched .next b{color:var(--brand)}.pmh-sched .done b{color:var(--ok)}.pmh-sched .later{color:var(--muted)}
 .pmh-sched em{font-style:normal}
 body.pm-home #dayBoard{display:none}
+/* owner, 11 Dec: no "Spend not matched to a client" panel on the PM Dashboard */
+body.pm-home #unmatchedPanel{display:none!important}
 .pmh-clients{margin:0 0 22px}
+/* owner, 11 Dec: Clients · date table in the big left slot; yesterday's reports as a box inside today's schedule */
+.pmh-row>.pmh-clients{flex:2 1 520px;min-width:0;margin:0}
+.pmh-attbox{flex:none;padding:12px;gap:10px;margin-top:6px;background:var(--bg-2);border:0;border-radius:12px}
+.pmh-attbox .pmh-atth{flex-direction:column;align-items:stretch;gap:6px}
+.pmh-attbox .pmh-send{width:100%;min-height:40px;padding:0 12px;font-size:14px}
+.pmh-attbox .pmh-hint{text-align:center}
+.pmh-attbox .pmh-t{font-size:13px;min-width:0}
+.pmh-attbox .pmh-t td:first-child{width:1%}
+.pmh-attbox .pmh-t .nm{overflow-wrap:anywhere}
+.pmh-attbox .pmh-t thead{display:none}
+.pmh-attbox .pmh-t td{padding:8px 4px;border-bottom-color:var(--line)}
+.pmh-attbox .pmh-t .why{display:none}
+.pmh-attbox .pmh-t tbody tr[data-cid]:hover td{background:var(--surface)}

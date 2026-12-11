@@ -2236,16 +2236,19 @@
   // ---------- today's to-do (Dashboard) ----------
   const TODO_IC = { report: '📨', nogroup: '✈️', invoice: '🧾', unpaid: '⏳' };
   let todoHidden = false; try { todoHidden = localStorage.getItem('bd-todo') === 'hide'; } catch (_) {}
-  // ---------- PM Dashboard home (owner, 11 Dec 2026): to-do ①–⑤, today's results, clients to look at, report trend, schedule ----------
+  // ---------- PM Dashboard home (owner, 11 Dec 2026): to-do ①–⑥, today's results, clients to look at, report trend, schedule ----------
   let pmHomeData = null;
   async function loadPmHome(fresh) {
     const site = document.body.dataset.site;
     if (site !== 'pm' && site !== 'mb') return;
     const host = $('pmHome'); if (!host) return;
     host.hidden = false; document.body.classList.add('pm-home');
-    // owner, 11 Dec: the period bar and its totals sit above the to-do; the Clients table comes right after "clients to look at"
-    const tbl = $('dTableTitle') && $('dTableTitle').closest('.panel');
-    if (tbl && host.nextElementSibling !== tbl) { host.after(tbl); tbl.classList.add('pmh-clients'); }
+    // owner, 11 Dec: the Clients · date table takes the big left slot (where "clients to look at" was);
+    // the yesterday-report list becomes a box inside "today's schedule" in the side column
+    const tbl = $('dTableTitle') && $('dTableTitle').closest('.panel'), prow = host.querySelector('.pmh-row');
+    if (tbl && prow && tbl.parentElement !== prow) { prow.prepend(tbl); tbl.classList.add('pmh-clients'); }
+    const att = $('pmhAtt'), sched = $('pmhSched');
+    if (att && sched && att.parentElement !== sched.parentElement) { sched.after(att); att.classList.add('pmh-attbox'); }
     const ab = $('dAttBtn'); if (ab) { ab.hidden = false; ab.onclick = () => $('pmhAtt').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     let d; try { d = await api('/pm-home' + (fresh ? '?fresh=1' : '')); } catch (e) { $('pmhAttBody').innerHTML = `<tr><td colspan="4" class="hint">${esc(e.message)}</td></tr>`; return; }
     pmHomeData = d; paintPmHome(d);
@@ -2261,6 +2264,9 @@
     $('pmhRepN').textContent = n(t.ySent); $('pmhRepD').textContent = n(t.yDue); bar($('pmhRepBar'), t.ySent, t.yDue);
     $('pmhPriceN').textContent = n(t.noPrice); $('pmhPriceGo').hidden = !t.noPriceId;
     $('pmhPriceGo').onclick = () => { if (t.noPriceId) { showTab('clients'); selectClient(t.noPriceId); } };
+    const tDue = t.tDue != null ? t.tDue : t.tUnsent || 0, tSent = t.tSent != null ? t.tSent : 0;
+    $('pmhTodN').textContent = n(tSent); $('pmhTodD').textContent = n(tDue); bar($('pmhTodBar'), tSent, tDue);
+    $('pmhTodGo').hidden = !t.tUnsent; $('pmhTodGo').onclick = () => { rpDay = d.today; location.hash = 'reports'; showTab('reports'); };
     $('pmhPaidN').textContent = n(t.unpaid); $('pmhPaidGo').onclick = () => { location.hash = 'payments'; showTab('payments'); };
     const cmp = (now, y, lowerIsBetter) => (y == null || now == null ? '' : now === y ? '' : (now < y) === !!lowerIsBetter ? 'good' : '');
     $('pmhSpend').textContent = money(r.spend); $('pmhSpendY').textContent = `ម្សិលមិញ ${money(r.ySpend)} ពេញថ្ងៃ`;
@@ -2275,7 +2281,7 @@
     sb.onclick = () => { rpDay = sendDay; location.hash = 'reports'; showTab('reports'); };
     $('pmhAttN').textContent = d.attentionTotal ? `ភ្ញៀវត្រូវមើល ${d.attentionTotal}` : '';
     const pill = (a) => (a.level === 'bad' ? ['bad', 'Urgent'] : /report/.test(a.kind) ? ['', 'Report'] : a.kind === 'missing' ? ['idle', 'មិនទាន់ Boost'] : ['', 'Warning']);
-    $('pmhAttBody').innerHTML = d.attention.length ? d.attention.map((a) => { const [c, l] = pill(a); return `<tr data-cid="${a.id}" tabindex="0"><td><span class="pmh-pill ${c}">${esc(l)}</span></td><td class="nm">${esc(a.name)}</td><td class="why">${esc(a.text)}</td><td class="r">${money(a.spend)}</td></tr>`; }).join('')
+    $('pmhAttBody').innerHTML = d.attention.length ? d.attention.map((a) => { const [c, l] = pill(a); return `<tr data-cid="${a.id}" tabindex="0" title="${esc(a.text)}"><td><span class="pmh-pill ${c}">${esc(l)}</span></td><td class="nm">${esc(a.name)}</td><td class="why">${esc(a.text)}</td><td class="r">${money(a.spend)}</td></tr>`; }).join('')
       : '<tr><td colspan="4" class="hint">🎉 គ្មានភ្ញៀវត្រូវមើលទេ</td></tr>';
     $('pmhAttBody').querySelectorAll('tr[data-cid]').forEach((tr) => { const go = () => { showTab('clients'); selectClient(Number(tr.dataset.cid)); }; tr.onclick = go; tr.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
     // 6-day report line, goal 80%

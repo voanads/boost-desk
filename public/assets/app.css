@@ -4765,3 +4765,45 @@ body.pm-home #syncCheck{display:none}
 .pmh-st.bad{background:var(--danger-soft);color:var(--danger)}
 .pmh-st.ok{background:var(--ok-soft);color:var(--ok)}
 .pmh-st.brand{background:var(--brand-soft);color:var(--brand-text)}
+
+/* ===== «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers + work + notes ===== */
+.pc-alert{margin:10px 0 0;padding:10px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:13px;font-weight:500}
+.pc-tiles{margin-top:14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 1.3fr;gap:10px}
+@media (max-width:1100px){.pc-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.pc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pc-tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:4px;font:inherit;color:var(--ink);cursor:pointer;height:auto;min-height:0;box-shadow:none}
+button.pc-tile{align-items:stretch}
+.pc-tile .l{font-size:13px;font-weight:600;color:var(--muted)}
+.pc-tile .v{font-size:26px;font-weight:700;line-height:1.1}
+.pc-tile .v small{font-size:14px;font-weight:500;color:var(--muted)}
+.pc-tile .s{font-size:12px;color:var(--muted)}
+.pc-tile.on{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.pc-tile.red .v{color:var(--danger)}.pc-tile.org .v{color:var(--warn)}.pc-tile.yel .v{color:var(--amber)}
+.pc-tile.prog{cursor:default}
+.pc-bar{height:6px;background:var(--bg-2);border-radius:3px;overflow:hidden;margin-top:4px}.pc-bar i{display:block;height:100%;background:var(--warn);border-radius:3px}
+.pc-pms{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.pc-chip{height:32px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:none}
+.pc-chip.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-text);font-weight:600}
+.pc-chip b{font-size:11px;background:var(--danger-soft);color:var(--danger);border-radius:999px;padding:0 6px}
+.pc-tools{margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pc-tools input[type=search]{width:240px}
+.pc-count{margin-left:auto}
+.pc-panel{margin-top:12px;padding:0!important;overflow:hidden}
+.pc-t{min-width:1100px}
+.pc-t th{white-space:nowrap}
+.pc-t th.pc-inh{background:var(--ok-soft);color:var(--ok)}
+.pc-t td{vertical-align:top;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}
+.pc-t tr.pc-grp td{background:var(--bg);font-weight:600;font-size:13px;padding:8px 12px}
+.pc-t td.pc-in{background:color-mix(in srgb,var(--ok-soft) 45%,var(--surface))}
+.pc-t a{color:var(--brand-text)}
+.pc-t .linkbtn{font-size:12px;padding:0;height:auto;min-height:0;border:0;background:none;color:var(--brand-text);cursor:pointer;box-shadow:none}
+.pc-pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;background:var(--bg-2);color:var(--muted)}
+.pc-pill.ok{background:var(--ok-soft);color:var(--ok)}.pc-pill.warn{background:var(--warn-soft);color:var(--warn)}.pc-pill.bad{background:var(--danger-soft);color:var(--danger)}
+.pc-miss{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.pc-late{color:var(--danger);font-weight:600;white-space:nowrap}
+.pc-no{color:var(--danger)}
+.pc-ed{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:320px}
+.pc-ed select,.pc-ed input{height:32px;font-size:13px;padding:0 8px;min-width:0;width:100%}
+.pc-ed .w{grid-column:span 2}
+.pc-saved{grid-column:span 2;font-size:11px;color:var(--ok)}
+.pc-todo{grid-column:span 2;font-size:11px;color:var(--danger)}

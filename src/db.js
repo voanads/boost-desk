@@ -140,6 +140,7 @@ async function init() {
     ALTER TABLE page_orders ADD COLUMN IF NOT EXISTS customers INT NOT NULL DEFAULT 0;
   `);
   await require('./adsBox').ensure();   // ADS BOX pay dates → invoices and sends (src/adsBox.js)
+  await require('./pmClients').ensure();   // «ស្ថានភាពភ្ញៀវ PM» notes (src/pmClients.js)
   await migrateToWorkspaces();
 }
 

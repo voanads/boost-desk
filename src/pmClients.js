@@ -1,0 +1,145 @@
+// «ស្ថានភាពភ្ញៀវ PM» — PM client status (owner (Vannak), 11 Dec 2026, approved preview).
+//   «I made this to follow the real state of our work with each client: when we work well, they pay on time.»
+//   · ADS BOX is the one place for customers, PM / MB, pay dates and «paid» (ABA slips): every 15 minutes Boost Desk pulls
+//     the month's customers (GET /api/integrations/boost-desk/clients, read only, same ADS_BOX_KEY as the invoice feed).
+//   · Each customer gets ONE priority, counted against today (not fixed dates like the old Excel file):
+//       🔴 over  — not paid, pay date passed        🔴 soon — not paid, due in 0–3 days     🟠 week — not paid, due in 4–7 days
+//       🟡 new   — new customer (ថ្មី…), first month  ⚪ miss — data missing (Page link, PM, MB, service, Boost Desk client)
+//       🟢 ok    — everything else
+//   · Next to it, the work Boost Desk did for that customer this month: days boosted, reports sent, orders, cost per order,
+//     Telegram group — so «late» can be read with «how well did we work for them».
+//   · PM notes (real status, reason, action, follow-up day, help needed) are kept here, in Boost Desk (owner, 11 Dec 2026).
+// Owner / OM only (Admin). Off unless ADS_BOX_KEY is set.
+const db = require('./db');
+const sync = require('./sync');
+const adsBox = require('./adsBox');
+
+// The PM's choices, from the meeting file (Lists sheet) — anything else is refused.
+const LISTS = {
+  real: ['បន្តធម្មតា', 'ស្ទាក់ស្ទើរ', 'យឺតបង់', 'ចង់ឈប់', 'ឈប់ហើយ', 'បានបង់ (មិនទាន់កត់ក្នុងប្រព័ន្ធ)'],
+  reason: ['តម្លៃខ្ពស់', 'លទ្ធផល Boost មិនល្អ', 'គ្មានថវិកា / លក់មិនដាច់', 'ឈប់លក់អនឡាញ / បិទហាង', 'ប្ដូរទៅអ្នកផ្ដល់សេវាផ្សេង',
+    'ធ្វើ Boost ដោយខ្លួនឯង', 'សេវាកម្មយឺត / ឆ្លើយតបយឺត', 'ទាក់ទងមិនបាន', 'ភ្លេចបង់ / នឹងបង់', 'ផ្សេងៗ (សរសេរក្នុង Notes)'],
+  help: ['ទេ', 'ចង់ឲ្យ OM ជួយ', 'ចង់ឲ្យ CEO ជួយ'],
+};
+const GROUPS = ['over', 'soon', 'week', 'new', 'miss', 'ok'];
+
+// ---- pure helpers (tested in test/pmClients.test.js) ----
+const isNew = (status) => /^ថ្មី/.test(String(status || '').trim());
+/** What is missing for a customer (ADS BOX data, or no Boost Desk client to read the work from). */
+function missingOf(row, matched) {
+  const out = [];
+  if (!row.facebook_url && !row.tiktok_url) out.push('គ្មាន Link ផេក');
+  if (!(row.lead || []).length) out.push('គ្មាន PM');
+  if (!(row.assistant || []).length) out.push('គ្មាន MB ជួយ');
+  if (!row.service) out.push('គ្មានសេវា');
+  if (!row.pay_date) out.push('គ្មានថ្ងៃបង់');
+  if (!matched) out.push('មិនទាន់ភ្ជាប់ Boost Desk');
+  return out;
+}
+/** The one priority of a customer, against today: days_left = pay date − today. */
+function groupOf(row, missing) {
+  const d = row.days_left;
+  if (!row.paid && d != null && d < 0) return 'over';
+  if (!row.paid && d != null && d <= 3) return 'soon';
+  if (!row.paid && d != null && d <= 7) return 'week';
+  if (isNew(row.status)) return 'new';
+  if (missing.length) return 'miss';
+  return 'ok';
+}
+/** How well we worked for the client this month: reports sent on the days they had spend, Telegram group linked. */
+function workOf(w) {
+  if (!w) return { level: 'none' };
+  const rate = w.spendDays ? w.reported / w.spendDays : null;
+  const level = !w.spendDays ? 'idle' : rate >= 0.8 && w.telegram ? 'good' : rate >= 0.5 ? 'mid' : 'weak';
+  return { ...w, rate, level };
+}
+/** A note from the page, checked: only the listed choices, a short action, a real day. */
+function cleanNote(b) {
+  const pick = (k) => (LISTS[k].includes(String(b[k] || '')) ? String(b[k]) : '');
+  const follow = /^\d{4}-\d{2}-\d{2}$/.test(String(b.follow || '')) && !Number.isNaN(Date.parse(b.follow)) ? String(b.follow) : '';
+  return { real: pick('real'), reason: pick('reason'), action: String(b.action || '').trim().slice(0, 300), follow, help: pick('help') };
+}
+const noteKey = (row) => (row.team_code ? 'code:' + String(row.team_code).trim().toUpperCase() : 'line:' + row.line_id);
+
+// ---- storage ----
+const ensure = () => db.pool.query(`CREATE TABLE IF NOT EXISTS pm_client_notes (   -- the PM's notes per ADS BOX customer (code, else sale)
+    key TEXT PRIMARY KEY, real TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '',
+    follow DATE, help TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+
+/** Every 15 minutes (and «⟳» on the page): the month's customers from ADS BOX, kept as the last good list. */
+async function pull() {
+  if (!adsBox.on()) return { rows: 0 };
+  try {
+    const feed = await adsBox.call('/api/integrations/boost-desk/clients');
+    await db.setSetting('pmClients', { at: new Date().toISOString(), day: feed.day, rows: feed.rows || [] });
+    await db.setSetting('pmClientsError', null);
+    return { rows: (feed.rows || []).length };
+  } catch (e) {
+    await db.setSetting('pmClientsError', { at: new Date().toISOString(), error: e.message });
+    throw e;
+  }
+}
+
+/** This month's work per Boost Desk client: days with spend, days a report was sent, last report day, orders. */
+async function workByClient(clients, from, to) {
+  const ids = clients.map((c) => c.id), out = {};
+  if (!ids.length) return out;
+  const rows = (await db.pool.query(`SELECT client_id, to_char(day,'YYYY-MM-DD') AS day, data FROM day_entries
+                                      WHERE client_id = ANY($1::int[]) AND day BETWEEN $2 AND $3`, [ids, from, to])).rows;
+  for (const c of clients) out[c.id] = { spend: 0, spendDays: 0, reported: 0, lastReport: null, orders: null, telegram: !!c.telegram };
+  for (const r of rows) {
+    const w = out[r.client_id], e = r.data || {}; if (!w) continue;
+    const live = Object.values(e.lives || {}).reduce((t, l) => t + (Number(l && l.spend) || 0), 0), spend = live + (Number((e.post || {}).spend) || 0);
+    if (spend > 0.0049) { w.spend += spend; w.spendDays++; }
+    if (e.reportSent && e.reportSent.at) { w.reported++; if (!w.lastReport || r.day > w.lastReport) w.lastReport = r.day; }
+  }
+  const owners = [...new Set(clients.map((c) => c.owner))];
+  for (const o of owners) {
+    let oc = { clients: {} }; try { oc = await require('./orders').byClient(o, from, to); } catch (_) { /* orders not connected */ }
+    for (const [id, x] of Object.entries(oc.clients || {})) if (out[id] && x && x.orders != null) out[id].orders = Number(x.orders) || 0;
+  }
+  for (const w of Object.values(out)) { w.spend = Math.round(w.spend * 100) / 100; w.cpo = w.orders > 0 && w.spend > 0 ? Math.round(w.spend / w.orders * 100) / 100 : null; }
+  return out;
+}
+
+/** The page: the last list from ADS BOX with each customer's priority, work and note. */
+async function view() {
+  await ensure();
+  const last = await db.getSetting('pmClients', null), err = await db.getSetting('pmClientsError', null);
+  const base = { on: adsBox.on(), url: adsBox.url(), lists: LISTS, groups: GROUPS, at: last ? last.at : null, day: last ? last.day : null, error: err && (!last || err.at > last.at) ? err : null };
+  if (!last) return { ...base, rows: [] };
+  const today = sync.todayIn(), from = today.slice(0, 8) + '01';
+  const clients = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
+    .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
+  const notes = Object.fromEntries((await db.pool.query("SELECT key, real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, by_name, updated_at FROM pm_client_notes")).rows.map((n) => [n.key, n]));
+  const matched = (last.rows || []).map((row) => ({ row, m: adsBox.matchClient(row, clients) }));
+  const work = await workByClient([...new Map(matched.filter((x) => x.m.client).map((x) => [x.m.client.id, x.m.client])).values()], from, today);
+  // days_left is counted again against today, so a list pulled yesterday still sorts right
+  const daysLeft = (r) => (r.pay_date ? Math.round((Date.parse(r.pay_date) - Date.parse(today)) / 864e5) : null);
+  const rows = matched.map(({ row, m }) => {
+    const r = { ...row, days_left: daysLeft(row) }, missing = missingOf(r, !!m.client), key = noteKey(r), n = notes[key];
+    return {
+      key, line_id: r.line_id, code: r.team_code || '', name: r.customer || r.page || '', page: r.page || '', link: r.facebook_url || r.tiktok_url || '',
+      service: r.service || '', status: r.status || '', price: r.price, currency: r.currency, payDate: r.pay_date, daysLeft: r.days_left,
+      paid: !!r.paid, slip: r.slip || null, pm: (r.lead || []).join(', ') || '(គ្មាន PM)', mb: (r.assistant || []).join(', ') || '(គ្មាន)',
+      sends: r.sends || [], missing, group: groupOf(r, missing),
+      client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner } : null, work: workOf(m.client ? work[m.client.id] : null),
+      note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null,
+    };
+  });
+  const rank = Object.fromEntries(GROUPS.map((g, i) => [g, i]));
+  rows.sort((a, b) => rank[a.group] - rank[b.group] || (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || a.name.localeCompare(b.name));
+  return { ...base, today, rows };
+}
+
+async function saveNote(key, body, byName) {
+  await ensure();
+  if (!/^(code|line):[\w-]{1,60}$/.test(String(key || ''))) throw Object.assign(new Error('Unknown customer.'), { status: 400 });
+  const n = cleanNote(body || {});
+  await db.pool.query(`INSERT INTO pm_client_notes (key, real, reason, action, follow, help, by_name, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now())
+    ON CONFLICT (key) DO UPDATE SET real=$2, reason=$3, action=$4, follow=$5, help=$6, by_name=$7, updated_at=now()`,
+  [key, n.real, n.reason, n.action, n.follow || null, n.help, String(byName || '').slice(0, 120)]);
+  return { ...n, by: byName, at: new Date().toISOString() };
+}
+
+module.exports = { LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };

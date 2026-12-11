@@ -1,0 +1,46 @@
+// «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): one priority per ADS BOX customer against today, what data is missing, how well
+// we worked for the client, and only the listed choices kept in a PM note.
+process.env.DATABASE_URL ||= 'postgres://test/test';
+process.env.SESSION_SECRET ||= 'x'; process.env.ENCRYPTION_KEY ||= '0'.repeat(64); process.env.FB_APP_ID ||= '1'; process.env.FB_APP_SECRET ||= 'x';
+const assert = require('assert');
+const fs = require('fs');
+const P = require('../src/pmClients');
+
+const row = (x) => ({ line_id: 'L', team_code: 'NSK104', customer: 'A', facebook_url: 'https://fb.com/a', lead: ['PM'], assistant: ['MB'], service: 'Boost Live', status: 'បន្ត', pay_date: '2026-12-11', paid: false, days_left: 0, ...x });
+// priorities: late, due 0–3, due 4–7, new, missing, fine — a paid customer is never late
+assert.strictEqual(P.groupOf(row({ days_left: -1 }), []), 'over');
+assert.strictEqual(P.groupOf(row({ days_left: 0 }), []), 'soon');
+assert.strictEqual(P.groupOf(row({ days_left: 3 }), []), 'soon');
+assert.strictEqual(P.groupOf(row({ days_left: 4 }), []), 'week');
+assert.strictEqual(P.groupOf(row({ days_left: 7 }), []), 'week');
+assert.strictEqual(P.groupOf(row({ days_left: 8 }), []), 'ok');
+assert.strictEqual(P.groupOf(row({ days_left: -5, paid: true }), []), 'ok');
+assert.strictEqual(P.groupOf(row({ days_left: 20, status: 'ថ្មីប៊ូស' }), []), 'new');
+assert.strictEqual(P.groupOf(row({ days_left: -2, status: 'ថ្មីណែនាំ' }), []), 'over', 'late wins over new');
+assert.strictEqual(P.groupOf(row({ days_left: 20 }), ['គ្មាន MB ជួយ']), 'miss');
+// missing data
+assert.deepStrictEqual(P.missingOf(row({}), true), []);
+assert.deepStrictEqual(P.missingOf(row({ facebook_url: null, lead: [], assistant: [], service: null }), false),
+  ['គ្មាន Link ផេក', 'គ្មាន PM', 'គ្មាន MB ជួយ', 'គ្មានសេវា', 'មិនទាន់ភ្ជាប់ Boost Desk']);
+assert.deepStrictEqual(P.missingOf(row({ facebook_url: null, tiktok_url: 'https://tiktok.com/@a' }), true), [], 'a TikTok link counts');
+// work: reports on the days with spend + Telegram group
+assert.strictEqual(P.workOf(null).level, 'none');
+assert.strictEqual(P.workOf({ spendDays: 0, reported: 0, telegram: true }).level, 'idle');
+assert.strictEqual(P.workOf({ spendDays: 10, reported: 9, telegram: true }).level, 'good');
+assert.strictEqual(P.workOf({ spendDays: 10, reported: 9, telegram: false }).level, 'mid', 'no group is not good');
+assert.strictEqual(P.workOf({ spendDays: 10, reported: 2, telegram: true }).level, 'weak');
+assert.strictEqual(P.workOf({ spendDays: 4, reported: 2, telegram: true }).rate, 0.5);
+// notes: only listed choices, short action, real day
+assert.deepStrictEqual(P.cleanNote({ real: 'យឺតបង់', reason: 'made up', action: ' ទូរស័ព្ទ ', follow: '2026-12-12', help: 'ចង់ឲ្យ OM ជួយ' }),
+  { real: 'យឺតបង់', reason: '', action: 'ទូរស័ព្ទ', follow: '2026-12-12', help: 'ចង់ឲ្យ OM ជួយ' });
+assert.strictEqual(P.cleanNote({ follow: '12/12/2026' }).follow, '');
+assert.strictEqual(P.cleanNote({ action: 'x'.repeat(400) }).action.length, 300);
+// a note follows the customer code across months (else the sale)
+assert.strictEqual(P.noteKey({ team_code: ' nsk104 ', line_id: 'L' }), 'code:NSK104');
+assert.strictEqual(P.noteKey({ team_code: null, line_id: 'abc' }), 'line:abc');
+// owner / OM only, mounted, pulled every 15 minutes
+const routes = fs.readFileSync(__dirname + '/../src/routes/pm-clients.js', 'utf8');
+assert.ok((routes.match(/adminOnly/g) || []).length >= 4, 'every route is admin only');
+assert.ok(fs.readFileSync(__dirname + '/../server.js', 'utf8').includes("require('./src/routes/pm-clients')"));
+assert.ok(fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8').includes("require('./pmClients').pull()"));
+console.log('pmClients ok');

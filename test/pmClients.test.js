@@ -18,6 +18,12 @@ assert.strictEqual(P.groupOf(row({ days_left: -5, paid: true }), []), 'ok');
 assert.strictEqual(P.groupOf(row({ days_left: 20, status: 'ថ្មីប៊ូស' }), []), 'new');
 assert.strictEqual(P.groupOf(row({ days_left: -2, status: 'ថ្មីណែនាំ' }), []), 'over', 'late wins over new');
 assert.strictEqual(P.groupOf(row({ days_left: 20 }), ['គ្មាន MB ជួយ']), 'miss');
+// a new customer even with the invisible characters Khmer typing leaves (live 11 Dec 2026: 🟡 showed 0)
+assert.ok(P.isNew('\u200bថ្មីប៊ូស') && P.isNew('ថ្មីណែនាំ\u200b') && P.isNew(' ថ្មី ') && !P.isNew('បន្ត') && !P.isNew(null));
+assert.strictEqual(P.groupOf(row({ days_left: 20, paid: true, status: '\u200bថ្មីប៊ូស' }), []), 'new');
+// a PM's name from ADS BOX matches their Boost Desk account: case, spaces and word order ignored
+assert.strictEqual(P.nameKey('Noun Ni'), P.nameKey(' ni  NOUN '));
+assert.notStrictEqual(P.nameKey('Van Socheat'), P.nameKey('Van Chivoan'));
 // missing data
 assert.deepStrictEqual(P.missingOf(row({}), true), []);
 assert.deepStrictEqual(P.missingOf(row({ facebook_url: null, lead: [], assistant: [], service: null }), false),
@@ -43,4 +49,7 @@ const routes = fs.readFileSync(__dirname + '/../src/routes/pm-clients.js', 'utf8
 assert.ok((routes.match(/adminOnly/g) || []).length >= 4, 'every route is admin only');
 assert.ok(fs.readFileSync(__dirname + '/../server.js', 'utf8').includes("require('./src/routes/pm-clients')"));
 assert.ok(fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8').includes("require('./pmClients').pull()"));
+// PMs: their own list, notes only on it, link only to their own client; buyers kept out
+assert.ok(/api\.get\('\/pm-clients', noBuyer/.test(routes) && /api\.put\('\/pm-clients\/note', noBuyer/.test(routes) && /api\.post\('\/pm-clients\/link', noBuyer/.test(routes));
+assert.ok((routes.match(/This customer is not on your list/g) || []).length === 2, 'note and link check the PM\'s own list');
 console.log('pmClients ok');

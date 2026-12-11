@@ -43,6 +43,15 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
   // PM Dashboard home (owner, 11 Dec 2026): today's to-do ①–⑥, today's results vs yesterday, clients to look at,
   // the last 6 days of reports and the day's schedule — one call, cached a minute per workspace.
   const homeCache = new Map();
+  // one status per client for the PM Clients table (owner, 11 Dec): the most urgent wins
+  function clientStatus(cl, tRows, yRows, att) {
+    const st = {};
+    for (const c of cl) if (c.checked) st[c.id] = 'checked';
+    for (const r of tRows) { if (r.status === 'sent') st[r.id] = 'sent'; else if (r.status === 'nogroup' && r.spend > 0) st[r.id] = 'nogroup'; }
+    for (const r of yRows) if (r.status === 'unsent') st[r.id] = 'yest';
+    for (const a of att) if (a.kind === 'missing' && !st[a.id]) st[a.id] = 'missing';
+    return st;
+  }
   async function pmHome(user) {
     const owner = user.fb_id, today = sync.todayIn(), yest = sync.addDays(today, -1);
     const st = await require('../status').forOwner({ fb_id: owner, name: user.name });
@@ -74,7 +83,7 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
         ySpend: ry.totals.spend, yOrders: ry.totals.orders, yCpo: ry.totals.cpo,
         lives: lv.length, comments: lv.reduce((t, l) => t + (Number(l.comments) || 0), 0), livesReported: lv.filter((l) => lvSent.has(l.clientId)).length,
       },
-      attention: att.slice(0, 8), attentionTotal: att.length, days,
+      attention: att.slice(0, 8), attentionTotal: att.length, days, status: clientStatus(cl, rt.rows, ry.rows, att),
     };
   }
   api.get('/pm-home', wrap(async (req, res) => {

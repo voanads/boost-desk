@@ -246,36 +246,30 @@
       <div><span class="lbl"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3H6l4-3Z"/></svg>Boost post spend</span><span class="val num" id="dPost">$0.00</span><span class="sub" id="dPosts"></span></div>
       <div><span class="lbl"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/></svg>Clients with spend</span><span class="val num" id="dActive">0</span><span class="sub" id="dActiveSub"></span></div>
       <div><span class="lbl"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Post cost per result</span><span class="val num" id="dCpr">–</span><span class="sub" id="dRes"></span></div>
+      <div class="pmh-kpi"><span class="lbl">Orders</span><span class="val num" id="pmhOrders">–</span><span class="sub" id="pmhOrdersY"></span></div>
+      <div class="pmh-kpi"><span class="lbl">Cost / order</span><span class="val num" id="pmhCpo">–</span><span class="sub" id="pmhCpoY"></span></div>
     </div>
     <section id="pmHome" class="pmh" aria-label="PM Dashboard" hidden>
+      <div class="pmh-now" id="pmhNow" aria-live="polite"></div>
       <section class="pmh-sec" aria-labelledby="pmhTodoT">
-        <div class="pmh-h"><h2 id="pmhTodoT">ការងារត្រូវធ្វើថ្ងៃនេះ</h2><span class="pmh-hint">ធ្វើតាមលំដាប់ ① → ⑥</span></div>
+        <div class="pmh-h"><h2 id="pmhTodoT">ការងារថ្ងៃនេះ</h2><span class="pmh-hint">តាមម៉ោង ① → ⑥</span></div>
         <div class="pmh-todo">
-          <div class="pmh-card" id="pmhUrg"><span class="pmh-lab">① Urgent</span><span class="pmh-big" id="pmhUrgN">–</span><span class="pmh-note" id="pmhUrgT">Ad account, Plan គ្មានចំណាយ</span><button type="button" class="pmh-link linkbtn" id="pmhUrgGo">ដោះស្រាយ →</button></div>
-          <div class="pmh-card" id="pmhChk"><span class="pmh-lab">② Checked ភ្ញៀវ</span><span class="pmh-big"><span id="pmhChkN">–</span><small> / <span id="pmhChkD">–</span></small></span><div class="pmh-bar"><i id="pmhChkBar"></i></div><span class="pmh-note">គោលដៅ មុន 09:30</span></div>
-          <div class="pmh-card" id="pmhRep"><span class="pmh-lab">③ Report ម្សិលមិញ</span><span class="pmh-big"><span id="pmhRepN">–</span><small> / <span id="pmhRepD">–</span></small></span><div class="pmh-bar"><i id="pmhRepBar"></i></div><span class="pmh-note">គោលដៅ មុន 11:30</span><button type="button" class="pmh-link linkbtn" id="pmhRepGo">ផ្ញើរបាយការណ៍ →</button></div>
-          <div class="pmh-card" id="pmhPrice"><span class="pmh-lab">④ គ្មានតម្លៃសេវា</span><span class="pmh-big" id="pmhPriceN">–</span><span class="pmh-note">មិនអាចចេញវិក្កយបត្របាន</span><button type="button" class="pmh-link linkbtn" id="pmhPriceGo">ដាក់តម្លៃ →</button></div>
-          <div class="pmh-card" id="pmhPaid"><span class="pmh-lab">⑤ មិនទាន់បង់</span><span class="pmh-big" id="pmhPaidN">–</span><span class="pmh-note">វិក្កយបត្រ · បង់ហើយ → ចុច Paid</span><button type="button" class="pmh-link linkbtn" id="pmhPaidGo">មើលវិក្កយបត្រ →</button></div>
-          <div class="pmh-card" id="pmhTod"><span class="pmh-lab">⑥ Report ថ្ងៃនេះ</span><span class="pmh-big"><span id="pmhTodN">–</span><small> / <span id="pmhTodD">–</span></small></span><div class="pmh-bar"><i id="pmhTodBar"></i></div><span class="pmh-note">គោលដៅ មុន 19:00</span><button type="button" class="pmh-link linkbtn" id="pmhTodGo">ផ្ញើរបាយការណ៍ →</button></div>
-        </div>
-      </section>
-      <section class="pmh-sec" aria-labelledby="pmhResT">
-        <div class="pmh-h"><h2 id="pmhResT">លទ្ធផល Boost ថ្ងៃនេះ</h2></div>
-        <div class="pmh-res">
-          <div class="pmh-card"><span class="pmh-lab">ចំណាយ</span><span class="pmh-num" id="pmhSpend">–</span><span class="pmh-note" id="pmhSpendY"></span></div>
-          <div class="pmh-card"><span class="pmh-lab">Orders</span><span class="pmh-num" id="pmhOrders">–</span><span class="pmh-note" id="pmhOrdersY"></span></div>
-          <div class="pmh-card"><span class="pmh-lab">Cost per order</span><span class="pmh-num" id="pmhCpo">–</span><span class="pmh-note" id="pmhCpoY"></span></div>
-          <div class="pmh-card"><span class="pmh-lab">Live ថ្ងៃនេះ</span><span class="pmh-num" id="pmhLives">–</span><span class="pmh-note" id="pmhLivesN"></span></div>
+          <div class="pmh-card" id="pmhUrg"><div class="pmh-top"><span class="pmh-lab">① Urgent</span><span class="pmh-time" id="pmhUrgP"></span></div><span class="pmh-big" id="pmhUrgN">–</span><span class="pmh-note" id="pmhUrgT">Ad account, Plan គ្មានចំណាយ</span><button type="button" class="pmh-link linkbtn" id="pmhUrgGo">ដោះស្រាយ →</button></div>
+          <div class="pmh-card" id="pmhChk"><div class="pmh-top"><span class="pmh-lab">② Checked ភ្ញៀវ</span><span class="pmh-time" id="pmhChkP">09:30</span></div><span class="pmh-big"><span id="pmhChkN">–</span><small> / <span id="pmhChkD">–</span></small></span><div class="pmh-bar"><i id="pmhChkBar"></i></div><span class="pmh-note">គោលដៅ មុន 09:30</span></div>
+          <div class="pmh-card" id="pmhRep"><div class="pmh-top"><span class="pmh-lab">③ Report ម្សិលមិញ</span><span class="pmh-time" id="pmhRepP">11:30</span></div><span class="pmh-big"><span id="pmhRepN">–</span><small> / <span id="pmhRepD">–</span></small></span><div class="pmh-bar"><i id="pmhRepBar"></i></div><span class="pmh-note">គោលដៅ មុន 11:30</span><button type="button" class="pmh-link linkbtn" id="pmhRepGo">ផ្ញើរបាយការណ៍ →</button></div>
+          <div class="pmh-card" id="pmhTod"><div class="pmh-top"><span class="pmh-lab">④ Report ថ្ងៃនេះ</span><span class="pmh-time" id="pmhTodP">19:00</span></div><span class="pmh-big"><span id="pmhTodN">–</span><small> / <span id="pmhTodD">–</span></small></span><div class="pmh-bar"><i id="pmhTodBar"></i></div><span class="pmh-note">គោលដៅ មុន 19:00</span><button type="button" class="pmh-link linkbtn" id="pmhTodGo">ផ្ញើរបាយការណ៍ →</button></div>
+          <div class="pmh-card" id="pmhPrice"><div class="pmh-top"><span class="pmh-lab">⑤ គ្មានតម្លៃសេវា</span></div><span class="pmh-big" id="pmhPriceN">–</span><span class="pmh-note">មិនអាចចេញវិក្កយបត្របាន</span><button type="button" class="pmh-link linkbtn" id="pmhPriceGo">ដាក់តម្លៃ →</button></div>
+          <div class="pmh-card" id="pmhPaid"><div class="pmh-top"><span class="pmh-lab">⑥ មិនទាន់បង់</span></div><span class="pmh-big" id="pmhPaidN">–</span><span class="pmh-note">វិក្កយបត្រ · បង់ហើយ → ចុច Paid</span><button type="button" class="pmh-link linkbtn" id="pmhPaidGo">មើលវិក្កយបត្រ →</button></div>
         </div>
       </section>
       <div class="pmh-row">
-        <section class="pmh-card pmh-att" id="pmhAtt" aria-label="ភ្ញៀវត្រូវមើល">
+        <section class="pmh-card pmh-att" id="pmhAtt" aria-label="ភ្ញៀវត្រូវមើល" hidden>
           <div class="pmh-atth"><button type="button" class="primary pmh-send" id="pmhSendAll">ផ្ញើរបាយការណ៍ទាំងអស់</button><span class="pmh-hint" id="pmhAttN"></span></div>
-          <div class="pmh-tw"><table class="pmh-t"><thead><tr><th scope="col">កម្រិត</th><th scope="col">ភ្ញៀវ</th><th scope="col">បញ្ហា</th><th scope="col" class="r">ចំណាយ</th></tr></thead><tbody id="pmhAttBody"><tr><td colspan="4" class="hint">កំពុងផ្ទុក…</td></tr></tbody></table></div>
+          <div class="pmh-tw"><table class="pmh-t"><tbody id="pmhAttBody"></tbody></table></div>
         </section>
         <div class="pmh-side">
           <section class="pmh-card" aria-labelledby="pmhTrT"><h2 id="pmhTrT">Report ដែលបានផ្ញើ</h2><p class="pmh-hint" id="pmhTrSub">6 ថ្ងៃចុងក្រោយ · គោលដៅ 80%</p><div id="pmhChart" class="pmh-chart"></div></section>
-          <section class="pmh-card" aria-labelledby="pmhDayT"><h2 id="pmhDayT">ម៉ោងការងារថ្ងៃនេះ</h2><div class="pmh-sched" id="pmhSched"></div></section>
+          <section class="pmh-card pmh-live" aria-labelledby="pmhLvT"><h2 id="pmhLvT">Live ថ្ងៃនេះ</h2><div class="pmh-lvrow"><span>Lives</span><b class="num" id="pmhLives">–</b></div><div class="pmh-lvrow"><span>Comments</span><b class="num" id="pmhCmts">–</b></div><div class="pmh-lvrow"><span>Report Live</span><span class="pmh-pill" id="pmhLvRep">–</span></div><div id="pmhLvNow"></div></section>
         </div>
       </div>
     </section>

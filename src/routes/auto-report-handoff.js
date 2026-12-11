@@ -40,7 +40,7 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
     const today = sync.todayIn(), day = isDay(req.query.day) && req.query.day <= today ? req.query.day : today;
     res.json({ day, today, bot: telegram.hasBot(), ...(await reportStatus(req.user.fb_id, day)) });
   }));
-  // PM Dashboard home (owner, 11 Dec 2026): today's to-do ①–⑤, today's results vs yesterday, clients to look at,
+  // PM Dashboard home (owner, 11 Dec 2026): today's to-do ①–⑥, today's results vs yesterday, clients to look at,
   // the last 6 days of reports and the day's schedule — one call, cached a minute per workspace.
   const homeCache = new Map();
   async function pmHome(user) {
@@ -65,7 +65,7 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
       todo: {
         active: on.length, checked: on.filter((c) => c.checked).length,
         urgent: urgent.length, urgentText: urgent[0] ? urgent[0].text : '', urgentId: urgent[0] ? urgent[0].id : null,
-        ySent: ry.totals.sent, yDue: ry.totals.sent + ry.totals.unsent, tUnsent: rt.totals.unsent,
+        ySent: ry.totals.sent, yDue: ry.totals.sent + ry.totals.unsent, tUnsent: rt.totals.unsent, tSent: rt.totals.sent, tDue: rt.totals.sent + rt.totals.unsent,
         noPrice: ofKind('setup-price').length, noPriceId: (ofKind('setup-price')[0] || {}).clientId || null,
         unpaid: ofKind('unpaid', 'invoice').length,
       },

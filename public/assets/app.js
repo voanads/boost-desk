@@ -332,7 +332,7 @@
     if (name === 'allpay') loadAllPay();
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
-    if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); }
+    if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); loadPmHome(); }
     if (name === 'mytasks') loadMyTaskPage();
     if (name === 'settings') loadSettingsPage();
     if (name === 'accounts') api('/accounts').then((a) => { accounts = a; renderAccounts(); }).catch(() => {});
@@ -2236,6 +2236,68 @@
   // ---------- today's to-do (Dashboard) ----------
   const TODO_IC = { report: '📨', nogroup: '✈️', invoice: '🧾', unpaid: '⏳' };
   let todoHidden = false; try { todoHidden = localStorage.getItem('bd-todo') === 'hide'; } catch (_) {}
+  // ---------- PM Dashboard home (owner, 11 Dec 2026): to-do ①–⑤, today's results, clients to look at, report trend, schedule ----------
+  let pmHomeData = null;
+  async function loadPmHome(fresh) {
+    const site = document.body.dataset.site;
+    if (site !== 'pm' && site !== 'mb') return;
+    const host = $('pmHome'); if (!host) return;
+    host.hidden = false; document.body.classList.add('pm-home');
+    const ab = $('dAttBtn'); if (ab) { ab.hidden = false; ab.onclick = () => $('pmhAtt').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    let d; try { d = await api('/pm-home' + (fresh ? '?fresh=1' : '')); } catch (e) { $('pmhAttBody').innerHTML = `<tr><td colspan="4" class="hint">${esc(e.message)}</td></tr>`; return; }
+    pmHomeData = d; paintPmHome(d);
+  }
+  function paintPmHome(d) {
+    const t = d.todo, r = d.results, n = (x) => Number(x || 0).toLocaleString('en-US');
+    const bar = (el, a, b) => { const p = b ? a / b : 1; el.style.width = Math.max(2, Math.round(p * 100)) + '%'; el.className = p >= 0.8 ? 'ok' : p >= 0.5 ? 'mid' : ''; };
+    $('pmhUrgN').textContent = n(t.urgent); $('pmhUrg').classList.toggle('is-bad', t.urgent > 0);
+    $('pmhUrgT').textContent = t.urgent ? t.urgentText : 'គ្មានភ្ញៀវ Urgent ទេ';
+    $('pmhUrgGo').hidden = !t.urgentId;
+    $('pmhUrgGo').onclick = () => { if (t.urgentId) { showTab('clients'); selectClient(t.urgentId); } };
+    $('pmhChkN').textContent = n(t.checked); $('pmhChkD').textContent = n(t.active); bar($('pmhChkBar'), t.checked, t.active);
+    $('pmhRepN').textContent = n(t.ySent); $('pmhRepD').textContent = n(t.yDue); bar($('pmhRepBar'), t.ySent, t.yDue);
+    $('pmhPriceN').textContent = n(t.noPrice); $('pmhPriceGo').hidden = !t.noPriceId;
+    $('pmhPriceGo').onclick = () => { if (t.noPriceId) { showTab('clients'); selectClient(t.noPriceId); } };
+    $('pmhPaidN').textContent = n(t.unpaid); $('pmhPaidGo').onclick = () => { location.hash = 'payments'; showTab('payments'); };
+    const cmp = (now, y, lowerIsBetter) => (y == null || now == null ? '' : now === y ? '' : (now < y) === !!lowerIsBetter ? 'good' : '');
+    $('pmhSpend').textContent = money(r.spend); $('pmhSpendY').textContent = `ម្សិលមិញ ${money(r.ySpend)} ពេញថ្ងៃ`;
+    $('pmhOrders').textContent = n(r.orders); $('pmhOrdersY').textContent = `ម្សិលមិញ ${n(r.yOrders)}`;
+    $('pmhCpo').textContent = r.cpo != null ? money(r.cpo) : '–';
+    const cy = $('pmhCpoY'); cy.className = 'pmh-note ' + cmp(r.cpo, r.yCpo, true);
+    cy.textContent = r.yCpo == null ? 'ម្សិលមិញ –' : r.cpo != null && r.cpo < r.yCpo ? `ថោកជាងម្សិលមិញ (${money(r.yCpo)})` : `ម្សិលមិញ ${money(r.yCpo)}`;
+    $('pmhLives').textContent = n(r.lives); $('pmhLivesN').textContent = `${n(r.comments)} comments · Report Live ${n(r.livesReported)} / ${n(r.lives)}`;
+    // send all: yesterday's unsent first (due by 11:30), else today's
+    const yLeft = t.yDue - t.ySent, sendDay = yLeft > 0 ? d.yest : d.today, left = yLeft > 0 ? yLeft : t.tUnsent;
+    const sb = $('pmhSendAll'); sb.textContent = left ? `ផ្ញើរបាយការណ៍${yLeft > 0 ? 'ម្សិលមិញ' : 'ថ្ងៃនេះ'}ទាំងអស់ (${left})` : '✓ របាយការណ៍ផ្ញើរួច'; sb.disabled = !left;
+    sb.onclick = () => { rpDay = sendDay; location.hash = 'reports'; showTab('reports'); };
+    $('pmhAttN').textContent = d.attentionTotal ? `ភ្ញៀវត្រូវមើល ${d.attentionTotal}` : '';
+    const pill = (a) => (a.level === 'bad' ? ['bad', 'Urgent'] : /report/.test(a.kind) ? ['', 'Report'] : a.kind === 'missing' ? ['idle', 'មិនទាន់ Boost'] : ['', 'Warning']);
+    $('pmhAttBody').innerHTML = d.attention.length ? d.attention.map((a) => { const [c, l] = pill(a); return `<tr data-cid="${a.id}" tabindex="0"><td><span class="pmh-pill ${c}">${esc(l)}</span></td><td class="nm">${esc(a.name)}</td><td class="why">${esc(a.text)}</td><td class="r">${money(a.spend)}</td></tr>`; }).join('')
+      : '<tr><td colspan="4" class="hint">🎉 គ្មានភ្ញៀវត្រូវមើលទេ</td></tr>';
+    $('pmhAttBody').querySelectorAll('tr[data-cid]').forEach((tr) => { const go = () => { showTab('clients'); selectClient(Number(tr.dataset.cid)); }; tr.onclick = go; tr.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
+    // 6-day report line, goal 80%
+    const pts = d.days.map((x) => ({ day: x.day, rate: x.due ? x.sent / x.due : null, sent: x.sent, due: x.due }));
+    const W = 300, X0 = 44, X1 = 284, yOf = (v) => 126 - (v || 0) * 120, xOf = (i) => (pts.length > 1 ? X0 + (X1 - X0) * i / (pts.length - 1) : X0);
+    const p = pts.map((x, i) => [xOf(i), yOf(x.rate)]), pct = (v) => (v == null ? '–' : Math.round(v * 100) + '%');
+    $('pmhTrSub').textContent = `${pts.length ? Number(pts[0].day.slice(8)) + '–' + Number(pts[pts.length - 1].day.slice(8)) : ''} · គោលដៅ 80%`;
+    $('pmhChart').innerHTML = `<svg viewBox="0 0 ${W} 150" role="img" aria-label="Reports sent, last 6 days: ${pts.map((x) => pct(x.rate)).join(', ')}, goal 80%">
+      <line x1="28" y1="30" x2="296" y2="30" stroke="var(--muted)" stroke-dasharray="4 4" opacity=".6"/><text x="0" y="34" font-size="10" fill="var(--muted)">80%</text>
+      <line x1="28" y1="126" x2="296" y2="126" stroke="var(--line)"/><text x="6" y="130" font-size="10" fill="var(--muted)">0%</text>
+      <polyline points="${p.map((q) => q.join(',')).join(' ')}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>
+      ${pts.map((x, i) => `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="4" fill="${x.rate >= 0.8 ? 'var(--ok)' : i === pts.length - 1 && x.rate < 0.5 ? 'var(--live)' : 'var(--brand)'}"><title>${x.sent} / ${x.due}</title></circle><text x="${p[i][0]}" y="${p[i][1] - 9}" font-size="10" text-anchor="middle" fill="var(--ink)">${pct(x.rate)}</text><text x="${p[i][0]}" y="144" font-size="10" text-anchor="middle" fill="var(--muted)">${Number(x.day.slice(8))}</text>`).join('')}
+    </svg>`;
+    // the day's schedule, against the clock
+    const hm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: (me && me.tz) || undefined });
+    const row = (time, text, state, extra) => `<div class="${state}"><b>${time}</b><span>${esc(text)}${extra ? ` <em>· ${esc(extra)}</em>` : ''}</span></div>`;
+    const chkLeft = t.active - t.checked;
+    $('pmhSched').innerHTML = [
+      row('09:30', 'Checked ភ្ញៀវទាំងអស់', !chkLeft ? 'done' : hm > '09:30' ? 'late' : 'next', !chkLeft ? 'រួច' : hm > '09:30' ? `ហួសម៉ោង · នៅ ${chkLeft}` : `នៅ ${chkLeft}`),
+      row('11:30', 'ផ្ញើ Report ម្សិលមិញ', !yLeft ? 'done' : hm > '11:30' ? 'late' : 'next', !yLeft ? 'រួច' : `នៅ ${yLeft}`),
+      row('19:00', 'Report ថ្ងៃនេះ + Paid', hm > '19:00' && t.tUnsent ? 'late' : 'next', t.tUnsent ? `នៅ ${t.tUnsent}` : ''),
+      row('21:00', 'Leader ឃើញតារាងពិន្ទុក្រុម', 'later', ''),
+    ].join('');
+  }
+
   async function loadTodo() {
     let d; try { d = await api('/todo'); } catch (_) { return; }
     const items = d.items, tips = d.tips || [], all = [...items, ...tips], panel = $('todoPanel');

@@ -2266,9 +2266,10 @@
     const inPm = (r) => !pcPM || pcPmOf(r) === pcPM, rows = pcRows();
     const unl = (d.rows || []).filter((r) => !r.client && inPm(r)).length, ub = $('pcUnl');
     ub.hidden = !unl && !pcUnl; ub.classList.toggle('on', pcUnl); ub.setAttribute('aria-pressed', String(pcUnl));
-    const bd = (d.bdClients || []).filter((c) => !pcPM || (c.ownerName || '') === pcPM), bdOff = bd.filter((c) => !c.adsBox.length).length, bb = $('pcBd');
+    // owner, 11 Dec 2026: «only clients boosting this month» — a client with no Boost spend this month is not listed or counted
+    const bd = (d.bdClients || []).filter((c) => c.spend > 0 && (!pcPM || (c.ownerName || '') === pcPM)), bdOff = bd.filter((c) => !c.adsBox.length).length, bb = $('pcBd');
     bb.hidden = !d.bdClients; bb.classList.toggle('on', pcBd); bb.setAttribute('aria-pressed', String(pcBd));
-    bb.innerHTML = pcBd ? '← ត្រឡប់ទៅភ្ញៀវ ADS BOX' : `🗂 Client ក្នុង Boost Desk ${bd.length} · មិនភ្ជាប់ ADS BOX <b>${bdOff}</b>`; bb.onclick = () => { pcBd = !pcBd; paintPmClients(); };
+    bb.innerHTML = pcBd ? '← ត្រឡប់ទៅភ្ញៀវ ADS BOX' : `🗂 Client Boost ខែនេះ ${bd.length} · មិនភ្ជាប់ ADS BOX <b>${bdOff}</b>`; bb.onclick = () => { pcBd = !pcBd; paintPmClients(); };
     $('pcMainPanel').hidden = pcBd; $('pcBdPanel').hidden = !pcBd; ub.hidden = ub.hidden || pcBd;
     if (pcBd) pcBdTable(bd);
     ub.innerHTML = pcUnl ? '← ត្រឡប់ទៅភ្ញៀវដែលភ្ជាប់ Boost Desk' : `🔗 មិនទាន់ភ្ជាប់ Boost Desk <b>${unl}</b>`; ub.onclick = () => { pcUnl = !pcUnl; pcG = ''; paintPmClients(); };

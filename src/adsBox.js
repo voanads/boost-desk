@@ -283,4 +283,4 @@ async function onTelegram(fresh) {
 const isAdsBoxInvoice = (inv) => !!(inv && inv.adsBox && inv.adsBox.line);
 const slipUrl = (inv) => url() + '/customers?month=all' + (inv && inv.adsBox && inv.adsBox.code ? '&q=' + encodeURIComponent(inv.adsBox.code) : '');
 
-module.exports = { on, url, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };
+module.exports = { on, url, call, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };

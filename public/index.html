@@ -45,6 +45,7 @@
       <button role="tab" data-tab="main" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.8"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.8"/><rect x="3" y="15" width="7.5" height="6" rx="1.8"/></svg><span class="full">Main Dashboard</span><span class="short">Main</span></button>
       <button role="tab" data-tab="board" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="5" height="17" rx="1.6"/><rect x="9.5" y="3.5" width="5" height="11" rx="1.6"/><rect x="16" y="3.5" width="5" height="14" rx="1.6"/></svg><span class="full">Clients Board</span><span class="short">Board</span></button>
       <button role="tab" data-tab="allrep" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 3Z"/><path d="m9 13 5-4"/></svg><span class="full">Team reports</span><span class="short">Reports</span><span class="navbadge" id="allRepN"></span></button>
+      <button role="tab" data-tab="pmclients" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 11.5l2 2 4-4"/></svg><span class="full">ស្ថានភាពភ្ញៀវ PM</span><span class="short">PM ភ្ញៀវ</span></button>
       <button role="tab" data-tab="adaccts" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg><span class="full">All ad accounts</span><span class="short">All ads</span><span class="navbadge" id="admAccN"></span></button>
       <button role="tab" data-tab="allpay" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h9l4 4V21l-2.5-1.5L14 21l-2.5-1.5L9 21l-3-1.5Z"/><path d="M9 9h6M9 13h6"/></svg><span class="full">Payments and invoices</span><span class="short">Invoices</span></button>
       <button role="tab" data-tab="alllive" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="14" height="13" rx="2.5"/><path d="m16.5 10 5-3v10l-5-3"/></svg><span class="full">Live boosts</span><span class="short">Lives</span></button>
@@ -172,6 +173,18 @@
   <section id="tab-alllive" class="wrap" hidden>
     <div class="pagehead"><div><h2>Live boosts</h2><div class="hint">Every team's boosted Lives today · the newest on top</div></div></div>
     <div id="allLiveBody"><div class="muted">Loading…</div></div>
+  </section>
+  <!-- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes -->
+  <section id="tab-pmclients" class="wrap" hidden>
+    <div class="ohead">
+      <div><h1>ស្ថានភាពភ្ញៀវ PM</h1><div class="hint" id="pcSub">ទិន្នន័យពី ADS BOX</div></div>
+      <div class="ohead-r"><button type="button" class="ghost" id="pcRefresh">⟳ ទាញពី ADS BOX</button><button type="button" class="ghost" id="pcCsv">⬇ Excel (CSV)</button></div>
+    </div>
+    <div class="pc-alert" id="pcAlert" hidden></div>
+    <div class="pc-tiles" id="pcTiles"></div>
+    <div class="pc-pms" id="pcPms" role="group" aria-label="PM"></div>
+    <div class="pc-tools"><input type="search" id="pcQ" placeholder="ស្វែងរក ភ្ញៀវ / កូដ / MB" aria-label="Search customers"><label class="hint chk"><input type="checkbox" id="pcNoAct"> មិនទាន់មានសកម្មភាព</label><label class="hint chk"><input type="checkbox" id="pcHelp"> ត្រូវការជំនួយ OM/CEO</label><label class="hint chk"><input type="checkbox" id="pcWeak"> ការងារខ្សោយ</label><label class="hint chk"><input type="checkbox" id="pcOk"> បង្ហាញ 🟢 ធម្មតា</label><span class="hint pc-count" id="pcCount"></span></div>
+    <div class="panel pc-panel"><div class="tablewrap"><table class="pc-t"><thead><tr><th>ភ្ញៀវ</th><th>PM · MB ជួយ</th><th>សេវា</th><th>ការបង់ប្រាក់</th><th>ការងារខែនេះ (Boost Desk)</th><th class="pc-inh">PM បំពេញ</th></tr></thead><tbody id="pcBody"><tr><td colspan="6" class="hint">កំពុងផ្ទុក…</td></tr></tbody></table></div></div>
   </section>
   <section id="tab-allrep" class="wrap" hidden>
     <div class="ohead">

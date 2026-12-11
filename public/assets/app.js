@@ -247,7 +247,7 @@
 
   // ---------- tabs ----------
   // Every page has its own address (#clients, #mytasks…), so the browser's Back and Forward buttons move between pages.
-  const TAB_NAMES = ['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'];
+  const TAB_NAMES = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'];
   let tabHash = '';
   document.querySelectorAll('nav.tabs button').forEach((b) => b.onclick = () => { if (b.dataset.tab) location.hash = b.dataset.tab; showTab(b.dataset.tab); });
   window.addEventListener('hashchange', () => {
@@ -309,11 +309,11 @@
     tabHash = name;
     document.body.dataset.tab = name; // the Clients tab uses the full width
     paintMore();
-    if (['admin', 'main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')) name = 'dashboard';
+    if (['admin', 'main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')) name = 'dashboard';
     if (name === 'profit') name = 'dashboard'; // the Profit panel was removed
     if (document.body.dataset.site !== 'admin' && (name === 'allpay' || name === 'alllive')) name = 'main'; // these two pages are on the admin website only
-    if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
-    ['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'target', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'].forEach((t) => $('tab-' + t).hidden = t !== name);
+    if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
+    ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'target', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'].forEach((t) => $('tab-' + t).hidden = t !== name);
     if (name !== 'dashboard' && typeof setDock === 'function') setDock(false);
     paintSubnav(name);
     moveInk();
@@ -330,6 +330,7 @@
     if (name === 'allrep') loadAllRep();
     if (name === 'adaccts') loadAdAccounts();
     if (name === 'allpay') loadAllPay();
+    if (name === 'pmclients') loadPmClients();
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
     if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); loadPmHome(); }
@@ -2232,6 +2233,86 @@
     } catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = 'Send now'; }
   };
   loadAr();
+
+  // ---------- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes ----------
+  //   «I made this to follow the real state of our work with each client: when we work well, they pay on time.»
+  let pcData = null, pcG = '', pcPM = '';
+  const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
+    new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], ok: ['🟢 ធម្មតា', 'ok', ''] };
+  const PC_WORK = { good: ['ok', 'ការងារល្អ'], mid: ['warn', 'មធ្យម'], weak: ['bad', 'ការងារខ្សោយ'], idle: ['idle', 'មិនទាន់ Boost ខែនេះ'], none: ['idle', 'មិនភ្ជាប់ Boost Desk'] };
+  const pcRed = (r) => r.group === 'over' || r.group === 'soon' || r.group === 'week';
+  const pcDmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '–');
+  const pcWhen = (r) => r.daysLeft == null ? '' : r.paid ? '' : r.daysLeft < 0 ? `ហួស ${-r.daysLeft} ថ្ងៃ` : r.daysLeft === 0 ? 'ថ្ងៃនេះ' : `នៅ ${r.daysLeft} ថ្ងៃ`;
+  async function loadPmClients(fresh) {
+    if (!me || !me.canAdmin) return;
+    try { pcData = fresh ? await api('/admin/pm-clients/refresh', { method: 'POST' }) : await api('/admin/pm-clients'); }
+    catch (e) { $('pcAlert').hidden = false; $('pcAlert').textContent = e.message; if (!pcData) $('pcBody').innerHTML = `<tr><td colspan="6" class="hint">${esc(e.message)}</td></tr>`; return; }
+    paintPmClients();
+  }
+  function paintPmClients() {
+    const d = pcData; if (!d) return;
+    const at = d.at ? new Date(d.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    $('pcSub').textContent = !d.on ? 'ADS BOX មិនទាន់ភ្ជាប់ (ADS_BOX_KEY)' : d.at ? `ទិន្នន័យពី ADS BOX · ខែនេះ · ទាញ ${at} (ស្វ័យប្រវត្តិរៀងរាល់ 15 នាទី) · ការងារពី Boost Desk` : 'មិនទាន់ទាញពី ADS BOX — ចុច ⟳';
+    const al = $('pcAlert'); al.hidden = !d.error; if (d.error) al.textContent = `⚠ ADS BOX មិនឆ្លើយ (${d.error.error}) — បង្ហាញបញ្ជីចុងក្រោយ`;
+    const inPm = (r) => !pcPM || r.pm === pcPM, rows = d.rows || [];
+    const n = (g) => rows.filter((r) => r.group === g && inPm(r)).length;
+    const need = rows.filter((r) => pcRed(r) && inPm(r)), done = need.filter((r) => r.note && r.note.action).length;
+    const lateWeak = rows.filter((r) => (r.group === 'over' || r.group === 'soon') && inPm(r) && (r.work.level === 'weak' || r.work.level === 'mid')).length;
+    $('pcTiles').innerHTML = ['over', 'soon', 'week', 'new', 'miss'].map((g) => `<button type="button" class="pc-tile ${PC_G[g][1]}${pcG === g ? ' on' : ''}" data-g="${g}" aria-pressed="${pcG === g}"><span class="l">${PC_G[g][0]}</span><span class="v num">${n(g)}</span><span class="s">${PC_G[g][2]}</span></button>`).join('')
+      + `<div class="pc-tile prog"><span class="l">🔴🟠 មានសកម្មភាពហើយ</span><span class="v num">${done}<small> / ${need.length}</small></span><div class="pc-bar"><i style="width:${need.length ? Math.max(2, Math.round(done / need.length * 100)) : 0}%"></i></div><span class="s">${lateWeak ? `🔴 ${lateWeak} នាក់ ការងារយើងមិនទាន់ល្អ` : 'គោលដៅ 100% មុនប្រជុំ'}</span></div>`;
+    $('pcTiles').querySelectorAll('[data-g]').forEach((b) => b.onclick = () => { pcG = pcG === b.dataset.g ? '' : b.dataset.g; paintPmClients(); });
+    const by = {}; for (const r of rows) { const x = by[r.pm] = by[r.pm] || { n: 0, red: 0 }; x.n++; if (r.group === 'over' || r.group === 'soon') x.red++; }
+    $('pcPms').innerHTML = `<button type="button" class="pc-chip${!pcPM ? ' on' : ''}" data-pm="">PM ទាំងអស់ (${rows.length})</button>` + Object.entries(by).sort((a, b) => b[1].red - a[1].red || b[1].n - a[1].n || a[0].localeCompare(b[0]))
+      .map(([p, v]) => `<button type="button" class="pc-chip${pcPM === p ? ' on' : ''}" data-pm="${esc(p)}">${esc(p)} · ${v.n}${v.red ? ` <b>🔴 ${v.red}</b>` : ''}</button>`).join('');
+    $('pcPms').querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pcPM = b.dataset.pm; paintPmClients(); });
+    pcTable();
+  }
+  const pcSel = (k, list, v, ph) => `<select data-f="${k}" aria-label="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  function pcTable() {
+    const d = pcData; if (!d) return;
+    const q = $('pcQ').value.trim().toLowerCase(), noAct = $('pcNoAct').checked, help = $('pcHelp').checked, weak = $('pcWeak').checked, okToo = $('pcOk').checked || pcG === 'ok';
+    const list = (d.rows || []).filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || r.pm === pcPM) && (!noAct || !(r.note && r.note.action))
+      && (!help || /ជួយ/.test((r.note && r.note.help) || '')) && (!weak || r.work.level === 'weak' || r.work.level === 'mid')
+      && (!q || [r.name, r.code, r.mb, r.page].join(' ').toLowerCase().includes(q)));
+    $('pcCount').textContent = `${list.length} នាក់`;
+    let html = '';
+    for (const g of d.groups) {
+      const xs = list.filter((r) => r.group === g); if (!xs.length) continue;
+      html += `<tr class="pc-grp"><td colspan="6">${PC_G[g][0]} · ${xs.length}</td></tr>` + xs.map((r) => {
+        const w = r.work || {}, [wc, wl] = PC_WORK[w.level] || PC_WORK.none, nt = r.note || {}, when = pcWhen(r);
+        const pay = r.paid ? (r.slip === 'pending' ? '<span class="pc-pill warn">ស្លីប ABA រង់ចាំពិនិត្យ</span>' : '<span class="pc-pill ok">បានបង់</span>') : '<span class="pc-pill bad">មិនទាន់បង់</span>';
+        const workTxt = w.level === 'none' ? '' : `<div class="hint">Report ${w.reported || 0} / ${w.spendDays || 0} ថ្ងៃ Boost${w.lastReport ? ` · ចុងក្រោយ ${pcDmy(w.lastReport)}` : ''}</div><div class="hint">${w.orders != null ? `${w.orders} orders${w.cpo != null ? ` · ${money(w.cpo)}/order` : ''} · ` : ''}${money(w.spend || 0)} · ${w.telegram ? '✈ គ្រុប ✓' : '<span class="pc-no">✈ គ្មានគ្រុប</span>'}</div>`;
+        return `<tr data-key="${esc(r.key)}">
+          <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${r.link ? ` · <a href="${esc(r.link)}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}</td>
+          <td>${esc(r.pm)}<div class="hint">MB: ${esc(r.mb)}</div></td>
+          <td>${esc(r.service || '–')}<div class="hint">${esc(r.status || '')}</div></td>
+          <td>${pay}<div class="hint">ថ្ងៃបង់ ${pcDmy(r.payDate)}${when ? ` · <span class="${r.daysLeft < 0 || r.daysLeft === 0 ? 'pc-late' : ''}">${when}</span>` : ''}</div>${r.price ? `<div class="hint">${money(r.price)}${r.sends.length ? ` · 🧾 ផ្ញើ ${r.sends.length}/3` : ''}</div>` : ''}</td>
+          <td><span class="pc-pill ${wc}">${wl}</span>${workTxt}</td>
+          <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពពិត…')}${pcSel('reason', d.lists.reason, nt.reason, 'មូលហេតុ…')}
+            <input class="w" data-f="action" maxlength="300" placeholder="សកម្មភាព / ការផ្ដល់ជូន…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
+            <input type="date" data-f="follow" value="${esc(nt.follow || '')}" aria-label="ថ្ងៃតាមដាន" title="ថ្ងៃតាមដាន">${pcSel('help', d.lists.help, nt.help, 'ត្រូវការជំនួយ?')}
+            ${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
+      }).join('');
+    }
+    $('pcBody').innerHTML = html || `<tr><td colspan="6" class="hint">${(d.rows || []).length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
+    $('pcBody').querySelectorAll('tr[data-key]').forEach((tr) => {
+      tr.querySelectorAll('[data-f]').forEach((el) => el.onchange = async () => {
+        const body = { key: tr.dataset.key }; tr.querySelectorAll('[data-f]').forEach((x) => { body[x.dataset.f] = x.value; });
+        try { const n = await api('/admin/pm-clients/note', { method: 'PUT', body }); const r = pcData.rows.find((x) => x.key === body.key); if (r) r.note = n; paintPmClients(); toast('បានរក្សាទុក'); }
+        catch (e) { toast(e.message); }
+      });
+    });
+    $('pcBody').querySelectorAll('.pc-open').forEach((b) => b.onclick = () => { if (b.dataset.owner === (me && me.id)) { showTab('clients'); selectClient(Number(b.dataset.cid)); } else toast('ភ្ញៀវនេះនៅក្នុង Boost Desk របស់ PM ផ្សេង'); });
+  }
+  ['pcQ', 'pcNoAct', 'pcHelp', 'pcWeak', 'pcOk'].forEach((id) => { $(id).oninput = pcTable; });
+  $('pcRefresh').onclick = async () => { const b = $('pcRefresh'); b.disabled = true; b.textContent = 'កំពុងទាញ…'; try { await loadPmClients(true); } finally { b.disabled = false; b.textContent = '⟳ ទាញពី ADS BOX'; } };
+  $('pcCsv').onclick = () => {
+    if (!pcData) return;
+    const cols = ['អាទិភាព', 'PM', 'MB ជួយ', 'កូដ', 'ឈ្មោះភ្ញៀវ', 'Link ផេក', 'សេវា', 'ស្ថានភាព (ប្រព័ន្ធ)', 'ការបង់ប្រាក់', 'ថ្ងៃបង់', 'ពេលវេលា', 'ទិន្នន័យខ្វះ', 'ការងារ', 'Report / ថ្ងៃ Boost', 'Orders', 'ស្ថានភាពពិត', 'មូលហេតុ', 'សកម្មភាព', 'ថ្ងៃតាមដាន', 'ត្រូវការជំនួយ?'];
+    const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const lines = [cols.map(cell).join(',')].concat(pcData.rows.map((r) => { const w = r.work || {}, nt = r.note || {}; return [PC_G[r.group][0], r.pm, r.mb, r.code, r.name, r.link, r.service, r.status, r.paid ? (r.slip === 'pending' ? 'ស្លីប ABA រង់ចាំ' : 'បានបង់') : 'មិនទាន់បង់', r.payDate, pcWhen(r), r.missing.join('; '), (PC_WORK[w.level] || PC_WORK.none)[1], w.spendDays != null ? `${w.reported || 0}/${w.spendDays}` : '', w.orders != null ? w.orders : '', nt.real, nt.reason, nt.action, nt.follow, nt.help].map(cell).join(','); }));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = `PM_Client_Status_${(pcData.today || '').replace(/-/g, '')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
 
   // ---------- today's to-do (Dashboard) ----------
   const TODO_IC = { report: '📨', nogroup: '✈️', invoice: '🧾', unpaid: '⏳' };
@@ -5977,7 +6058,7 @@ Thank you for working with Ads Box!`,
       if (me.login && me.login.must) setTimeout(() => { location.hash = 'settings'; toast('Welcome — choose your own password in Settings → Username & password.'); }, 1500); // a temporary password must be replaced
       if (ADMIN_SITE && me.google) { // Google-only people on the admin website: only the Main Dashboard and Admin
         document.documentElement.classList.add('adminsite');
-        document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => { b.hidden = !['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'admin', 'mytasks', 'settings'].includes(b.dataset.tab) ; });
+        document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => { b.hidden = !['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'admin', 'mytasks', 'settings'].includes(b.dataset.tab) ; });
         const al = document.querySelector('nav.tabs [data-tab=adaccts] .full'); if (al) al.textContent = 'Ad accounts';
         $('navGrpWork').hidden = true; $('navGrpAdmin').hidden = false; $('navGrpAdmin').textContent = 'Overview'; $('navGrpManage').hidden = false;
         const bn = document.querySelector('.bname small'); if (bn) bn.textContent = 'Admin';
@@ -5987,7 +6068,7 @@ Thank you for working with Ads Box!`,
         if (me.google && me.google.picture) $('whoAvatar').innerHTML = `<img src="${esc(me.google.picture)}" alt="" referrerpolicy="no-referrer">`;
         $('whoName').title = me.google ? me.google.email : '';
         workAsNav();
-        showTab(['admin', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
+        showTab(['admin', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
         window.scrollTo(0, 0); return;
       }
       { const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: me.tz || undefined })) % 24; const g = $('dGreet'); if (g) g.textContent = `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, ${String(me.name || '').split(/\s+/)[0]}`; }
@@ -6024,14 +6105,14 @@ Thank you for working with Ads Box!`,
         const stb = document.querySelector('nav.tabs [data-tab=settings]'), adb = document.querySelector('nav.tabs [data-tab=admin]'); if (stb && adb) adb.insertAdjacentElement('afterend', stb);
       }
       if (showAdmin) $('navGrpManage').hidden = false;
-      if (showAdmin) ['admin', 'main', 'board', 'allrep', 'adaccts'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
+      if (showAdmin) ['admin', 'main', 'board', 'allrep', 'pmclients', 'adaccts'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
       if (showAdmin) $('navGrpAdmin').hidden = false;
       if (showAdmin && ADMIN_SITE) { // the admin website's own menu (21 Nov 2026): six plain names, two pages of their own
         ['allpay', 'alllive'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
         const nm = { main: 'Dashboard', admin: 'Teams and people', adaccts: 'Ad accounts' };
         for (const [k, t] of Object.entries(nm)) { const el = document.querySelector(`nav.tabs [data-tab=${k}] .full`); if (el) el.textContent = t; }
       }
-      const adminTabs = ['main', 'board', 'allrep', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive'] : [])];
+      const adminTabs = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive'] : [])];
       if (cm) { showTab('clients'); selectClient(Number(cm[1])); setTimeout(() => { const w = document.querySelector('#cDetail .worksec'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 500); } // from a Telegram task message: that client's page
       else showTab(['clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'team', 'mytasks', 'settings', ...(showAdmin ? adminTabs : [])].includes(h) ? h : (ADMIN_SITE || OWNER_SITE ? 'main' : 'dashboard'));
       window.scrollTo(0, 0);

@@ -214,6 +214,9 @@ function start(deps = {}) {
     every('ADS BOX list to PMs', '0 9 * * *', () => H.track('ADS BOX list to PMs', async () => { try { await AB.pull(log); } catch (e) { log('ADS BOX pull (09:00 catch-up) failed:', e.message); } return AB.remind(false, log); }).then((n) => { if (n) log('ADS BOX lists sent:', n); }).catch((e) => log('ADS BOX list failed:', e.message)), opts);
     every('ADS BOX afternoon reminder', '0 15 * * *', () => H.track('ADS BOX list to PMs', () => AB.remind(true, log)).catch((e) => log('ADS BOX 15:00 reminder failed:', e.message)), opts);
     every('ADS BOX paid check', '*/15 * * * *', () => H.track('ADS BOX paid check', () => AB.checkPaid(log)).catch((e) => log('ADS BOX paid check failed:', e.message)), opts);
+    // «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): the month's customers from ADS BOX for the owner / OM page
+    H.register('ADS BOX PM client status', 15, 'every 15 minutes');
+    every('ADS BOX PM client status', '7-59/15 * * * *', () => H.track('ADS BOX PM client status', () => require('./pmClients').pull()).catch((e) => log('ADS BOX PM client status failed:', e.message)), opts);
   }
   every('Database backup', '20 3 * * *', () => H.track('Database backup', async () => { const r = await require('./backup').run(telegram); if (r.error) throw new Error(r.error); log('backup sent:', r.sizeMb, 'MB'); }).catch((e) => log('backup failed:', e.message)), opts);
 

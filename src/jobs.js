@@ -199,6 +199,10 @@ function start(deps = {}) {
   H.register('Morning check reminder', 1440, 'daily at 09:30'); H.register('Morning report reminder', 1440, 'daily at 11:30');
   every('Morning check reminder', '30 9 * * *', () => H.track('Morning check reminder', () => require('./morningRemind').run('check', log)).catch((e) => log('morning check reminder failed:', e.message)), opts);
   every('Morning report reminder', '30 11 * * *', () => H.track('Morning report reminder', () => require('./morningRemind').run('report', log)).catch((e) => log('morning report reminder failed:', e.message)), opts);
+  // Evening reminders (owner, 11 Dec 2026): 19:00 each PM's own chat, 21:00 the leaders' scoreboard. Internal only.
+  H.register('Evening PM reminder', 1440, 'daily at 19:00'); H.register('Leaders scoreboard', 1440, 'daily at 21:00');
+  every('Evening PM reminder', '0 19 * * *', () => H.track('Evening PM reminder', () => require('./eveningRemind').runPm(log)).catch((e) => log('evening PM reminder failed:', e.message)), opts);
+  every('Leaders scoreboard', '0 21 * * *', () => H.track('Leaders scoreboard', () => require('./eveningRemind').runLeaders(log)).catch((e) => log('leaders scoreboard failed:', e.message)), opts);
   H.register('Invoice reminders', 1440, 'daily at 09:10');
   every('Invoice reminders', '10 9 * * *', () => H.track('Invoice reminders', () => require('./invoiceRemind').run(log)).then((n) => { if (n) log('invoice reminders sent:', n); }).catch((e) => log('invoice reminders failed:', e.message)), opts);
   // ADS BOX pay dates (owner, 5 Dec 2026): 08:30 pull + draft invoices, 09:00 each PM's list (📤 per customer; sends on the

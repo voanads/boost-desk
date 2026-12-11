@@ -2240,6 +2240,9 @@
   let pcData = null, pcG = '', pcPM = '', pcUnl = false;
   // owner, 11 Dec 2026: «only the clients linked to Boost Desk, and show how many are not linked yet» — the unlinked ones
   // are counted on a button that lists only them (so they can be linked); everything else counts the linked ones only
+  // owner, 11 Dec 2026: the PM chips group by the Boost Desk account that owns the client (the real PM), not ADS BOX's
+  // «PM» text — so «(គ្មាន PM)» and misspelled names (Phat Sophy) are no chips of their own
+  const pcPmOf = (r) => (r.client && r.client.ownerName) || r.pm;
   const pcRows = () => ((pcData && pcData.rows) || []).filter((r) => (pcUnl ? !r.client : !!r.client));
   const pcMineMode = () => document.body.dataset.site === 'pm' && !!me && !me.buyer; // a PM's own list (/projectmanager «ភ្ញៀវរបស់ខ្ញុំ»)
   const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
@@ -2260,7 +2263,7 @@
     const at = d.at ? new Date(d.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     $('pcSub').textContent = !d.on ? 'ADS BOX មិនទាន់ភ្ជាប់ (ADS_BOX_KEY)' : d.at ? `ទិន្នន័យពី ADS BOX · ខែនេះ · ទាញ ${at} (ស្វ័យប្រវត្តិរៀងរាល់ 15 នាទី) · ការងារពី Boost Desk` : 'មិនទាន់ទាញពី ADS BOX — ចុច ⟳';
     const al = $('pcAlert'); al.hidden = !d.error; if (d.error) al.textContent = `⚠ ADS BOX មិនឆ្លើយ (${d.error.error}) — បង្ហាញបញ្ជីចុងក្រោយ`;
-    const inPm = (r) => !pcPM || r.pm === pcPM, rows = pcRows();
+    const inPm = (r) => !pcPM || pcPmOf(r) === pcPM, rows = pcRows();
     const unl = (d.rows || []).filter((r) => !r.client && inPm(r)).length, ub = $('pcUnl');
     ub.hidden = !unl && !pcUnl; ub.classList.toggle('on', pcUnl); ub.setAttribute('aria-pressed', String(pcUnl));
     ub.innerHTML = pcUnl ? '← ត្រឡប់ទៅភ្ញៀវដែលភ្ជាប់ Boost Desk' : `🔗 មិនទាន់ភ្ជាប់ Boost Desk <b>${unl}</b>`; ub.onclick = () => { pcUnl = !pcUnl; pcG = ''; paintPmClients(); };
@@ -2270,7 +2273,7 @@
     $('pcTiles').innerHTML = ['over', 'soon', 'week', 'new', 'miss'].map((g) => `<button type="button" class="pc-tile ${PC_G[g][1]}${pcG === g ? ' on' : ''}" data-g="${g}" aria-pressed="${pcG === g}"><span class="l">${PC_G[g][0]}</span><span class="v num">${n(g)}</span><span class="s">${PC_G[g][2]}</span></button>`).join('')
       + `<div class="pc-tile prog"><span class="l">🔴🟠 មានសកម្មភាពហើយ</span><span class="v num">${done}<small> / ${need.length}</small></span><div class="pc-bar"><i style="width:${need.length ? Math.max(2, Math.round(done / need.length * 100)) : 0}%"></i></div><span class="s">${lateWeak ? `🔴 ${lateWeak} នាក់ ការងារយើងមិនទាន់ល្អ` : 'គោលដៅ 100% មុនប្រជុំ'}</span></div>`;
     $('pcTiles').querySelectorAll('[data-g]').forEach((b) => b.onclick = () => { pcG = pcG === b.dataset.g ? '' : b.dataset.g; paintPmClients(); });
-    const by = {}; for (const r of rows) { const x = by[r.pm] = by[r.pm] || { n: 0, red: 0 }; x.n++; if (r.group === 'over' || r.group === 'soon') x.red++; }
+    const by = {}; for (const r of rows) { const x = by[pcPmOf(r)] = by[pcPmOf(r)] || { n: 0, red: 0 }; x.n++; if (r.group === 'over' || r.group === 'soon') x.red++; }
     $('pcPms').innerHTML = `<button type="button" class="pc-chip${!pcPM ? ' on' : ''}" data-pm="">PM ទាំងអស់ (${rows.length})</button>` + Object.entries(by).sort((a, b) => b[1].red - a[1].red || b[1].n - a[1].n || a[0].localeCompare(b[0]))
       .map(([p, v]) => `<button type="button" class="pc-chip${pcPM === p ? ' on' : ''}" data-pm="${esc(p)}">${esc(p)} · ${v.n}${v.red ? ` <b>🔴 ${v.red}</b>` : ''}</button>`).join('');
     $('pcPms').querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pcPM = b.dataset.pm; paintPmClients(); });
@@ -2280,7 +2283,7 @@
   function pcTable() {
     const d = pcData; if (!d) return;
     const q = $('pcQ').value.trim().toLowerCase(), noAct = $('pcNoAct').checked, help = $('pcHelp').checked, weak = $('pcWeak').checked, okToo = $('pcOk').checked || pcG === 'ok';
-    const list = pcRows().filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || r.pm === pcPM) && (!noAct || !(r.note && r.note.action))
+    const list = pcRows().filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || pcPmOf(r) === pcPM) && (!noAct || !(r.note && r.note.action))
       && (!help || /ជួយ/.test((r.note && r.note.help) || '')) && (!weak || r.work.level === 'weak' || r.work.level === 'mid')
       && (!q || [r.name, r.code, r.mb, r.page].join(' ').toLowerCase().includes(q)));
     $('pcCount').textContent = `${list.length} នាក់`;

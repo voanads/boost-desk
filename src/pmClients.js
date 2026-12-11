@@ -117,6 +117,7 @@ async function view(opts = {}) {
   const today = sync.todayIn(), from = today.slice(0, 8) + '01';
   const clients = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
     .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
+  const userName = Object.fromEntries((await db.pool.query('SELECT fb_id, name FROM users')).rows.map((u) => [u.fb_id, u.name || '']));
   const notes = Object.fromEntries((await db.pool.query("SELECT key, real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, by_name, updated_at FROM pm_client_notes")).rows.map((n) => [n.key, n]));
   const matched = (last.rows || []).map((row) => ({ row, m: adsBox.matchClient(row, clients) }));
   const work = await workByClient([...new Map(matched.filter((x) => x.m.client).map((x) => [x.m.client.id, x.m.client])).values()], from, today);
@@ -129,7 +130,7 @@ async function view(opts = {}) {
       service: r.service || '', status: String(r.status || '').replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim(), price: r.price, currency: r.currency, payDate: r.pay_date, daysLeft: r.days_left,
       paid: !!r.paid, slip: r.slip || null, pm: (r.lead || []).join(', ') || '(គ្មាន PM)', mb: (r.assistant || []).join(', ') || '(គ្មាន)',
       sends: r.sends || [], missing, group: groupOf(r, missing),
-      client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner } : null, work: workOf(m.client ? work[m.client.id] : null),
+      client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner, ownerName: userName[m.client.owner] || '' } : null, work: workOf(m.client ? work[m.client.id] : null),
       note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null,
     };
   });

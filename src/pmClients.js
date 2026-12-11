@@ -24,7 +24,12 @@ const LISTS = {
 const GROUPS = ['over', 'soon', 'week', 'new', 'miss', 'ok'];
 
 // ---- pure helpers (tested in test/pmClients.test.js) ----
-const isNew = (status) => /^ថ្មី/.test(String(status || '').trim());
+// Khmer typing often leaves invisible zero-width characters around a word (the database trims spaces only), so they are
+// dropped before comparing: «\u200bថ្មីប៊ូស» is still a new customer (live check, 11 Dec 2026: 🟡 showed 0).
+const bare = (s) => String(s || '').replace(/[\s\u200b-\u200d\u2060\ufeff]/g, '');
+const isNew = (status) => bare(status).startsWith('ថ្មី');
+/** A person's name, for matching ADS BOX's «PM» to a Boost Desk account: case, spaces and word order ignored. */
+const nameKey = (s) => String(s || '').toLowerCase().replace(/[\u200b-\u200d\u2060\ufeff]/g, '').split(/[\s.]+/).filter(Boolean).sort().join(' ');
 /** What is missing for a customer (ADS BOX data, or no Boost Desk client to read the work from). */
 function missingOf(row, matched) {
   const out = [];
@@ -103,7 +108,8 @@ async function workByClient(clients, from, to) {
 }
 
 /** The page: the last list from ADS BOX with each customer's priority, work and note. */
-async function view() {
+/** opts.pm = { fbId, name }: only that PM's customers — those on their Boost Desk clients, or with their name as «PM» in ADS BOX. */
+async function view(opts = {}) {
   await ensure();
   const last = await db.getSetting('pmClients', null), err = await db.getSetting('pmClientsError', null);
   const base = { on: adsBox.on(), url: adsBox.url(), lists: LISTS, groups: GROUPS, at: last ? last.at : null, day: last ? last.day : null, error: err && (!last || err.at > last.at) ? err : null };
@@ -120,16 +126,17 @@ async function view() {
     const r = { ...row, days_left: daysLeft(row) }, missing = missingOf(r, !!m.client), key = noteKey(r), n = notes[key];
     return {
       key, line_id: r.line_id, code: r.team_code || '', name: r.customer || r.page || '', page: r.page || '', link: r.facebook_url || r.tiktok_url || '',
-      service: r.service || '', status: r.status || '', price: r.price, currency: r.currency, payDate: r.pay_date, daysLeft: r.days_left,
+      service: r.service || '', status: String(r.status || '').replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim(), price: r.price, currency: r.currency, payDate: r.pay_date, daysLeft: r.days_left,
       paid: !!r.paid, slip: r.slip || null, pm: (r.lead || []).join(', ') || '(គ្មាន PM)', mb: (r.assistant || []).join(', ') || '(គ្មាន)',
       sends: r.sends || [], missing, group: groupOf(r, missing),
       client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner } : null, work: workOf(m.client ? work[m.client.id] : null),
       note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null,
     };
   });
+  const pm = opts.pm, mine = pm ? rows.filter((r) => (r.client && r.client.owner === pm.fbId) || (!r.client && r.pm.split(', ').some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name)))) : rows;
   const rank = Object.fromEntries(GROUPS.map((g, i) => [g, i]));
-  rows.sort((a, b) => rank[a.group] - rank[b.group] || (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || a.name.localeCompare(b.name));
-  return { ...base, today, rows };
+  mine.sort((a, b) => rank[a.group] - rank[b.group] || (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || a.name.localeCompare(b.name));
+  return { ...base, today, rows: mine };
 }
 
 async function saveNote(key, body, byName) {
@@ -142,4 +149,15 @@ async function saveNote(key, body, byName) {
   return { ...n, by: byName, at: new Date().toISOString() };
 }
 
-module.exports = { LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };
+/** «ភ្ជាប់» (owner, 11 Dec 2026): a PM links an ADS BOX customer (by its code) to one of their own Boost Desk clients, so the
+ *  work numbers show. Kept on the client (service.adsBox), the same place the invoice feed matches on. */
+async function link(owner, key, clientId) {
+  const code = /^code:([A-Z0-9-]{2,40})$/.exec(String(key || ''));
+  if (!code) throw Object.assign(new Error('This customer has no ADS BOX code — add it in ADS BOX first.'), { status: 400 });
+  const c = (await db.listClients(owner)).find((x) => x.id === Number(clientId) && !x.archived);
+  if (!c) throw Object.assign(new Error('Client not found.'), { status: 404 });
+  await db.updateClient(owner, c.id, { service: { ...(c.service || {}), adsBox: code[1] } });
+  return { clientId: c.id, code: code[1] };
+}
+
+module.exports = { link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };

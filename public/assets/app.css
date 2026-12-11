@@ -4807,3 +4807,4 @@ button.pc-tile{align-items:stretch}
 .pc-ed .w{grid-column:span 2}
 .pc-saved{grid-column:span 2;font-size:11px;color:var(--ok)}
 .pc-todo{grid-column:span 2;font-size:11px;color:var(--danger)}
+.pc-link{display:flex;gap:6px;margin-top:6px}.pc-link select{height:30px;font-size:12px;max-width:170px}.pc-link button{height:30px}

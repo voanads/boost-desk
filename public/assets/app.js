@@ -2237,7 +2237,10 @@
 
   // ---------- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes ----------
   //   «I made this to follow the real state of our work with each client: when we work well, they pay on time.»
-  let pcData = null, pcG = '', pcPM = '';
+  let pcData = null, pcG = '', pcPM = '', pcUnl = false;
+  // owner, 11 Dec 2026: «only the clients linked to Boost Desk, and show how many are not linked yet» — the unlinked ones
+  // are counted on a button that lists only them (so they can be linked); everything else counts the linked ones only
+  const pcRows = () => ((pcData && pcData.rows) || []).filter((r) => (pcUnl ? !r.client : !!r.client));
   const pcMineMode = () => document.body.dataset.site === 'pm' && !!me && !me.buyer; // a PM's own list (/projectmanager «ភ្ញៀវរបស់ខ្ញុំ»)
   const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
     new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], ok: ['🟢 ធម្មតា', 'ok', ''] };
@@ -2257,7 +2260,10 @@
     const at = d.at ? new Date(d.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     $('pcSub').textContent = !d.on ? 'ADS BOX មិនទាន់ភ្ជាប់ (ADS_BOX_KEY)' : d.at ? `ទិន្នន័យពី ADS BOX · ខែនេះ · ទាញ ${at} (ស្វ័យប្រវត្តិរៀងរាល់ 15 នាទី) · ការងារពី Boost Desk` : 'មិនទាន់ទាញពី ADS BOX — ចុច ⟳';
     const al = $('pcAlert'); al.hidden = !d.error; if (d.error) al.textContent = `⚠ ADS BOX មិនឆ្លើយ (${d.error.error}) — បង្ហាញបញ្ជីចុងក្រោយ`;
-    const inPm = (r) => !pcPM || r.pm === pcPM, rows = d.rows || [];
+    const inPm = (r) => !pcPM || r.pm === pcPM, rows = pcRows();
+    const unl = (d.rows || []).filter((r) => !r.client && inPm(r)).length, ub = $('pcUnl');
+    ub.hidden = !unl && !pcUnl; ub.classList.toggle('on', pcUnl); ub.setAttribute('aria-pressed', String(pcUnl));
+    ub.innerHTML = pcUnl ? '← ត្រឡប់ទៅភ្ញៀវដែលភ្ជាប់ Boost Desk' : `🔗 មិនទាន់ភ្ជាប់ Boost Desk <b>${unl}</b>`; ub.onclick = () => { pcUnl = !pcUnl; pcG = ''; paintPmClients(); };
     const n = (g) => rows.filter((r) => r.group === g && inPm(r)).length;
     const need = rows.filter((r) => pcRed(r) && inPm(r)), done = need.filter((r) => r.note && r.note.action).length;
     const lateWeak = rows.filter((r) => (r.group === 'over' || r.group === 'soon') && inPm(r) && (r.work.level === 'weak' || r.work.level === 'mid')).length;
@@ -2274,7 +2280,7 @@
   function pcTable() {
     const d = pcData; if (!d) return;
     const q = $('pcQ').value.trim().toLowerCase(), noAct = $('pcNoAct').checked, help = $('pcHelp').checked, weak = $('pcWeak').checked, okToo = $('pcOk').checked || pcG === 'ok';
-    const list = (d.rows || []).filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || r.pm === pcPM) && (!noAct || !(r.note && r.note.action))
+    const list = pcRows().filter((r) => (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || r.pm === pcPM) && (!noAct || !(r.note && r.note.action))
       && (!help || /ជួយ/.test((r.note && r.note.help) || '')) && (!weak || r.work.level === 'weak' || r.work.level === 'mid')
       && (!q || [r.name, r.code, r.mb, r.page].join(' ').toLowerCase().includes(q)));
     $('pcCount').textContent = `${list.length} នាក់`;
@@ -2297,7 +2303,7 @@
             ${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
       }).join('');
     }
-    $('pcBody').innerHTML = html || `<tr><td colspan="6" class="hint">${(d.rows || []).length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
+    $('pcBody').innerHTML = html || `<tr><td colspan="6" class="hint">${pcRows().length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
     $('pcBody').querySelectorAll('tr[data-key]').forEach((tr) => {
       tr.querySelectorAll('[data-f]').forEach((el) => el.onchange = async () => {
         const body = { key: tr.dataset.key }; tr.querySelectorAll('[data-f]').forEach((x) => { body[x.dataset.f] = x.value; });
@@ -2317,7 +2323,7 @@
     if (!pcData) return;
     const cols = ['អាទិភាព', 'PM', 'MB ជួយ', 'កូដ', 'ឈ្មោះភ្ញៀវ', 'Link ផេក', 'សេវា', 'ស្ថានភាព (ប្រព័ន្ធ)', 'ការបង់ប្រាក់', 'ថ្ងៃបង់', 'ពេលវេលា', 'ទិន្នន័យខ្វះ', 'ការងារ', 'Report / ថ្ងៃ Boost', 'Orders', 'ស្ថានភាពពិត', 'មូលហេតុ', 'សកម្មភាព', 'ថ្ងៃតាមដាន', 'ត្រូវការជំនួយ?'];
     const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const lines = [cols.map(cell).join(',')].concat(pcData.rows.map((r) => { const w = r.work || {}, nt = r.note || {}; return [PC_G[r.group][0], r.pm, r.mb, r.code, r.name, r.link, r.service, r.status, r.paid ? (r.slip === 'pending' ? 'ស្លីប ABA រង់ចាំ' : 'បានបង់') : 'មិនទាន់បង់', r.payDate, pcWhen(r), r.missing.join('; '), (PC_WORK[w.level] || PC_WORK.none)[1], w.spendDays != null ? `${w.reported || 0}/${w.spendDays}` : '', w.orders != null ? w.orders : '', nt.real, nt.reason, nt.action, nt.follow, nt.help].map(cell).join(','); }));
+    const lines = [cols.map(cell).join(',')].concat(pcRows().map((r) => { const w = r.work || {}, nt = r.note || {}; return [PC_G[r.group][0], r.pm, r.mb, r.code, r.name, r.link, r.service, r.status, r.paid ? (r.slip === 'pending' ? 'ស្លីប ABA រង់ចាំ' : 'បានបង់') : 'មិនទាន់បង់', r.payDate, pcWhen(r), r.missing.join('; '), (PC_WORK[w.level] || PC_WORK.none)[1], w.spendDays != null ? `${w.reported || 0}/${w.spendDays}` : '', w.orders != null ? w.orders : '', nt.real, nt.reason, nt.action, nt.follow, nt.help].map(cell).join(','); }));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = `PM_Client_Status_${(pcData.today || '').replace(/-/g, '')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 

@@ -2247,9 +2247,9 @@
     // the yesterday-report list becomes a box inside "today's schedule" in the side column
     const tbl = $('dTableTitle') && $('dTableTitle').closest('.panel'), prow = host.querySelector('.pmh-row');
     if (tbl && prow && tbl.parentElement !== prow) { prow.prepend(tbl); tbl.classList.add('pmh-clients'); }
-    const att = $('pmhAtt'), sched = $('pmhSched');
-    if (att && sched && att.parentElement !== sched.parentElement) { sched.after(att); att.classList.add('pmh-attbox'); }
-    const ab = $('dAttBtn'); if (ab) { ab.hidden = false; ab.onclick = () => $('pmhAtt').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    // owner, 11 Dec: the yesterday-report box is removed from the PM Dashboard (send from the Reports tab or the ③ / ⑥ boxes)
+    const att = $('pmhAtt'); if (att) att.hidden = true;
+    const ab = $('dAttBtn'); if (ab) ab.hidden = true;
     let d; try { d = await api('/pm-home' + (fresh ? '?fresh=1' : '')); } catch (e) { $('pmhAttBody').innerHTML = `<tr><td colspan="4" class="hint">${esc(e.message)}</td></tr>`; return; }
     pmHomeData = d; paintPmHome(d);
   }
@@ -2261,6 +2261,7 @@
     $('pmhUrgGo').hidden = !t.urgentId;
     $('pmhUrgGo').onclick = () => { if (t.urgentId) { showTab('clients'); selectClient(t.urgentId); } };
     $('pmhChkN').textContent = n(t.checked); $('pmhChkD').textContent = n(t.active); bar($('pmhChkBar'), t.checked, t.active);
+    $('pmhRepGo').hidden = !(t.yDue - t.ySent); $('pmhRepGo').onclick = () => { rpDay = d.yest; location.hash = 'reports'; showTab('reports'); };
     $('pmhRepN').textContent = n(t.ySent); $('pmhRepD').textContent = n(t.yDue); bar($('pmhRepBar'), t.ySent, t.yDue);
     $('pmhPriceN').textContent = n(t.noPrice); $('pmhPriceGo').hidden = !t.noPriceId;
     $('pmhPriceGo').onclick = () => { if (t.noPriceId) { showTab('clients'); selectClient(t.noPriceId); } };

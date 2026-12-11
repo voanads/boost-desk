@@ -4710,7 +4710,7 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .pmh-sched em{font-style:normal}
 body.pm-home #dayBoard{display:none}
 /* owner, 11 Dec: no "Spend not matched to a client" panel on the PM Dashboard */
-body.pm-home #unmatchedPanel{display:none!important}
+body.pm-home #unmatchedPanel,body.pm-home #pmhAtt{display:none!important}
 .pmh-clients{margin:0 0 22px}
 /* owner, 11 Dec: Clients · date table in the big left slot; yesterday's reports as a box inside today's schedule */
 .pmh-row>.pmh-clients{flex:2 1 520px;min-width:0;margin:0}

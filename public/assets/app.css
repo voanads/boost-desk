@@ -4811,3 +4811,4 @@ button.pc-tile{align-items:stretch}
 .pc-unl{height:34px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 14px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;box-shadow:none;display:inline-flex;align-items:center;gap:6px}
 .pc-unl b{background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:0 8px}
 .pc-unl.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-text)}
+.pc-bdt{min-width:900px}.pc-bdt td{vertical-align:middle}.pc-bdt .pc-link{margin-top:0}.pc-bdt .pc-link select{max-width:260px}

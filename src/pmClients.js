@@ -120,7 +120,10 @@ async function view(opts = {}) {
   const userName = Object.fromEntries((await db.pool.query('SELECT fb_id, name FROM users')).rows.map((u) => [u.fb_id, u.name || '']));
   const notes = Object.fromEntries((await db.pool.query("SELECT key, real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, by_name, updated_at FROM pm_client_notes")).rows.map((n) => [n.key, n]));
   const matched = (last.rows || []).map((row) => ({ row, m: adsBox.matchClient(row, clients) }));
-  const work = await workByClient([...new Map(matched.filter((x) => x.m.client).map((x) => [x.m.client.id, x.m.client])).values()], from, today);
+  // every Boost Desk client in view (a PM: their own) is checked against ADS BOX too (owner, 11 Dec 2026: «all the clients in
+  // Boost Desk, ticked against ADS BOX — how many are not linked?»)
+  const pm = opts.pm, scoped = clients.filter((c) => !pm || c.owner === pm.fbId);
+  const work = await workByClient([...new Map([...matched.filter((x) => x.m.client).map((x) => x.m.client), ...scoped].map((c) => [c.id, c])).values()], from, today);
   // days_left is counted again against today, so a list pulled yesterday still sorts right
   const daysLeft = (r) => (r.pay_date ? Math.round((Date.parse(r.pay_date) - Date.parse(today)) / 864e5) : null);
   const rows = matched.map(({ row, m }) => {
@@ -134,10 +137,17 @@ async function view(opts = {}) {
       note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null,
     };
   });
-  const pm = opts.pm, mine = pm ? rows.filter((r) => (r.client && r.client.owner === pm.fbId) || (!r.client && r.pm.split(', ').some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name)))) : rows;
+  const mine = pm ? rows.filter((r) => (r.client && r.client.owner === pm.fbId) || (!r.client && r.pm.split(', ').some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name)))) : rows;
   const rank = Object.fromEntries(GROUPS.map((g, i) => [g, i]));
   mine.sort((a, b) => rank[a.group] - rank[b.group] || (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || a.name.localeCompare(b.name));
-  return { ...base, today, rows: mine };
+  const byClient = {};
+  for (const r of rows) if (r.client) (byClient[r.client.id] = byClient[r.client.id] || []).push({ key: r.key, code: r.code, name: r.name, group: r.group });
+  const bdClients = scoped.map((c) => {
+    const w = work[c.id] || {}, ab = byClient[c.id] || [];
+    return { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '', code: String((c.service || {}).adsBox || ''), adsBox: ab,
+      spend: w.spend || 0, spendDays: w.spendDays || 0, telegram: !!c.telegram };
+  }).sort((a, b) => (a.adsBox.length > 0) - (b.adsBox.length > 0) || b.spend - a.spend || a.name.localeCompare(b.name));
+  return { ...base, today, rows: mine, bdClients };
 }
 
 async function saveNote(key, body, byName) {
@@ -161,4 +171,11 @@ async function link(owner, key, clientId) {
   return { clientId: c.id, code: code[1] };
 }
 
-module.exports = { link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };
+/** Owner / OM: link any client (its owner is looked up). */
+async function linkAny(key, clientId) {
+  const r = (await db.pool.query('SELECT owner FROM clients WHERE id=$1 AND NOT archived', [Number(clientId)])).rows[0];
+  if (!r) throw Object.assign(new Error('Client not found.'), { status: 404 });
+  return link(r.owner, key, clientId);
+}
+
+module.exports = { linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };

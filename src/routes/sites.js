@@ -172,7 +172,7 @@ module.exports = function mountSites(app, api, deps) {
     }
     req.user = user;
     // When each person was last active (saved at most every 10 minutes).
-    const seen = user.google ? Date.now() : lastSeenMem.get(user.fb_id) || 0;
+    const seen = user.google || user.actingBy ? Date.now() : lastSeenMem.get(user.fb_id) || 0; // an admin working as a PM does not make the PM look active
     if (Date.now() - seen > 10 * 60e3) { lastSeenMem.set(user.fb_id, Date.now()); db.setUserSetting(user.fb_id, 'lastSeen', new Date().toISOString()).catch(() => {}); }
     next();
   }));

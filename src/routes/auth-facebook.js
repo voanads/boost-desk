@@ -28,7 +28,7 @@ module.exports = function mountAuthFacebook(app, api, deps) {
 
   app.get('/auth/facebook', (req, res) => {
     // A Gmail admin working as a PM can't log in to Facebook for them (it would sign this browser in as whoever is on facebook.com).
-    if (req.session && req.session.asPm && req.session.gEmail && !req.session.fbId) return res.redirect('/projectmanager?fb=err&fbmsg=' + encodeURIComponent('Only the PM can reconnect their own Facebook account.') + '#settings');
+    if (req.session && req.session.asPm && req.session.gEmail) return res.redirect('/projectmanager?fb=err&fbmsg=' + encodeURIComponent('Only the PM can reconnect their own Facebook account.') + '#settings');
     // ?link=1 from Settings: connect ANOTHER Facebook account to the workspace I'm logged in to (my 2nd / 3rd account).
     req.session.linkFor = req.query.link === '1' && req.session.fbId && !req.session.mb ? req.session.fbId : null;
     req.session.next = req.query.next === 'admin' ? '/admin' : null;
@@ -45,7 +45,7 @@ module.exports = function mountAuthFacebook(app, api, deps) {
   app.get('/auth/facebook/pages', wrap(async (req, res) => {
     // Facebook/username login, or an owner who signs in with Gmail on the admin site (e.g. Hor Vannak).
     const pm = req.session && req.session.mb ? await mbPmId(req.session.mb) : '';
-    const who = req.session && req.session.mb ? (pm ? 'mb:' + pm : '') : req.session ? req.session.fbId || (req.session.gEmail ? req.session.asPm || 'g:' + req.session.gEmail : '') : '';
+    const who = req.session && req.session.mb ? (pm ? 'mb:' + pm : '') : req.session ? (req.session.gEmail && req.session.asPm) || req.session.fbId || (req.session.gEmail ? 'g:' + req.session.gEmail : '') : '';
     if (!who) return res.redirect('/login');
     req.session.pagesFor = who; req.session.linkFor = null;
     res.redirect(pageOrders.connectUrl(newState()));

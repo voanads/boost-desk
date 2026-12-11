@@ -118,7 +118,15 @@ module.exports = function mountSites(app, api, deps) {
   }));
 
   app.use(wrap(async (req, res, next) => {
-    let user = req.session.fbId && (await db.getUser(req.session.fbId));
+    let user = null;
+    // Work as a PM also when this browser is signed in with Facebook too (a Gmail admin whose Gmail is linked to their Facebook account).
+    if (req.session.gEmail && req.session.asPm && req.session.fbId) {
+      const p = await sitePerson(req.session.gEmail);
+      if (p && !req.path.startsWith('/api/') && req.path.startsWith('/admin')) req.session.asPm = null;
+      const asPm = p && req.session.asPm ? await db.getUser(req.session.asPm) : null;
+      if (asPm) user = { ...asPm, actingBy: { email: p.email, name: req.session.gName || p.name || p.email } }; else req.session.asPm = null;
+    }
+    if (!user) user = req.session.fbId && (await db.getUser(req.session.fbId));
     if (!user && req.session.gEmail) { // signed in with Google on the admin website
       const p = await sitePerson(req.session.gEmail);
       // Work as a PM (owner, 11 Dec 2026): a Gmail admin picks a PM in Admin and uses that PM's account on /projectmanager —

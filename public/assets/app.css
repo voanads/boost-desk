@@ -4649,3 +4649,15 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .of-item{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px}
 .of-item:hover{background:var(--bg-2)}
 @media (max-width:900px){.offers .of-grid{grid-template-columns:1fr}}
+
+/* Work as a PM (Gmail admins) */
+.wa-bar{background:var(--brand-soft,#eef2ff);border-color:color-mix(in srgb,var(--brand) 35%,var(--line))}
+.wa-bar .wa-acts{display:flex;gap:8px;flex-wrap:wrap}
+.wa-bar .btn.ghost{background:transparent;color:var(--brand);border:1px solid color-mix(in srgb,var(--brand) 45%,var(--line))}
+.wa-dlg{width:min(460px,94vw);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;background:var(--card,#fff);color:var(--ink)}
+.wa-dlg h3{margin:0 0 6px}.wa-dlg p{margin:0 0 12px;font-size:var(--fs-sm,13px)}
+.wa-dlg input{width:100%;height:40px;border:1px solid var(--line);border-radius:var(--r-md);padding:0 12px;margin-bottom:10px;box-sizing:border-box;background:transparent;color:inherit}
+.wa-list{max-height:50vh;overflow:auto;display:grid;gap:6px}
+.wa-p{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:transparent;color:inherit;text-align:left;cursor:pointer}
+.wa-p:hover{border-color:var(--brand)}.wa-p small{color:var(--muted);font-size:11px}
+.wa-foot{display:flex;justify-content:flex-end;margin-top:12px}

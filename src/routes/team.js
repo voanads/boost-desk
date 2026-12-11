@@ -33,8 +33,8 @@ module.exports = function mountTeam(app, api, deps) {
   api.use((req, res, next) => {
     if (req.method === 'GET' || !req.user) return next();
     const key = `${req.method} ${req.path}`, hit = AUDIT.find(([re]) => re.test(key)); if (!hit) return next();
-    const by = req.user.buyer ? req.user.buyer.name : req.user.name, role = req.user.buyer ? 'Media buyer' : '';
-    res.on('finish', () => { if (res.statusCode < 400) auditBuf.push({ at: new Date().toISOString(), by, role, what: hit[1], where: req.path.replace(/^\/clients\/(\d+).*/, 'client #$1').replace(/^\/(admin\/)?/, '').slice(0, 60), for: req.user.actingFor || '' }); });
+    const ab = req.user.actingBy, by = req.user.buyer ? req.user.buyer.name : ab ? ab.name : req.user.name, role = req.user.buyer ? 'Media buyer' : ab ? 'Admin as PM' : '';
+    res.on('finish', () => { if (res.statusCode < 400) auditBuf.push({ at: new Date().toISOString(), by, role, what: hit[1], where: req.path.replace(/^\/clients\/(\d+).*/, 'client #$1').replace(/^\/(admin\/)?/, '').slice(0, 60), for: req.user.actingFor || (ab ? req.user.name : '') }); });
     next();
   });
   // Admins (CEO / COO / owner) can see and add tasks for any person: ?as=<fbId> on these routes acts on that person's clients and tasks (ticks are signed with the admin's name).
@@ -60,6 +60,7 @@ module.exports = function mountTeam(app, api, deps) {
       login: await (async () => { const L = LOGINS(), r = req.user.buyer ? await L.forMb(req.user.buyer.id) : req.user.google ? null : await L.forFb(req.user.fb_id); return r ? { username: r.username, must: !!r.must } : null; })(),
       profitRole: null, // the Profit panel was removed
       google: req.session.gEmail ? { email: req.session.gEmail, picture: req.session.gPic || '' } : null, viewOnly: !!req.user.google,
+      actingBy: req.user.actingBy || null, // a Gmail admin working as this PM
       taxRate: sync.TAX_RATE, aiOn: (await db.getUserSetting(req.user.fb_id, 'aiOn', true)) !== false,
       today: sync.todayIn(), tz: cfg.tz,
       telegram: { configured: telegram.configured(), bot: telegram.hasBot(), time: cfg.reportTime },
@@ -78,7 +79,7 @@ module.exports = function mountTeam(app, api, deps) {
     if ((await db.ownerId()) === req.user.fb_id) return true;
     if ((await fullAdmins()).has(req.user.fb_id)) return true;
     if (LEAD.has((await roleMap())[req.user.fb_id])) return true; // CEO / COO / CMO set in Admin → Users control everything
-    if (req.session && req.session.gEmail) { const p = await sitePerson(req.session.gEmail); if (p && p.full) return true; }
+    if (req.session && req.session.gEmail) { const p = await sitePerson(req.session.gEmail); if (p) return true; } // every Gmail admin is a full admin (owner, 11 Dec 2026)
     return false;
   }
   const ownerOnly = wrap(async (req, res, next) => {
@@ -128,6 +129,28 @@ module.exports = function mountTeam(app, api, deps) {
     if (!(await canSeeAdmin(req.user.fb_id))) return res.status(403).json({ error: 'Only the app owner and people they allow can see the Admin dashboard.' });
     next();
   });
+  // Work as a PM: a Gmail admin (admin website) picks a PM and works in that PM's account on /projectmanager.
+  const gAdmin = async (req) => !!(req.session && req.session.gEmail && (await sitePerson(req.session.gEmail)));
+  api.get('/admin/work-as', wrap(async (req, res) => {
+    if (!(await gAdmin(req))) return res.status(403).json({ error: 'Only admins who log in with Gmail can work as a PM.' });
+    const owner = await db.ownerId(), roles = await roleMap();
+    const people = (await db.allUsers()).filter((u) => u.fb_id !== owner && !String(u.fb_id).startsWith('g:') && roles[u.fb_id] !== 'mb')
+      .map((u) => ({ id: u.fb_id, name: u.name, role: roles[u.fb_id] || 'pm' })).sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ people, current: req.session.asPm || null });
+  }));
+  api.post('/admin/work-as', wrap(async (req, res) => {
+    if (!(await gAdmin(req))) return res.status(403).json({ error: 'Only admins who log in with Gmail can work as a PM.' });
+    const id = String((req.body || {}).id || ''), u = id && (await db.getUser(id));
+    if (!u || id === (await db.ownerId()) || (await roleMap())[id] === 'mb') return res.status(404).json({ error: 'PM not found.' });
+    req.session.asPm = id;
+    auditBuf.push({ at: new Date().toISOString(), by: req.user.name, role: 'Admin', what: 'Started working as a PM', where: 'work-as', for: u.name });
+    res.json({ ok: true, go: '/projectmanager#dashboard' });
+  }));
+  api.post('/work-as/stop', wrap(async (req, res) => {
+    if (req.session && req.session.asPm) auditBuf.push({ at: new Date().toISOString(), by: (req.user.actingBy || {}).name || req.user.name, role: 'Admin', what: 'Stopped working as a PM', where: 'work-as', for: req.user.name });
+    if (req.session) req.session.asPm = null;
+    res.json({ ok: true, go: '/admin#main' });
+  }));
   api.put('/admin/viewers/:id', ownerOnly, wrap(async (req, res) => {
     const v = await adminViewers();
     if (req.body && req.body.enabled) v.add(req.params.id); else v.delete(req.params.id);

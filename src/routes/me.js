@@ -82,10 +82,12 @@ module.exports = function mountMe(app, api, deps) {
   // Me: make my own username (I'm logged in with Facebook, so it opens this same workspace), or change my password.
   api.post('/me/login', wrap(async (req, res) => {
     if (req.user.buyer || req.user.google) return res.status(403).json({ error: 'Ask your PM for a username.' });
+    if (req.user.actingBy) return res.status(403).json({ error: 'Only the PM can set their own username and password.' });
     const b = req.body || {};
     try { const r = await LOGINS().create({ username: b.username, name: req.user.name, role: 'pm', fbId: req.user.fb_id, by: req.user.name, password: String(b.password || '') }); req.session.loginId = r.login.username; res.json(r); } catch (e) { loginErr(res, e); }
   }));
   api.put('/me/password', wrap(async (req, res) => {
+    if (req.user.actingBy) return res.status(403).json({ error: 'Only the PM can change their own password.' });
     const L = LOGINS(), rec = req.user.buyer ? await L.forMb(req.user.buyer.id) : await L.forFb(req.user.fb_id), b = req.body || {};
     if (!rec) return res.status(404).json({ error: 'You have no username yet.' });
     try { await L.verify(rec.username, b.current); await L.setPassword(rec.username, b.next); res.json({ ok: true }); } catch (e) { loginErr(res, e.status === 401 ? Object.assign(e, { message: 'The current password is wrong.', status: 400 }) : e); }

@@ -2243,6 +2243,9 @@
     if (site !== 'pm' && site !== 'mb') return;
     const host = $('pmHome'); if (!host) return;
     host.hidden = false; document.body.classList.add('pm-home');
+    // owner, 11 Dec: the period bar and its totals sit above the to-do; the Clients table comes right after "clients to look at"
+    const tbl = $('dTableTitle') && $('dTableTitle').closest('.panel');
+    if (tbl && host.nextElementSibling !== tbl) { host.after(tbl); tbl.classList.add('pmh-clients'); }
     const ab = $('dAttBtn'); if (ab) { ab.hidden = false; ab.onclick = () => $('pmhAtt').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     let d; try { d = await api('/pm-home' + (fresh ? '?fresh=1' : '')); } catch (e) { $('pmhAttBody').innerHTML = `<tr><td colspan="4" class="hint">${esc(e.message)}</td></tr>`; return; }
     pmHomeData = d; paintPmHome(d);

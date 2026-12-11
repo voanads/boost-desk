@@ -4706,3 +4706,4 @@ button.sm.ok:hover{background:var(--ok-soft)}
 .pmh-sched .late b,.pmh-sched .late em{color:var(--live)}.pmh-sched .next b{color:var(--brand)}.pmh-sched .done b{color:var(--ok)}.pmh-sched .later{color:var(--muted)}
 .pmh-sched em{font-style:normal}
 body.pm-home #dayBoard{display:none}
+.pmh-clients{margin:0 0 22px}

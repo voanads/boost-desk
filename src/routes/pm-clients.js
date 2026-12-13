@@ -7,11 +7,13 @@ module.exports = function mountPmClients(api, deps) {
   // ---- the PM's own page (owner, 11 Dec 2026: «add it for PMs») — /projectmanager «ភ្ញៀវរបស់ខ្ញុំ» ----
   const me = (req) => ({ fbId: req.user.fb_id, name: req.user.name });
   const noBuyer = (req, res, next) => (req.user.buyer ? res.status(403).json({ error: 'For Project Managers.' }) : next());
-  api.get('/pm-clients', noBuyer, wrap(async (req, res) => res.json(await PMC.view({ pm: me(req) }))));
-  api.put('/pm-clients/note', noBuyer, wrap(async (req, res) => {
+  // a media buyer works in their PM's account: they see the same list and can write notes too (owner, 13 Dec 2026)
+  api.get('/pm-clients', wrap(async (req, res) => res.json(await PMC.view({ pm: me(req) }))));
+  api.put('/pm-clients/note', wrap(async (req, res) => {
     const b = req.body || {};
     if (!(await PMC.ownsKey(me(req), b.key))) return res.status(404).json({ error: 'This customer is not on your list.' });
-    try { res.json(await PMC.saveNote(b.key, b, req.user.name)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+    const by = req.user.buyer ? `${req.user.buyer.name} (MB)` : req.user.actingBy ? req.user.actingBy.name : req.user.name;
+    try { res.json(await PMC.saveNote(b.key, b, by, { quiet: !!req.user.actingBy })); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   }));
   api.post('/pm-clients/link', noBuyer, wrap(async (req, res) => {
     const b = req.body || {};
@@ -43,7 +45,11 @@ module.exports = function mountPmClients(api, deps) {
   }));
   api.put('/admin/pm-clients/note', adminOnly, wrap(async (req, res) => {
     const b = req.body || {};
-    try { res.json(await PMC.saveNote(b.key, b, req.user.buyer ? req.user.buyer.name : req.user.name)); }
+    try { res.json(await PMC.saveNote(b.key, b, req.user.buyer ? req.user.buyer.name : req.user.name, { quiet: true })); } // a leader's own edit
     catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  }));
+  // «✋ ខ្ញុំនឹងជួយ» (owner, 13 Dec 2026): a leader takes a PM's help request
+  api.post('/admin/pm-clients/ack', adminOnly, wrap(async (req, res) => {
+    try { res.json(await PMC.ackHelp((req.body || {}).key, req.user.name)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   }));
 };

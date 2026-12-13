@@ -21,5 +21,5 @@ const jobs = fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8');
 assert.ok(jobs.includes("require('./shiftRemind').runPm") && jobs.includes("require('./shiftRemind').runLeaders"));
 const shift = require('fs').readFileSync(__dirname + '/../src/shiftRemind.js', 'utf8');
 assert.ok(shift.includes("require('./pmClientsRemind')") && shift.includes('PCR.pmText(') && shift.includes(".leaderText(await require('./pmClients').view())"));
-assert.ok(fs.readFileSync(__dirname + '/../src/pmClients.js', 'utf8').includes("require('./pmClientsRemind').onNote(key, n, prevHelp, byName)"), 'help request sent when a note is saved');
+assert.ok(fs.readFileSync(__dirname + '/../src/pmClients.js', 'utf8').includes("require('./pmClientsRemind').onNote(key, n, prev, byName)"), 'help request sent when a note is saved');
 console.log('pmClientsRemind ok');

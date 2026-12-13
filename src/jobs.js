@@ -196,31 +196,25 @@ function start(deps = {}) {
   every('Media buyer tasks', '0 8 * * *', () => H.track('Media buyer tasks', () => require('./buyers').morning(log)).then((n) => { if (n) log('media buyer tasks sent:', n); }).catch((e) => log('media buyer tasks failed:', e.message)), opts);
   // Invoices: sent 7+ days and not paid, or made 3+ days and never sent → the PM's own Telegram, with a "paid" button.
   // Morning workflow (owner, 30 Nov 2026): the media buyer is reminded at 09:30 (clients not checked) and 11:30 (yesterday's reports not sent)
-  H.register('Morning check reminder', 1440, 'daily at 09:30'); H.register('Morning report reminder', 1440, 'daily at 11:30');
-  every('Morning check reminder', '30 9 * * *', () => H.track('Morning check reminder', () => require('./morningRemind').run('check', log)).catch((e) => log('morning check reminder failed:', e.message)), opts);
-  every('Morning report reminder', '30 11 * * *', () => H.track('Morning report reminder', () => require('./morningRemind').run('report', log)).catch((e) => log('morning report reminder failed:', e.message)), opts);
   // Evening reminders (owner, 11 Dec 2026): 19:00 each PM's own chat, 21:00 the leaders' scoreboard. Internal only.
-  H.register('Evening PM reminder', 1440, 'daily at 19:00'); H.register('Leaders scoreboard', 1440, 'daily at 21:00');
-  every('Evening PM reminder', '0 19 * * *', () => H.track('Evening PM reminder', () => require('./eveningRemind').runPm(log)).catch((e) => log('evening PM reminder failed:', e.message)), opts);
-  every('Leaders scoreboard', '0 21 * * *', () => H.track('Leaders scoreboard', () => require('./eveningRemind').runLeaders(log)).catch((e) => log('leaders scoreboard failed:', e.message)), opts);
+  // One message per shift (owner, 13 Dec 2026): PM 13:00, leaders 17:00 — replaces 09:30 / 11:30 / 09:40 / 15:00 / 19:00 / 21:00.
+  H.register('PM 13:00 message', 1440, 'daily at 13:00'); H.register('Leaders 17:00 message', 1440, 'daily at 17:00');
+  every('PM 13:00 message', '0 13 * * *', () => H.track('PM 13:00 message', () => require('./shiftRemind').runPm(log)).then((n) => { if (n) log('PM 13:00 messages:', n); }).catch((e) => log('PM 13:00 message failed:', e.message)), opts);
+  every('Leaders 17:00 message', '0 17 * * *', () => H.track('Leaders 17:00 message', () => require('./shiftRemind').runLeaders(log)).catch((e) => log('leaders 17:00 message failed:', e.message)), opts);
   // Invoice reminders at 09:10: off (owner, 13 Dec 2026 — «Paid» is kept in ADS BOX only, not in Boost Desk).
   // ADS BOX pay dates (owner, 5 Dec 2026): 08:30 pull + draft invoices, 09:00 each PM's list (📤 per customer; sends on the
   // pay date, 7 and 14 days late), 15:00 what is still not sent, every 15 min «paid» from ADS BOX. Only with ADS_BOX_KEY.
   if (require('./adsBox').on()) {
     const AB = require('./adsBox');
-    H.register('ADS BOX pull', 1440, 'daily at 08:30'); H.register('ADS BOX list to PMs', 1440, 'daily at 09:00 and 15:00'); H.register('ADS BOX paid check', 15, 'every 15 minutes');
+    H.register('ADS BOX pull', 1440, 'daily at 08:30'); H.register('ADS BOX list to PMs', 1440, 'daily at 13:00'); H.register('ADS BOX paid check', 15, 'every 15 minutes');
     every('ADS BOX pull', '30 8 * * *', () => H.track('ADS BOX pull', () => AB.pull(log)).then((r) => { if (r.made) log('ADS BOX invoices made:', r.made); }).catch((e) => log('ADS BOX pull failed:', e.message)), opts);
-    every('ADS BOX list to PMs', '0 9 * * *', () => H.track('ADS BOX list to PMs', async () => { try { await AB.pull(log); } catch (e) { log('ADS BOX pull (09:00 catch-up) failed:', e.message); } return AB.remind(false, log); }).then((n) => { if (n) log('ADS BOX lists sent:', n); }).catch((e) => log('ADS BOX list failed:', e.message)), opts);
-    every('ADS BOX afternoon reminder', '0 15 * * *', () => H.track('ADS BOX list to PMs', () => AB.remind(true, log)).catch((e) => log('ADS BOX 15:00 reminder failed:', e.message)), opts);
-    every('ADS BOX paid check', '*/15 * * * *', () => H.track('ADS BOX paid check', () => AB.checkPaid(log)).catch((e) => log('ADS BOX paid check failed:', e.message)), opts);
+    every('ADS BOX list to PMs', '1 13 * * *', () => H.track('ADS BOX list to PMs', async () => { try { await AB.pull(log); } catch (e) { log('ADS BOX pull (09:00 catch-up) failed:', e.message); } return AB.remind(false, log); }).then((n) => { if (n) log('ADS BOX lists sent:', n); }).catch((e) => log('ADS BOX list failed:', e.message)), opts);
+      every('ADS BOX paid check', '*/15 * * * *', () => H.track('ADS BOX paid check', () => AB.checkPaid(log)).catch((e) => log('ADS BOX paid check failed:', e.message)), opts);
     // «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): the month's customers from ADS BOX for the owner / OM page
     H.register('ADS BOX PM client status', 15, 'every 15 minutes');
     every('ADS BOX PM client status', '7-59/15 * * * *', () => H.track('ADS BOX PM client status', () => require('./pmClients').pull()).catch((e) => log('ADS BOX PM client status failed:', e.message)), opts);
     // «ស្ថានភាពភ្ញៀវ PM» Telegram (owner, 11 Dec 2026): 09:40 each PM's to-do, 17:00 the leaders' summary
-    H.register('PM client status to PMs', 1440, 'daily at 09:40'); H.register('PM client status to leaders', 1440, 'daily at 17:00');
-    every('PM client status to PMs', '40 9 * * *', () => H.track('PM client status to PMs', () => require('./pmClientsRemind').runPm(log)).then((n) => { if (n) log('PM client status sent to PMs:', n); }).catch((e) => log('PM client status to PMs failed:', e.message)), opts);
-    every('PM client status to leaders', '0 17 * * *', () => H.track('PM client status to leaders', () => require('./pmClientsRemind').runLeaders(log)).catch((e) => log('PM client status to leaders failed:', e.message)), opts);
-  }
+      }
   every('Database backup', '20 3 * * *', () => H.track('Database backup', async () => { const r = await require('./backup').run(telegram); if (r.error) throw new Error(r.error); log('backup sent:', r.sizeMb, 'MB'); }).catch((e) => log('backup failed:', e.message)), opts);
 
   // Settings → "Alerts to my Telegram": each person's own picks, once a day per thing.

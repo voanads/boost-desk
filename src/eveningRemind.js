@@ -38,7 +38,7 @@ function leaderText(rows, day) {
   return `📊 ពិន្ទុក្រុម · ${day} · 21:00\nសរុប៖ Report ${tot.sent}/${tot.reports} (${pct(tot.sent, tot.reports)}) · Checked ${tot.chk}/${tot.active} (${pct(tot.chk, tot.active)}) · គ្មានតម្លៃ ${tot.noPrice} · មិនទាន់បង់ ${tot.unpaid}\n\n${list.map(line).join('\n')}`;
 }
 const chatOf = async (id) => { const c = await db.getUserSetting(id, 'tgChat', null); return c && c.id ? String(c.id) : ''; };
-async function collect(log) {
+async function collect(log, yesterday) {
   const status = require('./status'), pm = require('./pm'), roles = (await db.getSetting('roles', {})) || {};
   const out = [];
   for (const u of await db.allUsers()) {
@@ -46,7 +46,7 @@ async function collect(log) {
     try {
       const s = await status.forOwner({ fb_id: u.fb_id, name: u.name });
       let items = []; try { items = (await pm.todo({ fb_id: u.fb_id, name: u.name })).items || []; } catch (_) {}
-      out.push({ id: u.fb_id, name: u.name, role: roles[u.fb_id] || '', n: numbers(s.clients, items) });
+      out.push({ id: u.fb_id, name: u.name, role: roles[u.fb_id] || '', n: numbers(yesterday ? (s.clients || []).map((c) => ({ ...c, report: c.yReport })) : s.clients, items) });
     } catch (e) { log(`[evening] ${u.name}:`, e.message); }
   }
   return out;
@@ -69,4 +69,11 @@ async function runLeaders(log = console.log) {
   let sent = 0; for (const c of chats) { try { await telegram.send(msg, c); sent++; } catch (e) { log('[evening leaders]', e.message); } }
   return sent;
 }
-module.exports = { numbers, pmText, leaderText, runPm, runLeaders };
+/** The leaders' scoreboard as text, for the one 17:00 message (owner, 13 Dec 2026): yesterday's reports (MB sends them by
+ *  09:30) and today's checks, a line per PM. */
+async function scoreText(log = console.log) {
+  const rows = await collect(log, true), owner = await db.ownerId(), lead = new Set(['ceo', 'coo', 'cmo']);
+  const t = leaderText(rows.filter((r) => !lead.has(r.role) && r.id !== owner), require('./sync').todayIn());
+  return t ? t.replace('· 21:00', '· 17:00 (Report ម្សិលមិញ)') : '';
+}
+module.exports = { numbers, pmText, leaderText, scoreText, runPm, runLeaders };

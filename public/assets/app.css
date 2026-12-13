@@ -4885,5 +4885,5 @@ button.pc-tile{align-items:stretch}
 .pc-ed [data-f=action]{order:0;grid-column:1/-1}
 .pc-ed select{height:36px}
 .pc-sos{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
-.wrap .pc-ed button.pc-sos.on{background:var(--live);border-color:var(--live);color:#fff}
+.wrap .pc-ed button.pc-sos.on{background:var(--live) !important;border-color:var(--live) !important;color:#fff !important} /* the .wrap button:not(…×N) rule outweighs any class chain */
 .pc-ed .pc-ack,.pc-ed .pc-saved,.pc-ed .pc-todo{grid-column:1/-1}

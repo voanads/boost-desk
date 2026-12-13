@@ -24,7 +24,7 @@
     if (css) document.write('<link rel="stylesheet" id="bdFontCss" href="https://fonts.googleapis.com/css2?family=' + css + '&display=swap">'); })();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;600&display=swap">
-<link rel="stylesheet" href="/assets/app.css?v=343">
+<link rel="stylesheet" href="/assets/app.css?v=344">
 </head>
 <body>
 <div class="wrap">
@@ -186,9 +186,9 @@
     <div class="pc-tiles" id="pcTiles"></div>
     <div class="pc-pms" id="pcPms" role="group" aria-label="PM"></div>
     <div class="pc-sum" id="pcSum" aria-live="polite"></div>
-    <div class="pc-tools"><button type="button" class="pc-unl pc-bdbtn" id="pcBd" aria-pressed="false" hidden></button><button type="button" class="pc-unl" id="pcUnl" aria-pressed="false" hidden></button><input type="search" id="pcQ" placeholder="ស្វែងរក ភ្ញៀវ / កូដ / MB" aria-label="Search customers"><label class="hint chk"><input type="checkbox" id="pcNoAct"> មិនទាន់មានសកម្មភាព</label><label class="hint chk"><input type="checkbox" id="pcHelp"> ត្រូវការជំនួយ OM/CEO</label><label class="hint chk"><input type="checkbox" id="pcWeak"> ការងារខ្សោយ</label><label class="hint chk"><input type="checkbox" id="pcOk"> បង្ហាញ 🟢 ធម្មតា</label><span class="hint pc-count" id="pcCount"></span></div>
+    <div class="pc-tools"><button type="button" class="pc-unl pc-bdbtn" id="pcBd" aria-pressed="false" hidden></button><button type="button" class="pc-unl" id="pcUnl" aria-pressed="false" hidden></button><select id="pcPmSel" class="pc-pmsel" aria-label="PM" hidden></select><input type="search" id="pcQ" placeholder="ស្វែងរក ភ្ញៀវ / កូដ / MB" aria-label="Search customers"><label class="hint chk"><input type="checkbox" id="pcNoAct"> មិនទាន់មានសកម្មភាព</label><label class="hint chk"><input type="checkbox" id="pcHelp"> ត្រូវការជំនួយ OM/CEO</label><label class="hint chk"><input type="checkbox" id="pcWeak"> ការងារខ្សោយ</label><label class="hint chk"><input type="checkbox" id="pcOk"> បង្ហាញ 🟢 ធម្មតា</label><span class="hint pc-count" id="pcCount"></span></div>
     <div class="panel pc-panel" id="pcBdPanel" hidden><div class="tablewrap"><table class="pc-t pc-bdt"><thead><tr><th>Client Boost ខែនេះ</th><th>PM</th><th>ADS BOX</th><th class="r">Boost ខែនេះ</th><th>ភ្ជាប់</th></tr></thead><tbody id="pcBdBody"></tbody></table></div></div>
-    <div class="panel pc-panel" id="pcMainPanel"><div class="tablewrap"><table class="pc-t"><thead><tr><th>ភ្ញៀវ</th><th>PM · MB ជួយ</th><th>សេវា</th><th>ការបង់ប្រាក់</th><th>ការងារខែនេះ (Boost Desk)</th><th class="pc-inh">PM បំពេញ</th></tr></thead><tbody id="pcBody"><tr><td colspan="6" class="hint">កំពុងផ្ទុក…</td></tr></tbody></table></div></div>
+    <div class="panel pc-panel" id="pcMainPanel"><div class="tablewrap"><table class="pc-t"><thead><tr><th>ភ្ញៀវ · PM · សេវា</th><th>ការបង់ប្រាក់</th><th>ការងារខែនេះ</th><th class="pc-inh">សកម្មភាព PM / MB</th></tr></thead><tbody id="pcBody"><tr><td colspan="4" class="hint">កំពុងផ្ទុក…</td></tr></tbody></table></div></div>
       </details>
   </section>
   <section id="tab-allrep" class="wrap" hidden>
@@ -927,7 +927,7 @@
   <div class="seg fp-size" role="radiogroup" aria-label="Text size"><button type="button" role="radio" data-size="s" style="font-size:12px">A</button><button type="button" role="radio" data-size="m" style="font-size:14px">A</button><button type="button" role="radio" data-size="l" style="font-size:16px">A</button><button type="button" role="radio" data-size="xl" style="font-size:19px">A</button></div>
 </div>
 <script src="/assets/adscheck-bridge-sdk.js?v=243"></script>
-<script src="/assets/app.js?v=351"></script>
+<script src="/assets/app.js?v=352"></script>
 <script src="/assets/i18n.js?v=8"></script>
 </body>
 </html>

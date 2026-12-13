@@ -17,6 +17,9 @@ assert.ok(ld.includes('🔴🟠 មានសកម្មភាព 1 / 2 (50%)') 
 assert.ok(ld.includes('🆘 ត្រូវការជំនួយ (1)') && ld.includes('• B (Kim) — ចង់ឲ្យ OM ជួយ · call'));
 assert.ok(R.helpText('A · C1', { help: 'ចង់ឲ្យ CEO ជួយ', real: 'ចង់ឈប់', action: 'meet' }, 'Kim').startsWith('🆘 Kim ចង់ឲ្យ CEO ជួយ\nភ្ញៀវ: A · C1\nស្ថានភាព: ចង់ឈប់'));
 const jobs = fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8');
-assert.ok(jobs.includes("'40 9 * * *'") && jobs.includes("require('./pmClientsRemind').runPm") && jobs.includes("require('./pmClientsRemind').runLeaders"));
+// owner, 13 Dec 2026: these messages now ride in the one 13:00 PM and 17:00 leaders messages (src/shiftRemind.js)
+assert.ok(jobs.includes("require('./shiftRemind').runPm") && jobs.includes("require('./shiftRemind').runLeaders"));
+const shift = require('fs').readFileSync(__dirname + '/../src/shiftRemind.js', 'utf8');
+assert.ok(shift.includes("require('./pmClientsRemind')") && shift.includes('PCR.pmText(') && shift.includes(".leaderText(await require('./pmClients').view())"));
 assert.ok(fs.readFileSync(__dirname + '/../src/pmClients.js', 'utf8').includes("require('./pmClientsRemind').onNote(key, n, prevHelp, byName)"), 'help request sent when a note is saved');
 console.log('pmClientsRemind ok');

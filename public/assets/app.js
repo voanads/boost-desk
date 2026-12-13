@@ -2422,7 +2422,7 @@
     const now = (typeof dData !== 'undefined' && dData ? dData.clients : []).filter((c) => { try { return hasL(c) && liveNow(c); } catch (_) { return false; } });
     $('pmhLvNow').innerHTML = now.map((c) => `<div class="pmh-lvrow"><span><span class="chip livenow">Live now</span> ${esc(c.name)}</span></div>`).join('');
     pmStatus = d.status || {}; if (typeof dData !== 'undefined' && dData) renderDash();
-    // send all: yesterday's unsent first (due by 11:30), else today's
+    // send all: yesterday's unsent first (due by 10:30), else today's
     const yLeft = t.yDue - t.ySent, sendDay = yLeft > 0 ? d.yest : d.today, left = yLeft > 0 ? yLeft : t.tUnsent;
     const sb = $('pmhSendAll'); sb.textContent = left ? `ផ្ញើរបាយការណ៍${yLeft > 0 ? 'ម្សិលមិញ' : 'ថ្ងៃនេះ'}ទាំងអស់ (${left})` : '✓ របាយការណ៍ផ្ញើរួច'; sb.disabled = !left;
     sb.onclick = () => { rpDay = sendDay; location.hash = 'reports'; showTab('reports'); };
@@ -2447,7 +2447,7 @@
     const chkLeft = t.active - t.checked, tLeft = t.tUnsent || 0;
     const steps = [
       { id: 'Chk', time: '09:30', left: chkLeft },
-      { id: 'Rep', time: '11:30', left: yLeft },
+      { id: 'Rep', time: '10:30', left: yLeft }, // MB, before 10:30 (owner, 13 Dec 2026: MB 08:00–17:00, PM 13:00–21:00)
       { id: 'Tod', time: '19:00', left: tLeft },
     ];
     let next = null;
@@ -3844,7 +3844,7 @@
     const done = (n) => n[1] === 0 || n[0] >= n[1], cur = steps.findIndex((x) => !done(x[2]));
     const mbChk = cs.filter((c) => c.checked && tzH(c.checked.at) < 12).length, mbRep = yr(cs), resd = every.filter((c) => c.resolved);
     const review = pmMode ? `<div class="db-review"><b>⓪ ពិនិត្យអ្វីដែល MB ធ្វើពេលព្រឹក</b><span>Checked មុន 12:00 <b>${mbChk} / ${cs.length}</b></span><span>Report ម្សិលមិញ <b>${mbRep[0]} / ${mbRep[1]}</b></span><span>ដោះស្រាយ <b>${resd.length}</b></span>${resd.length ? `<div class="db-rlist">${resd.slice(0, 4).map((c) => `<span>✓ <b>${esc(c.name)}</b> — ${esc(c.resolved.note || '')} <span class="hint">(${esc(c.resolved.by)} ${ctTime(c.resolved.at)})</span></span>`).join('')}</div>` : ''}</div>` : '';
-    const strip = `<div class="db-steps-wrap"><div class="db-steps-h"><b>${pmMode ? 'រសៀល · Project Manager' : 'ព្រឹក · Media Buyer'}</b><span class="hint">${pmMode ? '13:30 – 21:00' : '08:00 – 12:00'}</span></div>${review}<div class="db-steps">${steps.map(([n, t, c, h], i) => `<div class="db-step${done(c) ? ' done' : ''}${i === cur ? ' cur' : ''}"><span class="db-sn">${done(c) ? '✓' : n}</span><div><b>${t}</b><span class="hint">${h}</span></div><span class="db-sc num">${c[1] ? `${c[0]} / ${c[1]}` : '—'}</span></div>`).join('')}</div></div>`;
+    const strip = `<div class="db-steps-wrap"><div class="db-steps-h"><b>${pmMode ? 'រសៀល · Project Manager' : 'ព្រឹក · Media Buyer'}</b><span class="hint">${pmMode ? '13:00 – 21:00' : '08:00 – 17:00'}</span></div>${review}<div class="db-steps">${steps.map(([n, t, c, h], i) => `<div class="db-step${done(c) ? ' done' : ''}${i === cur ? ' cur' : ''}"><span class="db-sn">${done(c) ? '✓' : n}</span><div><b>${t}</b><span class="hint">${h}</span></div><span class="db-sc num">${c[1] ? `${c[0]} / ${c[1]}` : '—'}</span></div>`).join('')}</div></div>`;
     host.innerHTML = `${strip}<div class="db-cols">
 <div class="db-stack"><section class="db-col${phase === 'morning' ? ' on' : ''}" aria-label="Morning: check"><div class="db-h"><h3>ព្រឹក · ពិនិត្យ</h3><span class="db-c ${toCheck.length ? '' : 'ok'}">${checked.length} / ${cs.length} រួច</span></div><p class="hint">មើល client ដែលកំពុង Boost ម្ដងមួយៗ</p>
           ${toCheck.slice(0, 5).map((c) => `<div class="db-card"><div class="db-ct"><button type="button" class="linkbtn" data-dbopen="${c.id}">${esc(c.name)}</button><span class="hint">${money(c.spend || 0)} ថ្ងៃនេះ${c.reasons && c.reasons[0] ? ' · ' + esc(c.reasons[0].text) : ''}</span></div>${btn('', `data-dbchk="${c.id}"`, '✓ Checked')}</div>`).join('')}

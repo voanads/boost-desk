@@ -4867,3 +4867,16 @@ button.pc-tile{align-items:stretch}
 .pc-all>summary::after{content:'បើក →';margin-left:auto;color:var(--brand)}
 .pc-all[open]>summary::after{content:'បិទ ↑'}
 .pc-all>summary[hidden]{display:none}
+
+/* «តារាងលម្អិត» simplified (owner, 13 Dec 2026): one row of status filters, a PM select, 4 columns, a compact note editor */
+.pc-tiles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;grid-template-columns:none}
+.pc-fl{font-size:12px;font-weight:600;color:var(--muted);margin-right:2px}
+.pc-f{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.pc-f b{font-variant-numeric:tabular-nums}
+.pc-f.red b{color:var(--live)}.pc-f.org b,.pc-f.yel b{color:var(--warn)}
+.pc-f.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}.pc-f.on b{color:inherit}
+.pc-fprog{margin-left:auto;font-size:13px;color:var(--muted)}.pc-fprog b{color:var(--ink)}
+.pc-pmsel{min-height:36px;border-radius:10px;padding:0 10px;font:inherit;font-size:13px;max-width:240px}
+.pc-who{font-size:12px;color:var(--muted);margin-top:2px;max-width:340px}
+.pc-ed{grid-template-columns:repeat(2,minmax(0,1fr));min-width:300px}
+.pc-ed [data-f=action]{order:-1;grid-column:1/-1;height:36px;font-size:13px}

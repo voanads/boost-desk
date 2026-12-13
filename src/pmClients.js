@@ -95,7 +95,9 @@ const noteKey = (row) => (row.team_code ? 'code:' + String(row.team_code).trim()
 // ---- storage ----
 const ensure = () => db.pool.query(`CREATE TABLE IF NOT EXISTS pm_client_notes (   -- the PM's notes per ADS BOX customer (code, else sale)
     key TEXT PRIMARY KEY, real TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '',
-    follow DATE, help TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    follow DATE, help TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+  // «ខ្ញុំនឹងជួយ» (owner, 13 Dec 2026): who among the leaders took a help request, and when
+  .then(() => db.pool.query("ALTER TABLE pm_client_notes ADD COLUMN IF NOT EXISTS ack_by TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS ack_at TIMESTAMPTZ"));
 
 /** Every 15 minutes (and «⟳» on the page): the month's customers from ADS BOX, kept as the last good list. */
 async function pull() {
@@ -145,7 +147,7 @@ async function view(opts = {}) {
   const clients = (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
     .map((r) => ({ ...r, pages: Array.isArray(r.pages) ? r.pages : [], service: r.service && typeof r.service === 'object' ? r.service : {} }));
   const userName = Object.fromEntries((await db.pool.query('SELECT fb_id, name FROM users')).rows.map((u) => [u.fb_id, u.name || '']));
-  const notes = Object.fromEntries((await db.pool.query("SELECT key, real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, by_name, updated_at FROM pm_client_notes")).rows.map((n) => [n.key, n]));
+  const notes = Object.fromEntries((await db.pool.query("SELECT key, real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, by_name, updated_at, ack_by, ack_at FROM pm_client_notes")).rows.map((n) => [n.key, n]));
   const matched = (last.rows || []).map((row) => { const g = clientsFor(row, clients, adsBox.matchClient); return { row, m: { client: g.main }, g }; });
   // every Boost Desk client in view (a PM: their own) is checked against ADS BOX too (owner, 11 Dec 2026: «all the clients in
   // Boost Desk, ticked against ADS BOX — how many are not linked?»)
@@ -165,7 +167,7 @@ async function view(opts = {}) {
       client: m.client ? { id: m.client.id, name: m.client.name, owner: m.client.owner, ownerName: userName[m.client.owner] || '' } : null,
       pages: g.all.map((c) => ({ id: c.id, name: c.name, owner: c.owner, main: c.id === g.main.id })), dupCode: g.dup,
       work: workOf(m.client ? sumWork(g.all.map((c) => work[c.id])) : null),
-      note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null,
+      note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at, ack: n.ack_by ? { by: n.ack_by, at: n.ack_at } : null } : null,
     };
   });
   // Boost Desk clients boosting this month that no ADS BOX customer covers: in the table too (owner, 11 Dec 2026)
@@ -176,7 +178,7 @@ async function view(opts = {}) {
     rows.push({ key, line_id: null, code: '', name: c.name, page: '', link: '', service: '', status: '', price: null, currency: null, payDate: null, daysLeft: null,
       paid: false, slip: null, pm: userName[c.owner] || '', mb: '', sends: [], missing: [], group: 'noab', bdOnly: true,
       client: { id: c.id, name: c.name, owner: c.owner, ownerName: userName[c.owner] || '' }, pages: [{ id: c.id, name: c.name, owner: c.owner, main: true }], dupCode: false,
-      work: workOf(w), note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at } : null });
+      work: workOf(w), note: n ? { real: n.real, reason: n.reason, action: n.action, follow: n.follow || '', help: n.help, by: n.by_name, at: n.updated_at, ack: n.ack_by ? { by: n.ack_by, at: n.ack_at } : null } : null });
   }
   const mine = pm ? rows.filter((r) => (r.client && r.pages.some((c) => c.owner === pm.fbId)) || (!r.client && r.pm.split(', ').some((x) => nameKey(x) && nameKey(x) === nameKey(pm.name)))) : rows;
   const rank = Object.fromEntries(GROUPS.map((g, i) => [g, i]));
@@ -195,15 +197,24 @@ async function view(opts = {}) {
   return { ...base, today, rows: mine, bdClients };
 }
 
-async function saveNote(key, body, byName) {
+/** opts.quiet: a leader's own edit (Admin) — no Telegram to the leaders about it. */
+async function saveNote(key, body, byName, opts = {}) {
   if (!/^(code|line|client):[\w-]{1,60}$/.test(String(key || ''))) throw Object.assign(new Error('Unknown customer.'), { status: 400 });
   const n = cleanNote(body || {});
-  const prevHelp = (await db.pool.query('SELECT help FROM pm_client_notes WHERE key=$1', [key])).rows[0]?.help || '';
-  await db.pool.query(`INSERT INTO pm_client_notes (key, real, reason, action, follow, help, by_name, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now())
-    ON CONFLICT (key) DO UPDATE SET real=$2, reason=$3, action=$4, follow=$5, help=$6, by_name=$7, updated_at=now()`,
-  [key, n.real, n.reason, n.action, n.follow || null, n.help, String(byName || '').slice(0, 120)]);
-  require('./pmClientsRemind').onNote(key, n, prevHelp, byName); // asking OM / CEO for help → leaders' Telegram at once (not awaited)
-  return { ...n, by: byName, at: new Date().toISOString() };
+  const prev = (await db.pool.query("SELECT real, reason, action, to_char(follow,'YYYY-MM-DD') AS follow, help, ack_by, ack_at FROM pm_client_notes WHERE key=$1", [key])).rows[0] || null;
+  const keepAck = prev && prev.help === n.help && /ជួយ/.test(n.help); // a new or withdrawn help request clears «ខ្ញុំនឹងជួយ»
+  await db.pool.query(`INSERT INTO pm_client_notes (key, real, reason, action, follow, help, by_name, updated_at, ack_by, ack_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now(),$8,$9)
+    ON CONFLICT (key) DO UPDATE SET real=$2, reason=$3, action=$4, follow=$5, help=$6, by_name=$7, updated_at=now(), ack_by=$8, ack_at=$9`,
+  [key, n.real, n.reason, n.action, n.follow || null, n.help, String(byName || '').slice(0, 120), keepAck ? prev.ack_by : '', keepAck ? prev.ack_at : null]);
+  // PM / MB notes and help requests → the leaders' Telegram (owner, 13 Dec 2026: «when MB & PM write an action or ask for help, tell me»)
+  if (!opts.quiet) require('./pmClientsRemind').onNote(key, n, prev, byName);
+  return { ...n, by: byName, at: new Date().toISOString(), ack: keepAck ? { by: prev.ack_by, at: prev.ack_at } : null };
+}
+/** «✋ ខ្ញុំនឹងជួយ»: a leader takes a help request; the PM sees who. */
+async function ackHelp(key, byName) {
+  const r = await db.pool.query("UPDATE pm_client_notes SET ack_by=$2, ack_at=now() WHERE key=$1 AND help LIKE '%ជួយ%' RETURNING ack_by, ack_at", [String(key || ''), String(byName || '').slice(0, 120)]);
+  if (!r.rows[0]) throw Object.assign(new Error('No help request on this customer.'), { status: 404 });
+  return { by: r.rows[0].ack_by, at: r.rows[0].ack_at };
 }
 
 /** «ភ្ជាប់» (owner, 11 Dec 2026): a PM links an ADS BOX customer (by its code) to one of their own Boost Desk clients, so the
@@ -276,4 +287,4 @@ async function unlinkAny(clientId) {
   return unlink(owner, clientId);
 }
 
-module.exports = { clientsFor, sumWork, codeOf, alsoOf, ownsKey, unlink, unlinkAny, linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote };
+module.exports = { clientsFor, sumWork, codeOf, alsoOf, ownsKey, unlink, unlinkAny, linkAny, link, nameKey, bare, LISTS, GROUPS, isNew, missingOf, groupOf, workOf, cleanNote, noteKey, ensure, pull, view, saveNote, ackHelp };

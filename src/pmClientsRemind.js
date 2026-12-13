@@ -80,17 +80,44 @@ async function runLeaders(log = console.log) {
   let sent = 0; for (const c of await leaders()) { try { await telegram.send(msg, c); sent++; } catch (e) { log('[pm-clients 17:00]', e.message); } }
   return sent;
 }
-/** After a note is saved: newly asking OM / CEO for help → the leaders at once. Never throws. */
-async function onNote(key, note, prevHelp, by) {
+/** A PM / MB note in one message for the leaders (owner, 13 Dec 2026). */
+function noteText(name, note, by) {
+  const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
+  return [`📝 ${by} · ${name}`, [note.real, note.reason].filter(Boolean).join(' · '), note.action ? `សកម្មភាព: ${note.action}` : '', note.follow ? `តាមដាន: ${dmy(note.follow)}` : '']
+    .filter(Boolean).join('\n') + link('/admin#pmclients');
+}
+const FIELDS = ['real', 'reason', 'action', 'follow'];
+const changed = (note, prev) => FIELDS.some((f) => String(note[f] || '') !== String((prev && prev[f]) || ''));
+const pending = new Map(); // key → timer: a PM fills the row field by field, so the leaders get the row once, 90 s after the last change
+const WAIT_MS = 90e3;
+async function nameOf(key) {
+  const cid = /^client:(\d+)$/.exec(key);
+  if (cid) return (await db.pool.query('SELECT name FROM clients WHERE id=$1', [Number(cid[1])])).rows[0]?.name || key;
+  const last = await db.getSetting('pmClients', null), r = ((last && last.rows) || []).find((x) => PMC.noteKey(x) === key);
+  return r ? `${r.customer || r.page || ''}${r.team_code ? ' · ' + r.team_code : ''}` : key;
+}
+/** After a PM / MB saves a note: a new help request → the leaders at once; any other change → the leaders once the row
+ *  settles (90 s). prev = the row before (null for a first note). Never throws. */
+async function onNote(key, note, prev, by) {
   try {
-    if (!telegram.hasBot() || !/ជួយ/.test(note.help || '') || note.help === prevHelp) return;
-    let name = key;
-    const cid = /^client:(\d+)$/.exec(key);
-    if (cid) name = (await db.pool.query('SELECT name FROM clients WHERE id=$1', [Number(cid[1])])).rows[0]?.name || key;
-    else { const last = await db.getSetting('pmClients', null), r = ((last && last.rows) || []).find((x) => PMC.noteKey(x) === key); if (r) name = `${r.customer || r.page || ''}${r.team_code ? ' · ' + r.team_code : ''}`; }
-    const msg = helpText(name, note, by);
-    for (const c of await leaders()) await telegram.send(msg, c).catch(() => {});
+    if (!telegram.hasBot()) return;
+    const helpNow = /ជួយ/.test(note.help || '') && (!prev || prev.help !== note.help);
+    if (helpNow) {
+      clearTimeout(pending.get(key)); pending.delete(key);
+      const msg = helpText(await nameOf(key), note, by);
+      for (const c of await leaders()) await telegram.send(msg, c).catch(() => {});
+      return;
+    }
+    if (!changed(note, prev) || !(note.action || note.real || note.follow)) return;
+    clearTimeout(pending.get(key));
+    const t = setTimeout(async () => {
+      pending.delete(key);
+      try { const msg = noteText(await nameOf(key), note, by); for (const c of await leaders()) await telegram.send(msg, c).catch(() => {}); }
+      catch (e) { console.log('[pm-clients note]', e.message); }
+    }, WAIT_MS);
+    if (t.unref) t.unref();
+    pending.set(key, t);
   } catch (e) { console.log('[pm-clients help]', e.message); }
 }
 
-module.exports = { pmText, leaderText, helpText, runPm, runLeaders, onNote };
+module.exports = { pmText, leaderText, helpText, noteText, changed, runPm, runLeaders, onNote };

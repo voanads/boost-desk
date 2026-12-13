@@ -50,7 +50,8 @@ assert.ok((routes.match(/adminOnly/g) || []).length >= 4, 'every route is admin 
 assert.ok(fs.readFileSync(__dirname + '/../server.js', 'utf8').includes("require('./src/routes/pm-clients')"));
 assert.ok(fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8').includes("require('./pmClients').pull()"));
 // PMs: their own list, notes only on it, link only to their own client; buyers kept out
-assert.ok(/api\.get\('\/pm-clients', noBuyer/.test(routes) && /api\.put\('\/pm-clients\/note', noBuyer/.test(routes) && /api\.post\('\/pm-clients\/link', noBuyer/.test(routes));
+// owner, 13 Dec 2026: MBs read the list and write notes too; linking stays with the PM
+assert.ok(/api\.get\('\/pm-clients', wrap/.test(routes) && /api\.put\('\/pm-clients\/note', wrap/.test(routes) && /api\.post\('\/pm-clients\/link', noBuyer/.test(routes));
 assert.ok((routes.match(/This customer is not on your list/g) || []).length === 2, 'note and link check the PM\'s own list');
 // review 11 Dec 2026: «ភ្ជាប់» never overwrites another code nor puts one code on two clients; «ផ្ដាច់» exists; light ownership check
 const src = fs.readFileSync(__dirname + '/../src/pmClients.js', 'utf8');

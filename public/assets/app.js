@@ -310,7 +310,7 @@
     document.body.dataset.tab = name; // the Clients tab uses the full width
     paintMore();
     if (['admin', 'main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')
-        && !(name === 'pmclients' && document.body.dataset.site === 'pm' && me && !me.buyer)) name = 'dashboard'; // «ភ្ញៀវរបស់ខ្ញុំ»: PMs on their own site (owner, 11 Dec 2026)
+        && !(name === 'pmclients' && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb') && me)) name = 'dashboard'; // «ភ្ញៀវរបស់ខ្ញុំ»: PMs on their own site (owner, 11 Dec 2026)
     if (name === 'profit') name = 'dashboard'; // the Profit panel was removed
     if (document.body.dataset.site !== 'admin' && (name === 'allpay' || name === 'alllive')) name = 'main'; // these two pages are on the admin website only
     if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
@@ -2244,7 +2244,7 @@
   // «PM» text — so «(គ្មាន PM)» and misspelled names (Phat Sophy) are no chips of their own
   const pcPmOf = (r) => (r.client && r.client.ownerName) || r.pm;
   const pcRows = () => ((pcData && pcData.rows) || []).filter((r) => (pcUnl ? !r.client : !!r.client));
-  const pcMineMode = () => document.body.dataset.site === 'pm' && !!me && !me.buyer; // a PM's own list (/projectmanager «ភ្ញៀវរបស់ខ្ញុំ»)
+  const pcMineMode = () => (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb') && !!me; // a PM's own list (/projectmanager «ភ្ញៀវរបស់ខ្ញុំ»); their MB too (owner, 13 Dec 2026)
   const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
     new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], noab: ['🔗 Boost ខែនេះ តែមិនភ្ជាប់ ADS BOX', '', 'ជ្រើសភ្ញៀវ ADS BOX ហើយ «ភ្ជាប់»'], ok: ['🟢 ធម្មតា', 'ok', ''] };
   // ADS BOX customers to link a Boost Desk client to; one already linked can take another Page (owner, 11 Dec 2026: «2–3 Pages in Boost Desk, 1 in ADS BOX»)
@@ -2265,6 +2265,47 @@
   const pcRed = (r) => r.group === 'over' || r.group === 'soon' || r.group === 'week';
   const pcDmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '–');
   const pcWhen = (r) => r.daysLeft == null ? '' : r.paid ? '' : r.daysLeft < 0 ? `ហួស ${-r.daysLeft} ថ្ងៃ` : r.daysLeft === 0 ? 'ថ្ងៃនេះ' : `នៅ ${r.daysLeft} ថ្ងៃ`;
+  // ---------- Owner view (owner, 13 Dec 2026: «I only want to know, team by team, which clients have a problem and what I should help with») ----------
+  let pcOpenTeam = '', pcOwnerInit = false;
+  const pcAsk = (r) => !!(r.note && /ជួយ/.test(r.note.help || ''));
+  const pcRisky = (r) => !!(r.note && /ចង់ឈប់|ស្ទាក់ស្ទើរ|យឺតបង់/.test(r.note.real || ''));
+  const pcProblem = (r) => pcRed(r) || pcRisky(r) || pcAsk(r);
+  const pcAgo = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? `${Math.max(1, m)} នាទីមុន` : m < 1440 ? `${Math.round(m / 60)} ម៉ោងមុន` : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  function paintPcOwner(d, mine) {
+    const host = $('pcOwner'), all = $('pcAll'), sum = $('pcAllSum');
+    host.hidden = mine; sum.hidden = mine; if (mine) { all.open = true; return; }
+    if (!pcOwnerInit) { all.open = false; pcOwnerInit = true; }
+    const rows = (d.rows || []).filter((r) => !r.paid || pcAsk(r));
+    // 1. help requests first
+    const asks = rows.filter(pcAsk).sort((a, b) => (a.note.ack ? 1 : 0) - (b.note.ack ? 1 : 0) || String(b.note.at).localeCompare(String(a.note.at)));
+    const askHtml = asks.length ? asks.map((r) => `<div class="pco-ask${r.note.ack ? ' acked' : ''}"><div class="pco-ask-m"><b>${esc(r.name)}</b> <span class="hint">· ${esc(pcPmOf(r))}${r.code ? ' · ' + esc(r.code) : ''}</span>
+        <div>${esc(r.note.help)}${r.note.real ? ' · ' + esc(r.note.real) : ''}${r.note.reason ? ' · ' + esc(r.note.reason) : ''}</div>${r.note.action ? `<div class="hint">សកម្មភាព: ${esc(r.note.action)}</div>` : ''}<div class="hint">${esc(r.note.by || '')} · ${pcAgo(r.note.at)}</div></div>
+        ${r.note.ack ? `<span class="pco-acked">✓ ${esc(r.note.ack.by)} នឹងជួយ</span>` : `<button type="button" class="primary sm" data-ack="${esc(r.key)}">✋ ខ្ញុំនឹងជួយ</button>`}</div>`).join('')
+      : '<div class="hint">គ្មាន PM ឬ MB សុំជំនួយទេ</div>';
+    // 2. what PMs / MBs wrote last
+    const recent = rows.filter((r) => r.note && r.note.at && (r.note.action || r.note.real)).sort((a, b) => String(b.note.at).localeCompare(String(a.note.at))).slice(0, 8);
+    const recHtml = recent.length ? recent.map((r) => `<li><span class="hint">${pcAgo(r.note.at)}</span> <b>${esc(r.note.by || '')}</b> · ${esc(r.name)} — ${esc(r.note.action || r.note.real)}</li>`).join('') : '<li class="hint">មិនទាន់មាន</li>';
+    // 3. one line per team; open it to see only the clients with a problem
+    const teams = {};
+    for (const r of rows) { const t = pcPmOf(r) || '(គ្មាន PM)'; (teams[t] = teams[t] || []).push(r); }
+    const list = Object.entries(teams).map(([t, rs]) => { const p = rs.filter(pcProblem); return { t, p, open: p.filter((r) => !(r.note && r.note.action)).length, dbl: p.filter(pcDouble).length, ask: p.filter(pcAsk).length }; })
+      .filter((x) => x.p.length || x.t !== '(គ្មាន PM)').sort((a, b) => b.ask - a.ask || b.open - a.open || b.p.length - a.p.length || a.t.localeCompare(b.t));
+    const issue = (r) => (pcRed(r) ? `${pcWhen(r) || PC_G[r.group][0]}${pcDouble(r) ? ' · ⚠ ការងារខ្សោយ' : ''}` : r.note.real);
+    const teamHtml = list.map((x) => { const on = pcOpenTeam === x.t;
+      return `<div class="pco-team${on ? ' on' : ''}"><button type="button" class="pco-th" data-team="${esc(x.t)}" aria-expanded="${on}"><b>${esc(x.t)}</b>
+        ${x.p.length ? `<span class="pco-n bad">${x.p.length} មានបញ្ហា</span>${x.open ? `<span class="pco-n warn">${x.open} គ្មានសកម្មភាព</span>` : '<span class="pco-n ok">មានសកម្មភាពគ្រប់</span>'}${x.dbl ? `<span class="pco-n">⚠ ${x.dbl}</span>` : ''}${x.ask ? `<span class="pco-n bad">🆘 ${x.ask}</span>` : ''}` : '<span class="pco-n ok">✅ គ្មានបញ្ហា</span>'}
+        <span class="pco-chev" aria-hidden="true">${on ? '▾' : '▸'}</span></button>
+        ${on ? `<div class="pco-tb">${x.p.length ? x.p.sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99)).map((r) => `<div class="pco-r"><span class="pco-i ${pcRed(r) ? 'bad' : 'warn'}">${esc(issue(r))}</span><span class="pco-c"><b>${esc(r.name)}</b>${r.code ? ` <span class="hint">${esc(r.code)}</span>` : ''}</span><span class="pco-a${r.note && r.note.action ? '' : ' none'}">${r.note && r.note.action ? esc(r.note.action) : 'មិនទាន់មានសកម្មភាព'}</span></div>`).join('') : '<div class="hint">គ្មានភ្ញៀវមានបញ្ហា</div>'}
+          <button type="button" class="linkbtn" data-teamall="${esc(x.t)}">មើលក្នុងតារាងលម្អិត →</button></div>` : ''}</div>`; }).join('');
+    host.innerHTML = `<section class="pco-box pco-help"><h2>🆘 សុំជំនួយ <span class="hint">${asks.filter((r) => !r.note.ack).length} រង់ចាំ</span></h2>${askHtml}</section>
+      <div class="pco-grid"><section class="pco-box"><h2>ក្រុមនីមួយៗ <span class="hint">ចុចលើក្រុម ដើម្បីមើលតែភ្ញៀវមានបញ្ហា</span></h2>${teamHtml}</section>
+      <section class="pco-box"><h2>📝 PM / MB ទើបសរសេរ</h2><ul class="pco-rec">${recHtml}</ul><p class="hint">រាល់ការសរសេរ និងការសុំជំនួយ ផ្ញើទៅ Telegram របស់ Leader ផងដែរ។</p></section></div>`;
+    host.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { pcOpenTeam = pcOpenTeam === b.dataset.team ? '' : b.dataset.team; paintPcOwner(pcData, false); });
+    host.querySelectorAll('[data-teamall]').forEach((b) => b.onclick = () => { pcPM = b.dataset.teamall; pcG = ''; all.open = true; paintPmClients(); all.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    host.querySelectorAll('[data-ack]').forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const a = await api('/admin/pm-clients/ack', { method: 'POST', body: { key: b.dataset.ack } }); const r = pcData.rows.find((x) => x.key === b.dataset.ack); if (r && r.note) r.note.ack = a; paintPcOwner(pcData, false); toast('PM នឹងឃើញថាលោកអ្នកនឹងជួយ'); }
+      catch (e) { toast(e.message); b.disabled = false; } });
+  }
   async function loadPmClients(fresh) {
     if (!me || (!me.canAdmin && !pcMineMode())) return;
     try { pcData = pcMineMode() ? await api('/pm-clients') : fresh ? await api('/admin/pm-clients/refresh', { method: 'POST' }) : await api('/admin/pm-clients'); }
@@ -2274,6 +2315,7 @@
   function paintPmClients() {
     const d = pcData; if (!d) return;
     const mine = pcMineMode(); $('tab-pmclients').querySelector('h1').textContent = mine ? 'ភ្ញៀវរបស់ខ្ញុំ' : 'ស្ថានភាពភ្ញៀវ PM'; $('pcRefresh').hidden = mine; $('pcPms').hidden = mine;
+    paintPcOwner(d, mine);
     const at = d.at ? new Date(d.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     $('pcSub').textContent = !d.on ? 'ADS BOX មិនទាន់ភ្ជាប់ (ADS_BOX_KEY)' : d.at ? `ទិន្នន័យពី ADS BOX · ខែនេះ · ទាញ ${at} (ស្វ័យប្រវត្តិរៀងរាល់ 15 នាទី) · ការងារពី Boost Desk` : 'មិនទាន់ទាញពី ADS BOX — ចុច ⟳';
     const al = $('pcAlert'); al.hidden = !d.error; if (d.error) al.textContent = `⚠ ADS BOX មិនឆ្លើយ (${d.error.error}) — បង្ហាញបញ្ជីចុងក្រោយ`;
@@ -2348,7 +2390,7 @@
           <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពពិត…')}${pcSel('reason', d.lists.reason, nt.reason, 'មូលហេតុ…')}
             <input class="w" data-f="action" maxlength="300" placeholder="សកម្មភាព / ការផ្ដល់ជូន…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
             <input type="date" data-f="follow" value="${esc(nt.follow || '')}" aria-label="ថ្ងៃតាមដាន" title="ថ្ងៃតាមដាន">${pcSel('help', d.lists.help, nt.help, 'ត្រូវការជំនួយ?')}
-            ${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
+            ${nt.ack ? `<span class="pc-ack">✋ ${esc(nt.ack.by)} នឹងជួយ</span>` : ''}${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
       }).join('');
     }
     $('pcBody').innerHTML = html || `<tr><td colspan="6" class="hint">${pcRows().length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
@@ -6175,7 +6217,7 @@ Thank you for working with Ads Box!`,
         for (const [k, t] of Object.entries(nm)) { const el = document.querySelector(`nav.tabs [data-tab=${k}] .full`); if (el) el.textContent = t; }
       }
       const adminTabs = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive'] : [])];
-      const pcMine = SITE === 'pm' && !me.buyer; // «ភ្ញៀវរបស់ខ្ញុំ» (owner, 11 Dec 2026: «add it for PMs»)
+      const pcMine = PM_SITE; // PMs and their MBs (owner, 13 Dec 2026) // «ភ្ញៀវរបស់ខ្ញុំ» (owner, 11 Dec 2026: «add it for PMs»)
       if (pcMine) { const b = document.querySelector('nav.tabs [data-tab=pmclients]'), pay = document.querySelector('nav.tabs [data-tab=payments]'); if (b) { if (pay) pay.insertAdjacentElement('afterend', b); b.hidden = false; b.querySelector('.full').textContent = 'ភ្ញៀវរបស់ខ្ញុំ'; b.querySelector('.short').textContent = 'ភ្ញៀវខ្ញុំ'; } }
       if (cm) { showTab('clients'); selectClient(Number(cm[1])); setTimeout(() => { const w = document.querySelector('#cDetail .worksec'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 500); } // from a Telegram task message: that client's page
       else showTab(['clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'team', 'mytasks', 'settings', ...(showAdmin ? adminTabs : []), ...(pcMine ? ['pmclients'] : [])].includes(h) ? h : (ADMIN_SITE || OWNER_SITE ? 'main' : 'dashboard'));

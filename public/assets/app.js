@@ -2412,19 +2412,23 @@
           <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${pcSafeUrl(r.link) ? ` · <a href="${esc(pcSafeUrl(r.link))}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.pages && r.pages.length > 1 ? `<div class="hint" title="${esc(r.pages.map((c) => c.name).join(' · '))}">📄 ${r.pages.length} Page ក្នុង Boost Desk</div>` : ''}${r.dupCode ? '<div><span class="pc-pill bad">កូដនៅលើ Client 2 — ផ្ដាច់មួយក្នុង 🗂</span></div>' : ''}${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}<div class="pc-who">${esc(r.pm)}${r.bdOnly || !r.mb || r.mb === '(គ្មាន)' ? '' : ` · MB ${esc(r.mb)}`}${r.service ? ` · ${esc(r.service)}` : ''}${r.status ? ` · ${esc(r.status)}` : ''}</div></td>
           <td>${r.bdOnly ? `<span class="pc-pill idle">មិនមានក្នុង ADS BOX</span>${pcLinkBox(r.client.id)}` : `${pay}<div class="hint">ថ្ងៃបង់ ${pcDmy(r.payDate)}${when ? ` · <span class="${r.daysLeft < 0 || r.daysLeft === 0 ? 'pc-late' : ''}">${when}</span>` : ''}</div>${r.price ? `<div class="hint">${money(r.price)}${r.sends.length ? ` · 🧾 ផ្ញើ ${r.sends.length}/3` : ''}</div>` : ''}`}</td>
           <td><span class="pc-pill ${wc}">${wl}</span>${workTxt}${!r.client && r.code && pcMineMode() ? `<div class="pc-link"><select data-link aria-label="ភ្ជាប់ទៅ Client"><option value="">ភ្ជាប់ទៅ Client…</option>${clients.filter((c) => !c.archived).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button type="button" class="sm" data-linkgo>ភ្ជាប់</button></div>` : ''}</td>
-          <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពពិត…')}${pcSel('reason', d.lists.reason, nt.reason, 'មូលហេតុ…')}
-            <input class="w" data-f="action" maxlength="300" placeholder="សកម្មភាព / ការផ្ដល់ជូន…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
-            <input type="date" data-f="follow" value="${esc(nt.follow || '')}" aria-label="ថ្ងៃតាមដាន" title="ថ្ងៃតាមដាន">${pcSel('help', d.lists.help, nt.help, 'ត្រូវការជំនួយ?')}
+          <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពភ្ញៀវ…')}<button type="button" class="pc-sos${/ជួយ/.test(nt.help || '') ? ' on' : ''}" data-sos aria-pressed="${/ជួយ/.test(nt.help || '')}" title="ផ្ញើទៅ OM / CEO តាម Telegram">🆘 សុំជំនួយ</button>
+            <input class="w" data-f="action" maxlength="300" placeholder="សរសេរខ្លីៗ៖ បញ្ហា ឬអ្វីដែលបានធ្វើ…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
+            <input type="hidden" data-f="reason" value="${esc(nt.reason || '')}"><input type="hidden" data-f="follow" value="${esc(nt.follow || '')}"><input type="hidden" data-f="help" value="${esc(nt.help || '')}">
             ${nt.ack ? `<span class="pc-ack">✋ ${esc(nt.ack.by)} នឹងជួយ</span>` : ''}${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
       }).join('');
     }
     $('pcBody').innerHTML = html || `<tr><td colspan="4" class="hint">${pcRows().length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
     $('pcBody').querySelectorAll('tr[data-key]').forEach((tr) => {
-      tr.querySelectorAll('[data-f]').forEach((el) => el.onchange = async () => {
+      // owner, 13 Dec 2026: «too complicated — let them write or pick one or two things»: a status, one line of text, and 🆘
+      const save = async () => {
         const body = { key: tr.dataset.key }; tr.querySelectorAll('[data-f]').forEach((x) => { body[x.dataset.f] = x.value; });
-        try { const n = await api(pcMineMode() ? '/pm-clients/note' : '/admin/pm-clients/note', { method: 'PUT', body }); const r = pcData.rows.find((x) => x.key === body.key); if (r) r.note = n; paintPmClients(); toast('បានរក្សាទុក'); }
+        try { const n = await api(pcMineMode() ? '/pm-clients/note' : '/admin/pm-clients/note', { method: 'PUT', body }); const r = pcData.rows.find((x) => x.key === body.key); if (r) r.note = n; paintPmClients(); toast(/ជួយ/.test(n.help || '') ? 'បានរក្សាទុក · បានសុំជំនួយ' : 'បានរក្សាទុក'); }
         catch (e) { toast(e.message); }
-      });
+      };
+      tr.querySelectorAll('[data-f]').forEach((el) => el.onchange = save);
+      const sos = tr.querySelector('[data-sos]');
+      if (sos) sos.onclick = () => { const h = tr.querySelector('[data-f=help]'); h.value = /ជួយ/.test(h.value) ? 'ទេ' : 'ចង់ឲ្យ OM ជួយ'; save(); };
     });
     pcWireLinks($('pcBody'));
     $('pcBody').querySelectorAll('[data-linkgo]').forEach((b) => b.onclick = async () => {

@@ -20,3 +20,6 @@ const html2 = fs.readFileSync(__dirname + '/../public/index.html', 'utf8'), app2
 assert.ok(html2.includes('<th>ភ្ញៀវ · PM · សេវា</th><th>ការបង់ប្រាក់</th><th>ការងារខែនេះ</th>') && html2.includes('id="pcPmSel"'));
 assert.ok(app2.includes('class="pc-who"') && !app2.includes('<td colspan="6">'));
 console.log('pc table ok');
+// the note editor asks for two things only (owner, 13 Dec 2026): a status + one line, and 🆘; reason / follow are kept, not asked
+assert.ok(app2.includes('data-sos') && app2.includes('type="hidden" data-f="reason"') && app2.includes('type="hidden" data-f="follow"') && !app2.includes("pcSel('reason'"));
+console.log('pc note ok');

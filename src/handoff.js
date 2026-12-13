@@ -70,7 +70,7 @@ function briefText({ buyer, pmName, day, y, notes, tasks, status }) {
   const lines = [`🌅 អរុណសួស្ដី ${first(buyer.name)} — ${niceDay(day)}`, ''];
   lines.push(`ម្សិលមិញ · ${money(y.spend)}${y.orders ? ` · ${y.orders} orders${y.cpo != null ? ` · ${money(y.cpo)}/order` : ''}` : ''} · ភ្ញៀវមានចំណាយ ${y.withSpend}`);
   if (y.unsent) lines.push(`⚠ របាយការណ៍ម្សិលមិញ ${y.unsent} មិនទាន់ផ្ញើ`);
-  lines.push(`⏰ មុន 09:30៖ ① Check ភ្ញៀវកំពុង Boost ទាំងអស់ · ② Send all Report ម្សិលមិញ`); // owner, 13 Dec 2026: the morning is the MB's shift
+  lines.push(`⏰ ① Check ភ្ញៀវកំពុង Boost ទាំងអស់ មុន 09:30 · ② Send all Report ម្សិលមិញ មុន 10:30`); // owner, 13 Dec 2026: the morning is the MB's shift
   const sl = statusLines(status); if (sl.length) lines.push('', ...sl);
   for (const n of notes) lines.push('', `📝 កំណត់ចំណាំពី ${n.by} (${n.day === day ? 'ថ្ងៃនេះ' : 'យប់មិញ'} ${hm(n.at)})`, bullets(n.text));
   if (!notes.length) lines.push('', `📝 យប់មិញគ្មានកំណត់ចំណាំពី ${pmName} ទេ។`);

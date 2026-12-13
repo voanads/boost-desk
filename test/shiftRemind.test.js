@@ -22,3 +22,7 @@ for (const gone of ['Morning check reminder', 'Morning report reminder', 'Evenin
   assert.ok(!jobs.includes(`every('${gone}'`), gone + ' is off');
 assert.ok(jobs.includes("every('PM 13:00 message', '0 13 * * *'") && jobs.includes("every('Leaders 17:00 message', '0 17 * * *'"));
 console.log('shiftRemind ok');
+// the Dashboard shows the shifts: MB 08:00–17:00, PM 13:00–21:00, yesterday's reports by 10:30
+const app = fs.readFileSync(__dirname + '/../public/assets/app.js', 'utf8');
+assert.ok(app.includes("'13:00 – 21:00' : '08:00 – 17:00'") && app.includes("{ id: 'Rep', time: '10:30'"));
+console.log('shift times ok');

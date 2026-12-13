@@ -1,6 +1,7 @@
 // Today's to-do for a PM — client work only: reports to send, clients without a group, service invoices
 // due or unpaid — plus suggestions about clients from their recent spend.
 const db = require('./db');
+const UNPAID_OFF = true;
 const sync = require('./sync');
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -44,6 +45,7 @@ async function todoNow(user) {
   }
   for (const v of invs) {
     if (!v.sentAt || v.paidAt) continue;
+    if (UNPAID_OFF) continue; // owner, 13 Dec 2026: «Paid» lives in ADS BOX — Boost Desk invoices are not chased as unpaid
     const c = clients.find((x) => x.id === v.clientId); if (!c) continue;
     const days = Math.round((Date.parse(today) - Date.parse(v.date)) / 864e5);
     if (days >= 3) items.push({ kind: 'unpaid', level: days > 10 ? 'bad' : 'warn', clientId: c.id, title: `${c.name} មិនទាន់បង់វិក្កយបត្រ ${v.number}`, detail: `${money(v.total)} · បានផ្ញើ ${days} ថ្ងៃមុន`, action: 'payments' });

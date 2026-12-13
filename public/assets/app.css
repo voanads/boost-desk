@@ -4818,34 +4818,52 @@ button.pc-tile{align-items:stretch}
 .pc-dbl{height:30px;border-radius:999px;border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line));background:var(--danger-soft);color:var(--danger);padding:0 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;box-shadow:none}
 .pc-dbl b{color:var(--danger)}.pc-dbl.on{background:var(--danger);color:#fff}.pc-dbl.on b{color:#fff}
 
-/* «ស្ថានភាពភ្ញៀវ PM» owner view (owner, 13 Dec 2026): help requests, teams with only the clients that have a problem, latest notes */
-.pc-owner{display:flex;flex-direction:column;gap:16px;margin:0 0 18px}
-.pco-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
-.pco-box h2{margin:0 0 12px;font-size:16px;font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.pco-box h2 .hint{font-size:12px;font-weight:400}
-.pco-help{border-color:color-mix(in srgb,var(--live) 35%,var(--line))}
-.pco-ask{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--bg-2);font-size:13px}
-.pco-ask:first-of-type{border-top:0}
-.pco-ask.acked{opacity:.7}
-.pco-ask-m{display:flex;flex-direction:column;gap:2px;min-width:0}
-.pco-acked,.pc-ack{color:var(--ok);font-weight:600;font-size:12px;white-space:nowrap}
-.pc-ack{display:block;margin-top:4px}
-.pco-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:900px){.pco-grid{grid-template-columns:1fr}}
-.pco-team{border-top:1px solid var(--bg-2)}
-.pco-team:first-of-type{border-top:0}
-.pco-th{all:unset;box-sizing:border-box;width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px;padding:8px 4px;cursor:pointer;font-size:14px}
-.pco-th:hover{background:var(--bg-2)}
-.pco-th b{margin-right:4px}
-.pco-chev{margin-left:auto;color:var(--muted)}
-.pco-n{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg-2);color:var(--ink);white-space:nowrap}
-.pco-n.bad{background:var(--live-soft);color:var(--live)}.pco-n.warn{background:var(--warn-soft);color:var(--warn)}.pco-n.ok{background:var(--accent-soft);color:var(--ok)}
-.pco-tb{display:flex;flex-direction:column;gap:2px;padding:0 4px 12px}
-.pco-r{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.4fr);gap:10px;align-items:baseline;padding:7px 0;border-top:1px dashed var(--bg-2);font-size:13px}
-@media (max-width:700px){.pco-r{grid-template-columns:1fr}}
-.pco-i{font-weight:600}.pco-i.bad{color:var(--live)}.pco-i.warn{color:var(--warn)}
-.pco-a{color:var(--ink)}.pco-a.none{color:var(--live);font-style:italic}
-.pco-tb .linkbtn{margin-top:6px;font-size:13px}
-.pco-rec{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px}
-.pc-all>summary{cursor:pointer;font-weight:600;font-size:15px;padding:10px 0;min-height:44px;display:flex;align-items:center}
+/* «ស្ថានភាពភ្ញៀវ PM» owner view (owner, 13 Dec 2026 — approved design «ស្ថានភាពភ្ញៀវ PM · redesign») */
+.pc-owner{display:flex;flex-direction:column;gap:20px;margin:4px 0 18px}
+.pco-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.pco-k{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.pco-k .l{font-size:13px;font-weight:600;color:var(--muted)}
+.pco-k b{font-size:32px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.pco-k.bad{border-color:color-mix(in srgb,var(--live) 35%,var(--line))}.pco-k.bad .l,.pco-k.bad b{color:var(--live)}
+.pco-k.ok b{color:var(--ok)}
+.pco-cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.pco-main{flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.pco-side{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.pco-sec{display:flex;flex-direction:column;gap:12px}
+.pco-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pc-owner h2{margin:0;font-size:17px;font-weight:600}
+.pco-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.pco-card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pco-card:hover{border-color:var(--brand)}
+.pco-card.on{border:2px solid var(--brand);background:color-mix(in srgb,var(--brand) 6%,var(--surface));padding:13px}
+.pco-card:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.pco-ch{display:flex;justify-content:space-between;align-items:center;gap:8px}.pco-ch b{font-size:15px}
+.pco-big{font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.pco-big small{font-size:13px;font-weight:500;color:var(--muted)}
+.pco-bar{height:6px;border-radius:3px;background:var(--bg-2);overflow:hidden}.pco-bar i{display:block;height:100%;background:var(--ok)}
+.pco-cs{font-size:12px;font-weight:600}.pco-cs.bad{color:var(--live)}.pco-cs.ok{color:var(--ok)}
+.pco-n{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}.pco-n.bad{background:var(--live-soft);color:var(--live)}
+.pco-clean{margin:0;font-size:13px;font-weight:500;color:var(--ok)}
+.pco-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pco-seg{display:flex;gap:6px;flex-wrap:wrap}
+.pco-seg button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.pco-seg button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.pco-tw{overflow-x:auto}
+.pco-t{width:100%;border-collapse:collapse;font-size:14px}
+.pco-t thead th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.pco-t td,.pco-t tbody th{padding:11px 10px;border-bottom:1px solid var(--bg-2);vertical-align:top;text-align:left}
+.pco-t tbody th{font-weight:600}.pco-t tbody th .hint{font-weight:400;font-size:12px}
+.pco-t tbody tr:last-child td,.pco-t tbody tr:last-child th{border-bottom:0}
+.pco-i{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--warn-soft);color:var(--warn)}
+.pco-i.bad{background:var(--live-soft);color:var(--live)}
+.pco-none{color:var(--live);font-weight:600}
+.pco-ok{color:var(--ok);font-weight:600;font-size:12px}
+.pco-more{align-self:flex-start;font-size:13px}
+.pco-ask{display:flex;flex-direction:column;gap:4px;padding-bottom:12px;border-bottom:1px solid var(--bg-2);font-size:13px}
+.pco-ask b{font-size:14px}.pco-ask button{align-self:flex-start;margin-top:4px}
+.pco-foot{margin:0;font-size:12px}
+.pco-rec{display:flex;gap:10px;font-size:13px}.pco-rec>.hint{flex:none;width:72px}
+.pc-ack{display:block;margin-top:4px;color:var(--ok);font-weight:600;font-size:12px}
+.pc-all>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:52px;padding:0 18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-weight:600;font-size:15px;margin-bottom:14px}
+.pc-all>summary::after{content:'បើក →';margin-left:auto;color:var(--brand)}
+.pc-all[open]>summary::after{content:'បិទ ↑'}
 .pc-all>summary[hidden]{display:none}

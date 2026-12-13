@@ -2271,36 +2271,55 @@
   const pcRisky = (r) => !!(r.note && /ចង់ឈប់|ស្ទាក់ស្ទើរ|យឺតបង់/.test(r.note.real || ''));
   const pcProblem = (r) => pcRed(r) || pcRisky(r) || pcAsk(r);
   const pcAgo = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? `${Math.max(1, m)} នាទីមុន` : m < 1440 ? `${Math.round(m / 60)} ម៉ោងមុន` : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  let pcOnlyOpen = false;
   function paintPcOwner(d, mine) {
     const host = $('pcOwner'), all = $('pcAll'), sum = $('pcAllSum');
     host.hidden = mine; sum.hidden = mine; if (mine) { all.open = true; return; }
     if (!pcOwnerInit) { all.open = false; pcOwnerInit = true; }
     const rows = (d.rows || []).filter((r) => !r.paid || pcAsk(r));
-    // 1. help requests first
+    const probs = rows.filter(pcProblem), noAct = probs.filter((r) => !(r.note && r.note.action));
     const asks = rows.filter(pcAsk).sort((a, b) => (a.note.ack ? 1 : 0) - (b.note.ack ? 1 : 0) || String(b.note.at).localeCompare(String(a.note.at)));
-    const askHtml = asks.length ? asks.map((r) => `<div class="pco-ask${r.note.ack ? ' acked' : ''}"><div class="pco-ask-m"><b>${esc(r.name)}</b> <span class="hint">· ${esc(pcPmOf(r))}${r.code ? ' · ' + esc(r.code) : ''}</span>
-        <div>${esc(r.note.help)}${r.note.real ? ' · ' + esc(r.note.real) : ''}${r.note.reason ? ' · ' + esc(r.note.reason) : ''}</div>${r.note.action ? `<div class="hint">សកម្មភាព: ${esc(r.note.action)}</div>` : ''}<div class="hint">${esc(r.note.by || '')} · ${pcAgo(r.note.at)}</div></div>
-        ${r.note.ack ? `<span class="pco-acked">✓ ${esc(r.note.ack.by)} នឹងជួយ</span>` : `<button type="button" class="primary sm" data-ack="${esc(r.key)}">✋ ខ្ញុំនឹងជួយ</button>`}</div>`).join('')
-      : '<div class="hint">គ្មាន PM ឬ MB សុំជំនួយទេ</div>';
-    // 2. what PMs / MBs wrote last
-    const recent = rows.filter((r) => r.note && r.note.at && (r.note.action || r.note.real)).sort((a, b) => String(b.note.at).localeCompare(String(a.note.at))).slice(0, 8);
-    const recHtml = recent.length ? recent.map((r) => `<li><span class="hint">${pcAgo(r.note.at)}</span> <b>${esc(r.note.by || '')}</b> · ${esc(r.name)} — ${esc(r.note.action || r.note.real)}</li>`).join('') : '<li class="hint">មិនទាន់មាន</li>';
-    // 3. one line per team; open it to see only the clients with a problem
+    const waiting = asks.filter((r) => !r.note.ack).length;
+    // teams: one card each, the ones with work left first; teams with no problem in one line
     const teams = {};
     for (const r of rows) { const t = pcPmOf(r) || '(គ្មាន PM)'; (teams[t] = teams[t] || []).push(r); }
     const list = Object.entries(teams).map(([t, rs]) => { const p = rs.filter(pcProblem); return { t, p, open: p.filter((r) => !(r.note && r.note.action)).length, dbl: p.filter(pcDouble).length, ask: p.filter(pcAsk).length }; })
-      .filter((x) => x.p.length || x.t !== '(គ្មាន PM)').sort((a, b) => b.ask - a.ask || b.open - a.open || b.p.length - a.p.length || a.t.localeCompare(b.t));
-    const issue = (r) => (pcRed(r) ? `${pcWhen(r) || PC_G[r.group][0]}${pcDouble(r) ? ' · ⚠ ការងារខ្សោយ' : ''}` : r.note.real);
-    const teamHtml = list.map((x) => { const on = pcOpenTeam === x.t;
-      return `<div class="pco-team${on ? ' on' : ''}"><button type="button" class="pco-th" data-team="${esc(x.t)}" aria-expanded="${on}"><b>${esc(x.t)}</b>
-        ${x.p.length ? `<span class="pco-n bad">${x.p.length} មានបញ្ហា</span>${x.open ? `<span class="pco-n warn">${x.open} គ្មានសកម្មភាព</span>` : '<span class="pco-n ok">មានសកម្មភាពគ្រប់</span>'}${x.dbl ? `<span class="pco-n">⚠ ${x.dbl}</span>` : ''}${x.ask ? `<span class="pco-n bad">🆘 ${x.ask}</span>` : ''}` : '<span class="pco-n ok">✅ គ្មានបញ្ហា</span>'}
-        <span class="pco-chev" aria-hidden="true">${on ? '▾' : '▸'}</span></button>
-        ${on ? `<div class="pco-tb">${x.p.length ? x.p.sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99)).map((r) => `<div class="pco-r"><span class="pco-i ${pcRed(r) ? 'bad' : 'warn'}">${esc(issue(r))}</span><span class="pco-c"><b>${esc(r.name)}</b>${r.code ? ` <span class="hint">${esc(r.code)}</span>` : ''}</span><span class="pco-a${r.note && r.note.action ? '' : ' none'}">${r.note && r.note.action ? esc(r.note.action) : 'មិនទាន់មានសកម្មភាព'}</span></div>`).join('') : '<div class="hint">គ្មានភ្ញៀវមានបញ្ហា</div>'}
-          <button type="button" class="linkbtn" data-teamall="${esc(x.t)}">មើលក្នុងតារាងលម្អិត →</button></div>` : ''}</div>`; }).join('');
-    host.innerHTML = `<section class="pco-box pco-help"><h2>🆘 សុំជំនួយ <span class="hint">${asks.filter((r) => !r.note.ack).length} រង់ចាំ</span></h2>${askHtml}</section>
-      <div class="pco-grid"><section class="pco-box"><h2>ក្រុមនីមួយៗ <span class="hint">ចុចលើក្រុម ដើម្បីមើលតែភ្ញៀវមានបញ្ហា</span></h2>${teamHtml}</section>
-      <section class="pco-box"><h2>📝 PM / MB ទើបសរសេរ</h2><ul class="pco-rec">${recHtml}</ul><p class="hint">រាល់ការសរសេរ និងការសុំជំនួយ ផ្ញើទៅ Telegram របស់ Leader ផងដែរ។</p></section></div>`;
-    host.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { pcOpenTeam = pcOpenTeam === b.dataset.team ? '' : b.dataset.team; paintPcOwner(pcData, false); });
+      .sort((a, b) => b.ask - a.ask || b.open - a.open || b.p.length - a.p.length || a.t.localeCompare(b.t));
+    const withP = list.filter((x) => x.p.length), clean = list.filter((x) => !x.p.length && x.t !== '(គ្មាន PM)');
+    if (!withP.some((x) => x.t === pcOpenTeam)) pcOpenTeam = withP[0] ? withP[0].t : '';
+    const cur = withP.find((x) => x.t === pcOpenTeam);
+    const card = (x) => { const on = x.t === pcOpenTeam, done = x.p.length - x.open;
+      return `<button type="button" class="pco-card${on ? ' on' : ''}" data-team="${esc(x.t)}" aria-pressed="${on}"><span class="pco-ch"><b>${esc(x.t)}</b>${x.ask ? `<span class="pco-n bad">🆘 ${x.ask}</span>` : ''}</span>
+        <span class="pco-big">${x.p.length} <small>មានបញ្ហា</small></span><span class="pco-bar"><i style="width:${x.p.length ? Math.round(done / x.p.length * 100) : 0}%"></i></span>
+        <span class="pco-cs${x.open ? ' bad' : ' ok'}">${x.open ? `${x.open} មិនទាន់មានសកម្មភាព` : 'មានសកម្មភាពគ្រប់'}${x.dbl ? ` · ⚠ ${x.dbl}` : ''}</span></button>`; };
+    const issue = (r) => (pcRed(r) ? `${pcWhen(r) || PC_G[r.group][0]}${pcDouble(r) ? ' · ⚠' : ''}` : r.note.real);
+    const lst = cur ? cur.p.filter((r) => !pcOnlyOpen || !(r.note && r.note.action)).sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99)) : [];
+    const rowH = (r) => `<tr><td><span class="pco-i ${pcRed(r) && (r.daysLeft ?? 9) <= 3 ? 'bad' : 'warn'}">${esc(issue(r))}</span></td>
+      <th scope="row">${esc(r.name)}<div class="hint">${esc(r.code || '')}${r.price ? ` · $${esc(String(r.price))}` : ''}</div></th>
+      <td>${r.note && r.note.action ? esc(r.note.action) : '<span class="pco-none">មិនទាន់មានសកម្មភាព</span>'}${pcAsk(r) ? `<div class="pco-ok">🆘 ${esc(r.note.help)}${r.note.ack ? ` · ✓ ${esc(r.note.ack.by)} នឹងជួយ` : ''}</div>` : ''}</td>
+      <td class="hint">${r.note && (r.note.follow || r.note.by) ? `${r.note.follow ? pcDmy(r.note.follow) + ' · ' : ''}${esc(r.note.by || '')}` : '–'}</td></tr>`;
+    const recent = rows.filter((r) => r.note && r.note.at && (r.note.action || r.note.real)).sort((a, b) => String(b.note.at).localeCompare(String(a.note.at))).slice(0, 6);
+    host.innerHTML = `<div class="pco-kpis">
+        <div class="pco-k"><span class="l">ភ្ញៀវមានបញ្ហា</span><b>${probs.length}</b><span class="hint">ហួស / ជិតដល់ថ្ងៃបង់ · ស្ទាក់ស្ទើរ · ចង់ឈប់</span></div>
+        <div class="pco-k${noAct.length ? ' bad' : ''}"><span class="l">មិនទាន់មានសកម្មភាព</span><b>${noAct.length}</b><span class="hint">PM ត្រូវសរសេរមុនម៉ោង 16:30</span></div>
+        <div class="pco-k"><span class="l">⚠ ហានិភ័យទ្វេ</span><b>${probs.filter(pcDouble).length}</b><span class="hint">ហួសថ្ងៃបង់ + ការងារយើងខ្សោយ</span></div>
+        <div class="pco-k${waiting ? ' bad' : ' ok'}"><span class="l">សុំជំនួយ រង់ចាំ</span><b>${waiting}</b><span class="hint">${asks.length} សំណើ${asks.length && !waiting ? ' · ទទួលទាំងអស់' : ''}</span></div></div>
+      <div class="pco-cols"><div class="pco-main">
+        <section class="pco-sec"><div class="pco-h"><h2>ក្រុមនីមួយៗ</h2><span class="hint">ក្រុមដែលមានការងារមិនទាន់ធ្វើ នៅខាងលើ · ចុចក្រុម ដើម្បីមើលភ្ញៀវ</span></div>
+          <div class="pco-cards">${withP.map(card).join('') || '<div class="hint">គ្មានក្រុមណាមានបញ្ហាទេ 🎉</div>'}</div>
+          ${clean.length ? `<p class="pco-clean">✅ គ្មានបញ្ហា៖ ${clean.map((x) => esc(x.t)).join(' · ')}</p>` : ''}</section>
+        ${cur ? `<section class="pco-box"><div class="pco-h"><h2>${esc(cur.t)} · ភ្ញៀវមានបញ្ហា ${cur.p.length}</h2><span class="pco-seg"><button type="button" data-only="0" aria-pressed="${!pcOnlyOpen}">ទាំងអស់ ${cur.p.length}</button><button type="button" data-only="1" aria-pressed="${pcOnlyOpen}">មិនទាន់មានសកម្មភាព ${cur.open}</button></span></div>
+          <div class="pco-tw"><table class="pco-t"><thead><tr><th scope="col">បញ្ហា</th><th scope="col">ភ្ញៀវ</th><th scope="col">PM / MB ធ្វើអ្វី</th><th scope="col">តាមដាន</th></tr></thead><tbody>${lst.map(rowH).join('') || '<tr><td colspan="4" class="hint">គ្មានទេ</td></tr>'}</tbody></table></div>
+          <button type="button" class="linkbtn pco-more" data-teamall="${esc(cur.t)}">មើលក្នុងតារាងលម្អិត →</button></section>` : ''}
+      </div><aside class="pco-side">
+        <section class="pco-box"><h2>សុំជំនួយ</h2>${asks.length ? asks.map((r) => `<div class="pco-ask"><b>${esc(r.name)}</b><span class="hint">${esc(pcPmOf(r))} · ${esc(r.note.help)}${r.note.real ? ' · ' + esc(r.note.real) : ''}${r.note.reason ? ' · ' + esc(r.note.reason) : ''}</span>${r.note.action ? `<span class="hint">សកម្មភាព: ${esc(r.note.action)}</span>` : ''}
+          ${r.note.ack ? `<span class="pco-ok">✓ ${esc(r.note.ack.by)} នឹងជួយ</span>` : `<button type="button" class="primary sm" data-ack="${esc(r.key)}">✋ ខ្ញុំនឹងជួយ</button>`}</div>`).join('') : '<p class="hint">គ្មាន PM ឬ MB សុំជំនួយទេ</p>'}
+          <p class="hint pco-foot">សំណើថ្មីផ្ញើទៅ Telegram របស់អ្នកភ្លាមៗ</p></section>
+        <section class="pco-box"><h2>PM / MB ទើបសរសេរ</h2>${recent.length ? recent.map((r) => `<div class="pco-rec"><span class="hint">${pcAgo(r.note.at)}</span><span><b>${esc(r.note.by || '')}</b> · ${esc(r.name)}<br><span class="hint">${esc(r.note.action || r.note.real)}</span></span></div>`).join('') : '<p class="hint">មិនទាន់មាន</p>'}</section>
+      </aside></div>`;
+    sum.textContent = `📋 តារាងលម្អិតភ្ញៀវទាំងអស់ (${(d.rows || []).length}) · ភ្ជាប់ ADS BOX · Excel`;
+    host.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { pcOpenTeam = b.dataset.team; pcOnlyOpen = false; paintPcOwner(pcData, false); });
+    host.querySelectorAll('[data-only]').forEach((b) => b.onclick = () => { pcOnlyOpen = b.dataset.only === '1'; paintPcOwner(pcData, false); });
     host.querySelectorAll('[data-teamall]').forEach((b) => b.onclick = () => { pcPM = b.dataset.teamall; pcG = ''; all.open = true; paintPmClients(); all.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     host.querySelectorAll('[data-ack]').forEach((b) => b.onclick = async () => { b.disabled = true;
       try { const a = await api('/admin/pm-clients/ack', { method: 'POST', body: { key: b.dataset.ack } }); const r = pcData.rows.find((x) => x.key === b.dataset.ack); if (r && r.note) r.note.ack = a; paintPcOwner(pcData, false); toast('PM នឹងឃើញថាលោកអ្នកនឹងជួយ'); }

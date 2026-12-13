@@ -97,7 +97,9 @@ const ensure = () => db.pool.query(`CREATE TABLE IF NOT EXISTS pm_client_notes (
     key TEXT PRIMARY KEY, real TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '',
     follow DATE, help TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
   // «ខ្ញុំនឹងជួយ» (owner, 13 Dec 2026): who among the leaders took a help request, and when
-  .then(() => db.pool.query("ALTER TABLE pm_client_notes ADD COLUMN IF NOT EXISTS ack_by TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS ack_at TIMESTAMPTZ"));
+  .then(() => db.pool.query("ALTER TABLE pm_client_notes ADD COLUMN IF NOT EXISTS ack_by TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS ack_at TIMESTAMPTZ"))
+  // owner, 13 Dec 2026: «Noun Ni» is the right name — fix the notes written under the old one (PM and MB «… (MB)» both)
+  .then(() => db.pool.query("UPDATE pm_client_notes SET by_name = replace(by_name, 'Nuon Ni', 'Noun Ni'), ack_by = replace(ack_by, 'Nuon Ni', 'Noun Ni') WHERE by_name LIKE '%Nuon Ni%' OR ack_by LIKE '%Nuon Ni%'"));
 
 /** Every 15 minutes (and «⟳» on the page): the month's customers from ADS BOX, kept as the last good list. */
 async function pull() {

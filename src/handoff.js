@@ -70,6 +70,7 @@ function briefText({ buyer, pmName, day, y, notes, tasks, status }) {
   const lines = [`🌅 អរុណសួស្ដី ${first(buyer.name)} — ${niceDay(day)}`, ''];
   lines.push(`ម្សិលមិញ · ${money(y.spend)}${y.orders ? ` · ${y.orders} orders${y.cpo != null ? ` · ${money(y.cpo)}/order` : ''}` : ''} · ភ្ញៀវមានចំណាយ ${y.withSpend}`);
   if (y.unsent) lines.push(`⚠ របាយការណ៍ម្សិលមិញ ${y.unsent} មិនទាន់ផ្ញើ`);
+  lines.push(`⏰ មុន 09:30៖ ① Check ភ្ញៀវកំពុង Boost ទាំងអស់ · ② Send all Report ម្សិលមិញ`); // owner, 13 Dec 2026: the morning is the MB's shift
   const sl = statusLines(status); if (sl.length) lines.push('', ...sl);
   for (const n of notes) lines.push('', `📝 កំណត់ចំណាំពី ${n.by} (${n.day === day ? 'ថ្ងៃនេះ' : 'យប់មិញ'} ${hm(n.at)})`, bullets(n.text));
   if (!notes.length) lines.push('', `📝 យប់មិញគ្មានកំណត់ចំណាំពី ${pmName} ទេ។`);
@@ -124,8 +125,7 @@ async function morningBrief(D, log = () => {}) {
       if (!(await prefs(owner)).on) continue;
       const { day, yest, pm, tasks, mbs } = await dayData(owner, D), linked = mbs.filter((b) => b.chat);
       let status = []; try { status = (await require('./status').forOwner({ fb_id: owner, name: pm.name })).clients; } catch (_) {}
-      // the PM gets the client status too, when something needs a look
-      const pc = await pmChat(owner); if (pc && status.some((c) => c.level === 'bad' || c.level === 'warn' || c.follow)) { try { await telegram.sendButtons([`🌅 ${niceDay(day)}`, '', ...statusLines(status)].join('\n'), pc, [[{ text: '👥 បើក Clients today', url: `${cfg.baseUrl}/projectmanager#dashboard` }]]); n++; } catch (e) { log('morning status failed for', pm.name, e.message); } }
+      // the PM is not at work in the morning (13:00–21:00): their part comes in the 13:00 message (src/shiftRemind.js)
       if (!linked.length) continue;
       const y = await yesterday(owner, yest, D), notes = await latest(owner, 'pm', yest);
       for (const b of linked) {

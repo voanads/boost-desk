@@ -52,6 +52,11 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
     for (const a of att) if (a.kind === 'missing' && !st[a.id]) st[a.id] = 'missing';
     return st;
   }
+  // ADS BOX customers of this PM that are not paid and late or due within 3 days (null when ADS BOX is off).
+  async function adsBoxDue(user) {
+    try { if (!require('../adsBox').on()) return null; const v = await require('../pmClients').view({ pm: { fbId: user.fb_id, name: user.name } });
+      return (v.rows || []).filter((r) => !r.paid && (r.group === 'over' || r.group === 'soon')).length; } catch (_) { return null; }
+  }
   async function pmHome(user) {
     const owner = user.fb_id, today = sync.todayIn(), yest = sync.addDays(today, -1);
     const st = await require('../status').forOwner({ fb_id: owner, name: user.name });
@@ -76,7 +81,7 @@ module.exports = function mountAutoReportHandoff(app, api, deps) {
         urgent: urgent.length, urgentText: urgent[0] ? urgent[0].text : '', urgentId: urgent[0] ? urgent[0].id : null,
         ySent: ry.totals.sent, yDue: ry.totals.sent + ry.totals.unsent, tUnsent: rt.totals.unsent, tSent: rt.totals.sent, tDue: rt.totals.sent + rt.totals.unsent,
         noPrice: ofKind('setup-price').length, noPriceId: (ofKind('setup-price')[0] || {}).clientId || null,
-        unpaid: ofKind('unpaid', 'invoice').length,
+        unpaid: await adsBoxDue(user), // owner, 13 Dec 2026: from ADS BOX (🔴 over + 🔴 due in 3 days, not paid)
       },
       results: {
         spend: rt.totals.spend, orders: rt.totals.orders, cpo: rt.totals.cpo,

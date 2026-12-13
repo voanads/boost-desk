@@ -203,8 +203,7 @@ function start(deps = {}) {
   H.register('Evening PM reminder', 1440, 'daily at 19:00'); H.register('Leaders scoreboard', 1440, 'daily at 21:00');
   every('Evening PM reminder', '0 19 * * *', () => H.track('Evening PM reminder', () => require('./eveningRemind').runPm(log)).catch((e) => log('evening PM reminder failed:', e.message)), opts);
   every('Leaders scoreboard', '0 21 * * *', () => H.track('Leaders scoreboard', () => require('./eveningRemind').runLeaders(log)).catch((e) => log('leaders scoreboard failed:', e.message)), opts);
-  H.register('Invoice reminders', 1440, 'daily at 09:10');
-  every('Invoice reminders', '10 9 * * *', () => H.track('Invoice reminders', () => require('./invoiceRemind').run(log)).then((n) => { if (n) log('invoice reminders sent:', n); }).catch((e) => log('invoice reminders failed:', e.message)), opts);
+  // Invoice reminders at 09:10: off (owner, 13 Dec 2026 — «Paid» is kept in ADS BOX only, not in Boost Desk).
   // ADS BOX pay dates (owner, 5 Dec 2026): 08:30 pull + draft invoices, 09:00 each PM's list (📤 per customer; sends on the
   // pay date, 7 and 14 days late), 15:00 what is still not sent, every 15 min «paid» from ADS BOX. Only with ADS_BOX_KEY.
   if (require('./adsBox').on()) {

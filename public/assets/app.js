@@ -5306,7 +5306,7 @@
     const note = $('rpNote'); note.hidden = d.bot; if (!d.bot) note.innerHTML = '⚠ Telegram is not set up on the server, so reports cannot be sent from here yet.';
     const sa = $('rpSendAll'); sa.disabled = !t.unsent || !d.bot; sa.textContent = t.unsent ? `✈ Send all ${t.unsent} unsent` : '✓ Nothing to send';
     const rows = d.rows.filter((r) => rpFilter === 'all' || r.status === rpFilter);
-    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => '<span class="rp-st bad">● Not sent</span>', nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend — link a group first</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend — nothing to report</span>' };
+    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => `<span class="rp-st ${v2 ? 'info' : 'bad'}">● Not sent</span>`, nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend — link a group first</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend — nothing to report</span>' };
     $('rpBody').innerHTML = rows.length ? rows.map((r) => `<tr class="rp-r ${r.status}" data-rpc="${r.id}">
       <th scope="row"><span class="rp-cl"><span class="cr-av" aria-hidden="true">${esc(String(r.name || '?').trim().slice(0, 1).toUpperCase())}${pagePic(r.page, 'av')}</span><span class="rp-n"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="hint">${typeTags(r.type)}${r.group ? ` ✈ ${esc(r.group)}` : ''}${r.lives ? ` · ${r.lives} live${r.lives === 1 ? '' : 's'}` : ''}</span></span></span></th>
       <td class="num"><b>${r.spend > 0 ? money(r.spend) : '–'}</b></td>
@@ -5377,7 +5377,7 @@
   }
 
   // ---- Team reports (leaders): the day's reports of every team, grouped by Project Manager ----
-  let arDay = '', arFilter = 'all', arData = null, arTeam = ''; const arShut = {};
+  let arDay = '', arFilter = 'all', arData = null, arTeam = '', arV2Init = false; const arShut = {};
   async function loadAllRep() {
     const host = $('arList'); if (!arData) host.innerHTML = '<div class="card hint">Loading…</div>';
     try { arData = await api('/admin/reports' + (arDay ? '?day=' + arDay : '')); } catch (e) { host.innerHTML = `<div class="card hint">${esc(e.message)}</div>`; return; }
@@ -5386,24 +5386,35 @@
   function paintAllRep() {
     const d = arData, tmOf = (g) => g.team || g.name, tms = [...new Set(d.teams.map(tmOf))]; // several Project Managers can share one team
     if (arTeam && !tms.includes(arTeam)) arTeam = '';
+    const v2 = document.documentElement.classList.contains('admin-v2'); // the Admin redesign (owner, 14 Dec 2026): 4 cards, one filter bar, PM names, no tinted rows
+    if (v2 && !arV2Init) { arV2Init = true; if (d.totals.unsent && d.day === d.today) arFilter = 'unsent'; }
     // the numbers on top follow the chosen team
     const sel = d.teams.filter((g) => tmOf(g) === arTeam), add = (f) => sel.reduce((n, g) => n + (Number(g.totals[f]) || 0), 0), sp = Math.round(add('spend') * 100) / 100;
     const t = arTeam ? { sent: add('sent'), unsent: add('unsent'), nogroup: add('nogroup'), nospend: add('nospend'), clients: add('clients'), spend: sp, orders: add('orders'), cpo: add('orders') ? sp / add('orders') : null, teams: sel.length, teamsDone: sel.filter((g) => !g.totals.unsent).length } : d.totals;
     const isToday = d.day === d.today, hm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), due = t.sent + t.unsent;
     $('arDay').value = d.day; $('arDay').max = d.today; $('arNext').disabled = isToday;
     $('arSub').textContent = `${nice(d.day)} · ${t.teams} team${t.teams === 1 ? '' : 's'} · ${t.clients} clients`;
+    if (v2) $('arSub').textContent += ' · media buyers send from their own Reports page';
     const nb = $('allRepN'); if (nb) nb.textContent = isToday && d.totals.unsent ? d.totals.unsent : '';
     const tile = (k, cls, big, lab, sub) => `<button type="button" class="ca ${cls}" data-arf="${k}"${k === 'all' ? '' : ` aria-pressed="${arFilter === k}"`}><span class="ca-l">${lab}</span><b>${big}</b><small>${sub}</small></button>`;
-    $('arTiles').innerHTML = tile('sent', due && t.sent === due ? '' : 'mid', `${t.sent} / ${due}`, 'Reports sent', due ? `${Math.round(t.sent / due * 100)}% of clients with spend` : 'no spend yet')
+    if (v2) $('arTiles').innerHTML = tile('sent', '', `${t.sent} / ${due}`, 'Reports sent', `${due ? Math.round(t.sent / due * 100) + '% · ' : ''}${t.teamsDone} / ${t.teams} teams finished`)
+      + tile('unsent', t.unsent ? 'blue' : '', t.unsent, 'Not sent yet', t.unsent ? `in ${(arTeam ? sel : d.teams).filter((x) => x.totals.unsent).length} teams` : 'all done ✓')
+      + tile('nogroup', t.nogroup ? 'amber' : '', t.nogroup, 'No Telegram group', t.nogroup ? 'cannot get a report' : 'every client linked')
+      + tile('all', '', money(t.spend), 'Spend', d.anyOrders ? `${t.orders} orders${t.cpo != null ? ' · ' + money(t.cpo) + '/order' : ''}` : 'all teams');
+    else $('arTiles').innerHTML = tile('sent', due && t.sent === due ? '' : 'mid', `${t.sent} / ${due}`, 'Reports sent', due ? `${Math.round(t.sent / due * 100)}% of clients with spend` : 'no spend yet')
       + tile('unsent', t.unsent ? 'bad' : '', t.unsent, 'Not sent yet', t.unsent ? `in ${(arTeam ? sel : d.teams).filter((x) => x.totals.unsent).length} team${(arTeam ? sel : d.teams).filter((x) => x.totals.unsent).length === 1 ? '' : 's'}` : 'all done ✓')
       + tile('nogroup', t.nogroup ? 'mid' : '', t.nogroup, 'No Telegram group', t.nogroup ? 'cannot get a report' : 'every client linked')
       + tile('all', '', `${t.teamsDone} / ${t.teams}`, 'Teams finished', 'no report left to send')
       + tile('all', '', money(t.spend), 'Spend', d.anyOrders ? `${t.orders} orders${t.cpo != null ? ' · ' + money(t.cpo) + '/order' : ''}` : 'all teams');
     const F = [['all', 'All', t.clients, ''], ['unsent', 'Not sent', t.unsent, 'bad'], ['sent', 'Sent', t.sent, 'ok'], ['nogroup', 'No Telegram group', t.nogroup, 'warn'], ['nospend', 'No spend', t.nospend, '']];
-    $('arFilters').innerHTML = F.filter((f) => f[0] === 'all' || f[2]).map(([k, l, n, c]) => `<button type="button" class="rp-f ${c}" data-arf="${k}" aria-pressed="${arFilter === k}">${l} <b>${n}</b></button>`).join('') + '<span class="hint rp-auto">View only — each Project Manager sends from their own Reports page</span>';
-    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => '<span class="rp-st bad">● Not sent</span>', nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend</span>' };
+    if (v2) { const pmOf = (tm) => d.teams.filter((g) => tmOf(g) === tm).map((g) => g.name).join(' + ');
+      $('arFilters').innerHTML = `<label class="v2-sel">Team <select id="arTeamSel" aria-label="Team"><option value="">All teams (${tms.length})</option>${tms.map((tm) => `<option value="${esc(tm)}"${arTeam === tm ? ' selected' : ''}>${esc(pmOf(tm) || tm)}</option>`).join('')}</select></label>`
+        + `<div class="v2-seg" role="group" aria-label="Show">${[F[1], F[2], F[3], F[0], F[4]].filter((f) => f[0] === 'all' || f[2]).map(([k, l, n]) => `<button type="button" class="rp-f" data-arf="${k}" aria-pressed="${arFilter === k}">${l} <b>${n}</b></button>`).join('')}</div>`; }
+    else $('arFilters').innerHTML = F.filter((f) => f[0] === 'all' || f[2]).map(([k, l, n, c]) => `<button type="button" class="rp-f ${c}" data-arf="${k}" aria-pressed="${arFilter === k}">${l} <b>${n}</b></button>`).join('') + '<span class="hint rp-auto">View only — each Project Manager sends from their own Reports page</span>';
+    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => `<span class="rp-st ${v2 ? 'info' : 'bad'}">● Not sent</span>`, nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend</span>' };
     // One row of teams (21 Nov 2026): a tap shows only that team, opened, with one row per client
     const byF = (g) => g.rows.filter((r) => arFilter === 'all' || r.status === arFilter);
+    $('arTeams').hidden = v2;
     $('arTeams').innerHTML = `<button type="button" class="bchip" data-arteam="" aria-pressed="${!arTeam}">All teams <span class="num">${d.teams.reduce((n, g) => n + byF(g).length, 0)}</span></button>` + tms.map((t) => { const gs = d.teams.filter((g) => tmOf(g) === t); return `<button type="button" class="bchip${gs.some((g) => g.totals.unsent) ? ' has-bad' : ''}" data-arteam="${esc(t)}" aria-pressed="${arTeam === t}">${esc(t)} <span class="num">${gs.reduce((n, g) => n + byF(g).length, 0)}</span></button>`; }).join('');
     const groups = d.teams.filter((g) => !arTeam || tmOf(g) === arTeam).map((g) => ({ g, rows: byF(g) })).filter((x) => x.rows.length || arTeam);
     $('arList').innerHTML = groups.length ? groups.map(({ g, rows }) => {
@@ -5430,7 +5441,7 @@
       const f = ev.target.closest('#tab-allrep [data-arf]'); if (f && arData) { arFilter = arFilter === f.dataset.arf ? 'all' : f.dataset.arf; for (const k of Object.keys(arShut)) delete arShut[k]; paintAllRep(); return; }
       const h = ev.target.closest('#arList .ar-h'); if (h) { const s = h.closest('[data-arg]'), shut = !s.classList.contains('shut'); arShut[s.dataset.arg] = shut; s.classList.toggle('shut', shut); h.setAttribute('aria-expanded', String(!shut)); }
     });
-    document.addEventListener('change', (ev) => { if (ev.target.id === 'arDay' && ev.target.value) { arDay = ev.target.value; loadAllRep(); } });
+    document.addEventListener('change', (ev) => { if (ev.target.id === 'arDay' && ev.target.value) { arDay = ev.target.value; loadAllRep(); } if (ev.target.id === 'arTeamSel' && arData) { arTeam = ev.target.value; for (const k of Object.keys(arShut)) delete arShut[k]; paintAllRep(); } });
   })();
   (() => { // controls are wired once; the report dialog closing refreshes the list
     const go = (n) => { rpDay = addDaysIso(rpDay || (rpData && rpData.day) || me.today, n); loadReports(); };

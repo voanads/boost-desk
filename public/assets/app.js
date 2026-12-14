@@ -2397,21 +2397,19 @@
     let html = '';
     for (const g of d.groups) {
       const xs = list.filter((r) => r.group === g); if (!xs.length) continue;
-      html += `<tr class="pc-grp"><td colspan="4">${PC_G[g][0]} · ${xs.length}</td></tr>` + xs.map((r) => {
-        const w = r.work || {}, [wc, wl] = PC_WORK[w.level] || PC_WORK.none, nt = r.note || {}, when = pcWhen(r);
-        const pay = r.paid ? (r.slip === 'pending' ? '<span class="pc-pill warn">ស្លីប ABA រង់ចាំពិនិត្យ</span>' : '<span class="pc-pill ok">បានបង់</span>') : '<span class="pc-pill bad">មិនទាន់បង់</span>';
+      html += `<tr class="pc-grp"><td colspan="3">${PC_G[g][0]} · ${xs.length}</td></tr>` + xs.map((r) => {
+        const w = r.work || {}, [wc, wl] = PC_WORK[w.level] || PC_WORK.none, nt = r.note || {};
         const workTxt = w.level === 'none' ? '' : `<div class="hint">Report ${w.reported || 0} / ${w.spendDays || 0} ថ្ងៃ Boost${w.lastReport ? ` · ចុងក្រោយ ${pcDmy(w.lastReport)}` : ''}</div><div class="hint">${w.orders != null ? `${w.orders} orders${w.cpo != null ? ` · ${money(w.cpo)}/order` : ''} · ` : ''}${money(w.spend || 0)} · ${w.telegram ? '✈ គ្រុប ✓' : '<span class="pc-no">✈ គ្មានគ្រុប</span>'}</div>`;
         return `<tr data-key="${esc(r.key)}">
           <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${pcSafeUrl(r.link) ? ` · <a href="${esc(pcSafeUrl(r.link))}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.pages && r.pages.length > 1 ? `<div class="hint" title="${esc(r.pages.map((c) => c.name).join(' · '))}">📄 ${r.pages.length} Page ក្នុង Boost Desk</div>` : ''}${r.dupCode ? '<div><span class="pc-pill bad">កូដនៅលើ Client 2 — ផ្ដាច់មួយក្នុង 🗂</span></div>' : ''}${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}<div class="pc-who">${esc(r.pm)}${r.bdOnly || !r.mb || r.mb === '(គ្មាន)' ? '' : ` · MB ${esc(r.mb)}`}${r.service ? ` · ${esc(r.service)}` : ''}${r.status ? ` · ${esc(r.status)}` : ''}</div></td>
-          <td>${r.bdOnly ? `<span class="pc-pill idle">មិនមានក្នុង ADS BOX</span>${pcLinkBox(r.client.id)}` : `${pay}<div class="hint">ថ្ងៃបង់ ${pcDmy(r.payDate)}${when ? ` · <span class="${r.daysLeft < 0 || r.daysLeft === 0 ? 'pc-late' : ''}">${when}</span>` : ''}</div>${r.price ? `<div class="hint">${money(r.price)}${r.sends.length ? ` · 🧾 ផ្ញើ ${r.sends.length}/3` : ''}</div>` : ''}`}</td>
-          <td><span class="pc-pill ${wc}">${wl}</span>${workTxt}${!r.client && r.code && pcMineMode() ? `<div class="pc-link"><select data-link aria-label="ភ្ជាប់ទៅ Client"><option value="">ភ្ជាប់ទៅ Client…</option>${clients.filter((c) => !c.archived).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button type="button" class="sm" data-linkgo>ភ្ជាប់</button></div>` : ''}</td>
+          <td><span class="pc-pill ${wc}">${wl}</span>${workTxt}${r.bdOnly ? `<div><span class="pc-pill idle">មិនមានក្នុង ADS BOX</span></div>${pcLinkBox(r.client.id)}` : ''}${!r.client && r.code && pcMineMode() ? `<div class="pc-link"><select data-link aria-label="ភ្ជាប់ទៅ Client"><option value="">ភ្ជាប់ទៅ Client…</option>${clients.filter((c) => !c.archived).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button type="button" class="sm" data-linkgo>ភ្ជាប់</button></div>` : ''}</td>
           <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពភ្ញៀវ…')}<button type="button" class="pc-sos${/ជួយ/.test(nt.help || '') ? ' on' : ''}" data-sos aria-pressed="${/ជួយ/.test(nt.help || '')}" title="ផ្ញើទៅ OM / CEO តាម Telegram">🆘 សុំជំនួយ</button>
             <input class="w" data-f="action" maxlength="300" placeholder="សរសេរខ្លីៗ៖ បញ្ហា ឬអ្វីដែលបានធ្វើ…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
             <input type="hidden" data-f="reason" value="${esc(nt.reason || '')}"><input type="hidden" data-f="follow" value="${esc(nt.follow || '')}"><input type="hidden" data-f="help" value="${esc(nt.help || '')}">
             ${nt.ack ? `<span class="pc-ack">✋ ${esc(nt.ack.by)} នឹងជួយ</span>` : ''}${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
       }).join('');
     }
-    $('pcBody').innerHTML = html || `<tr><td colspan="4" class="hint">${pcRows().length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
+    $('pcBody').innerHTML = html || `<tr><td colspan="3" class="hint">${pcRows().length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
     $('pcBody').querySelectorAll('tr[data-key]').forEach((tr) => {
       // owner, 13 Dec 2026: «too complicated — let them write or pick one or two things»: a status, one line of text, and 🆘
       const save = async () => {

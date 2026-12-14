@@ -2273,7 +2273,7 @@
   const pcAgo = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? `${Math.max(1, m)} នាទីមុន` : m < 1440 ? `${Math.round(m / 60)} ម៉ោងមុន` : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
   function paintPcOwner(d, mine) {
     const host = $('pcOwner'), all = $('pcAll'), sum = $('pcAllSum');
-    host.hidden = mine; sum.hidden = mine; if (mine) { all.open = true; return; }
+    host.hidden = mine; sum.hidden = mine; if (mine) { all.open = true; all.classList.remove('pc-ownerall'); return; }
     // owner, 14 Dec 2026: «move the table below into the box above, and remove the box above» — the detailed table now sits
     // under the team cards, open, showing the chosen team; it is taken out before the view is redrawn and put back after
     all.open = true; if (all.parentElement !== host.parentElement) host.after(all);
@@ -2304,15 +2304,19 @@
         <section class="pco-sec"><div class="pco-h"><h2>ក្រុមនីមួយៗ</h2><span class="hint">ក្រុមដែលមានការងារមិនទាន់ធ្វើ នៅខាងលើ · ចុចក្រុម ដើម្បីមើលភ្ញៀវ</span></div>
           <div class="pco-cards">${withP.map(card).join('') || '<div class="hint">គ្មានក្រុមណាមានបញ្ហាទេ 🎉</div>'}</div>
           ${clean.length ? `<p class="pco-clean">✅ គ្មានបញ្ហា៖ ${clean.map((x) => esc(x.t)).join(' · ')}</p>` : ''}</section>
+        <div class="pco-slot" id="pcAllSlot"></div>
 
       </div><aside class="pco-side">
         <section class="pco-box"><h2>សុំជំនួយ</h2>${asks.length ? asks.map((r) => `<div class="pco-ask"><b>${esc(r.name)}</b><span class="hint">${esc(pcPmOf(r))} · ${esc(r.note.help)}${r.note.real ? ' · ' + esc(r.note.real) : ''}${r.note.reason ? ' · ' + esc(r.note.reason) : ''}</span>${r.note.action ? `<span class="hint">សកម្មភាព: ${esc(r.note.action)}</span>` : ''}
           ${r.note.ack ? `<span class="pco-ok">✓ ${esc(r.note.ack.by)} នឹងជួយ</span>` : `<button type="button" class="primary sm" data-ack="${esc(r.key)}">✋ ខ្ញុំនឹងជួយ</button>`}</div>`).join('') : '<p class="hint">គ្មាន PM ឬ MB សុំជំនួយទេ</p>'}
           <p class="hint pco-foot">សំណើថ្មីផ្ញើទៅ Telegram របស់អ្នកភ្លាមៗ</p></section>
         <section class="pco-box"><h2>PM / MB ទើបសរសេរ</h2>${recent.length ? recent.map((r) => `<div class="pco-rec"><span class="hint">${pcAgo(r.note.at)}</span><span><b>${esc(r.note.by || '')}</b> · ${esc(r.name)}<br><span class="hint">${esc(r.note.action || r.note.real)}</span></span></div>`).join('') : '<p class="hint">មិនទាន់មាន</p>'}</section>
-      </aside></div>
-      <div class="pco-slot" id="pcAllSlot"></div>`;
+      </aside></div>`;
     $('pcAllSlot').append(all); sum.hidden = true;
+    // owner, 14 Dec 2026: the table sits in the empty space under the team cards, without its two filter rows (status
+    // chips; 🗂 / 🔗 / PM / search / ticks) — the team card is the only choice; filters kept at their defaults
+    all.classList.add('pc-ownerall'); pcG = ''; pcDbl = false; pcUnl = false; pcBd = false;
+    ['pcQ'].forEach((id) => { if ($(id)) $(id).value = ''; }); ['pcNoAct', 'pcHelp', 'pcWeak', 'pcOk'].forEach((id) => { if ($(id)) $(id).checked = false; });
     host.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { pcOpenTeam = b.dataset.team; pcPM = pcOpenTeam; pcG = ''; paintPmClients(); });
     host.querySelectorAll('[data-ack]').forEach((b) => b.onclick = async () => { b.disabled = true;
       try { const a = await api('/admin/pm-clients/ack', { method: 'POST', body: { key: b.dataset.ack } }); const r = pcData.rows.find((x) => x.key === b.dataset.ack); if (r && r.note) r.note.ack = a; paintPcOwner(pcData, false); toast('PM នឹងឃើញថាលោកអ្នកនឹងជួយ'); }

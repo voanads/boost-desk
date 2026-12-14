@@ -295,11 +295,12 @@
     const first = document.querySelector('nav.tabs button[data-tab="reports"]');
     if (first) { const g = document.createElement('span'); g.className = 'navgrp'; g.id = 'navGrpMbMore'; g.textContent = 'More'; first.parentNode.insertBefore(g, first); try { if (localStorage.getItem('bd-grp-navGrpMbMore') === null) localStorage.setItem('bd-grp-navGrpMbMore', '1'); } catch (_) {} }
   }
-  document.querySelectorAll('nav.tabs .navgrp').forEach((g) => {
+  const navGroups = () => document.querySelectorAll('nav.tabs .navgrp').forEach((g) => { // fold a menu group; run again after the menu is reordered (adminMenu)
     const key = 'bd-grp-' + g.id, apply = () => { let closed = false; try { closed = localStorage.getItem(key) === '1'; } catch (_) {} g.classList.toggle('closed', closed); let n = g.nextElementSibling; while (n && !n.classList.contains('navgrp')) { if (n.dataset && n.dataset.tab) n.classList.toggle('grp-hidden', closed); n = n.nextElementSibling; } };
     g.onclick = () => { try { localStorage.setItem(key, g.classList.contains('closed') ? '0' : '1'); } catch (_) {} apply(); };
     apply();
   });
+  navGroups();
   function showTab(name) {
     if (me && me.tasksOff) { document.body.classList.add('tasks-off'); const mb0 = document.querySelector('nav.tabs button[data-tab="mytasks"]'); if (mb0) mb0.hidden = true; if (name === 'mytasks' || name === 'target') name = document.body.dataset.site === 'admin' ? 'main' : 'dashboard'; }
     if (name === 'checklist') name = 'dashboard'; // Home was merged into the Dashboard
@@ -6207,6 +6208,7 @@ Thank you for working with Ads Box!`,
       grp('navGrpManage', 'System'), btn('adaccts'), btn('admin'), btn('settings'), $('waNav')].filter(Boolean);
     const first = nav.querySelector('[data-tab=mytasks]') || nav.firstChild;
     order.forEach((el) => nav.insertBefore(el, first));
+    nav.querySelectorAll('.grp-hidden').forEach((el) => el.classList.remove('grp-hidden')); navGroups();
     document.documentElement.classList.add('admin-v2');
     const h1 = document.querySelector('#tab-main .ohead h1'), hi = $('mHint');
     if (h1 && me) h1.textContent = `សួស្ដី ${me.name}`; if (hi) hi.textContent = 'អ្វីដែលត្រូវធ្វើឥឡូវ · ក្រុមនីមួយៗថ្ងៃនេះ · លុយខែនេះ';

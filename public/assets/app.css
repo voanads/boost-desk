@@ -4963,3 +4963,8 @@ button.pc-tile{align-items:stretch}
 .v2-tbl td .hint{display:block;font-size:var(--fs-sm)}
 .v2-tbl .rp-st{margin-top:2px}
 .v2-tbl thead th{text-transform:none!important;letter-spacing:normal!important;font-size:var(--fs-sm)!important}
+/* Admin redesign · Clients Board (owner, 14 Dec 2026): 4 cards, a team select, «3 to do» in words */
+.admin-v2 #bKpis.ar-tiles{margin:12px 0 14px}
+.admin-v2 #bTeams{margin:0 0 12px;flex:none}
+.cr-badge.v2{width:auto!important;min-width:0!important;padding:1px 8px!important;border-radius:99px!important;font-size:var(--fs-2xs)!important;font-weight:600;background:var(--brand-soft)!important;color:var(--brand-text)!important;white-space:nowrap}
+.cr-badge.v2.urgent{background:var(--danger-soft)!important;color:var(--danger)!important}

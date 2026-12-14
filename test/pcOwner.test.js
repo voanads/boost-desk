@@ -42,3 +42,6 @@ console.log('board v2 ok');
 // Admin menu like the PM's: one group, one list, Settings last (owner, 14 Dec 2026 23:24)
 assert.ok(app2.includes("btn('main'), btn('allrep'), btn('alllive'), btn('allpay'), btn('pmclients'), btn('adaccts'), btn('admin'), $('waNav'), btn('settings')"));
 console.log('admin menu like PM ok');
+// ស្ថានភាពភ្ញៀវ PM redesign (Admin only): the 4 cards and a team table
+assert.ok(app2.includes('const teamsHtml = v2') && app2.includes("v2Card('មិនទាន់មានសកម្មភាព'"));
+console.log('pmclients v2 ok');

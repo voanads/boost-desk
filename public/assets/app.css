@@ -4968,3 +4968,9 @@ button.pc-tile{align-items:stretch}
 .admin-v2 #bTeams{margin:0 0 12px;flex:none}
 .cr-badge.v2{width:auto!important;min-width:0!important;padding:1px 8px!important;border-radius:99px!important;font-size:var(--fs-2xs)!important;font-weight:600;background:var(--brand-soft)!important;color:var(--brand-text)!important;white-space:nowrap}
 .cr-badge.v2.urgent{background:var(--danger-soft)!important;color:var(--danger)!important}
+
+/* Admin redesign · ស្ថានភាពភ្ញៀវ PM (owner, 14 Dec 2026): the 4 cards and a team table */
+.admin-v2 #pcOwner .ar-tiles{margin:12px 0 16px}
+.v2-bar i.ok{background:var(--ok)}
+.admin-v2 #pcOwner .v2-teams{margin-bottom:16px}
+.admin-v2 #pcOwner .v2-th .hint{margin-left:auto}

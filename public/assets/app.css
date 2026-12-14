@@ -4887,5 +4887,9 @@ button.pc-tile{align-items:stretch}
 .pc-sos{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .wrap .pc-ed button.pc-sos.on{background:var(--live) !important;border-color:var(--live) !important;color:#fff !important} /* the .wrap button:not(…×N) rule outweighs any class chain */
 .pc-ed .pc-ack,.pc-ed .pc-saved,.pc-ed .pc-todo{grid-column:1/-1}
-.pco-slot{margin-top:20px}.pco-slot>.pc-all{margin:0}
+.pco-slot>.pc-all{margin:0}
 .pco-slot>.pc-all>.pc-tools:first-of-type{margin-top:0}
+.pc-ownerall>.pc-tiles,.pc-ownerall>.pc-pms,.pc-ownerall>.pc-sum,.pc-ownerall>.pc-tools,.pc-ownerall>#pcBdPanel{display:none!important}
+.pc-ownerall>#pcMainPanel{margin-top:0;display:block!important}
+.pco-slot .pc-t{min-width:0}
+.pco-slot .pc-ed{min-width:220px}

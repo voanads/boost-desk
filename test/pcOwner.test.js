@@ -23,3 +23,6 @@ console.log('pc table ok');
 // the note editor asks for two things only (owner, 13 Dec 2026): a status + one line, and 🆘; reason / follow are kept, not asked
 assert.ok(app2.includes('data-sos') && app2.includes('type="hidden" data-f="reason"') && app2.includes('type="hidden" data-f="follow"') && !app2.includes("pcSel('reason'"));
 console.log('pc note ok');
+// Admin website menu grouped by job (owner, 14 Dec 2026: UX/UI redesign, Admin only)
+assert.ok(app2.includes('function adminMenu()') && app2.includes("grp('navGrpClients', 'Clients')") && (app2.match(/adminMenu\(\);/g) || []).length === 2);
+console.log('admin menu ok');

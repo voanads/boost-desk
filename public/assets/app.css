@@ -4950,3 +4950,16 @@ button.pc-tile{align-items:stretch}
 .rp-st.info{background:var(--brand-soft);color:var(--brand-text)}
 .admin-v2 .ar-g{border-radius:14px!important}
 @media (max-width:1100px){.admin-v2 .ar-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* Admin redesign · Payments and Live boosts (owner, 14 Dec 2026) */
+.admin-v2 #tab-allpay .ar-tiles,.admin-v2 #tab-alllive .ar-tiles{margin:12px 0 16px}
+.ar-tiles .ca b small{font-size:16px;font-weight:500;color:var(--muted)}
+.v2-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.v2-bar .spacer{flex:1}
+.v2-tools{position:relative}
+.v2-tools>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:600;font-size:var(--fs-lg)}
+.v2-tools>summary::-webkit-details-marker{display:none}
+.v2-tools-in{position:absolute;right:0;top:46px;z-index:20;width:min(420px,90vw);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:14px;display:flex;flex-direction:column;gap:10px}
+.v2-unl>summary{cursor:pointer;list-style:none}.v2-unl>summary::-webkit-details-marker{display:none}.v2-unl[open]>summary .hint{display:none}
+.v2-tbl{border-radius:14px!important;overflow:hidden}
+.v2-tbl td .hint{display:block;font-size:var(--fs-sm)}
+.v2-tbl .rp-st{margin-top:2px}
+.v2-tbl thead th{text-transform:none!important;letter-spacing:normal!important;font-size:var(--fs-sm)!important}

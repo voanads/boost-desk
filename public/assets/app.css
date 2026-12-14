@@ -4953,7 +4953,7 @@ button.pc-tile{align-items:stretch}
 /* Admin redesign · Payments and Live boosts (owner, 14 Dec 2026) */
 .admin-v2 #tab-allpay .ar-tiles,.admin-v2 #tab-alllive .ar-tiles{margin:12px 0 16px}
 .ar-tiles .ca b small{font-size:16px;font-weight:500;color:var(--muted)}
-.v2-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.v2-bar .spacer{flex:1}
+.v2-fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.v2-fbar .spacer{flex:1}
 .v2-tools{position:relative}
 .v2-tools>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:600;font-size:var(--fs-lg)}
 .v2-tools>summary::-webkit-details-marker{display:none}

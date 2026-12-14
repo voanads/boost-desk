@@ -6255,6 +6255,16 @@ Thank you for working with Ads Box!`,
   // owner, 14 Dec 2026 22:24: «keep the left menu as before, change only the UI inside» — no regrouping, only the new page designs
   function adminMenu() {
     document.documentElement.classList.add('admin-v2');
+    // owner, 14 Dec 2026 23:24: «design the admin menu the same as the PM's» — one group, one plain list, Settings last
+    const nav = document.querySelector('nav.tabs');
+    if (nav) {
+      const g = $('navGrpAdmin'), btn = (k) => nav.querySelector(`[data-tab=${k}]`);
+      if (g) { g.textContent = 'Admin'; g.hidden = false;
+        const list = [btn('main'), btn('allrep'), btn('alllive'), btn('allpay'), btn('pmclients'), btn('adaccts'), btn('admin'), $('waNav'), btn('settings')].filter(Boolean);
+        nav.insertBefore(g, nav.firstChild); for (const el of list.slice().reverse()) g.insertAdjacentElement('afterend', el);
+        ['navGrpManage', 'navGrpWork'].forEach((id) => { const x = $(id); if (x) x.hidden = true; });
+        nav.querySelectorAll('.grp-hidden').forEach((el) => el.classList.remove('grp-hidden')); navGroups(); }
+    }
     const h1 = document.querySelector('#tab-main .ohead h1'), hi = $('mHint');
     if (h1 && me) h1.textContent = `សួស្ដី ${me.name}`; if (hi) hi.textContent = 'អ្វីដែលត្រូវធ្វើឥឡូវ · ក្រុមនីមួយៗថ្ងៃនេះ · លុយខែនេះ';
   }

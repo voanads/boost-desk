@@ -39,3 +39,6 @@ console.log('pay/live v2 ok');
 // Clients Board redesign (Admin only): team select, cards, words in the badges
 assert.ok(app2.includes('id="bTeamSel"') && app2.includes('`${c.st.open} to do`'));
 console.log('board v2 ok');
+// Admin menu like the PM's: one group, one list, Settings last (owner, 14 Dec 2026 23:24)
+assert.ok(app2.includes("btn('main'), btn('allrep'), btn('alllive'), btn('allpay'), btn('pmclients'), btn('adaccts'), btn('admin'), $('waNav'), btn('settings')"));
+console.log('admin menu like PM ok');

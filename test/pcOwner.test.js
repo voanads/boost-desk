@@ -32,3 +32,7 @@ console.log('admin main v2 ok');
 // Team reports redesign (Admin only): one filter bar with a team select, no tinted rows
 assert.ok(app2.includes('id="arTeamSel"') && app2.includes("rp-st ${v2 ? 'info' : 'bad'}"));
 console.log('allrep v2 ok');
+// Payments + Live boosts redesign (Admin only): PM names from the server, one filter bar, tools in a menu
+const cs2 = fs.readFileSync(__dirname + '/../src/routes/client-status.js', 'utf8');
+assert.ok((cs2.match(/pm: u\.name/g) || []).length === 2 && app2.includes('function paintAllPayV2()') && app2.includes('function paintAllLiveV2()') && app2.includes('⋯ ADS BOX tools'));
+console.log('pay/live v2 ok');

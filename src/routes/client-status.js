@@ -54,7 +54,7 @@ module.exports = function mountClientStatus(app, api, deps) {
       const sent = {};
       for (const l of list) {
         if (!(l.clientId in sent)) { try { const e = await db.getEntry(u.fb_id, today, l.clientId); sent[l.clientId] = (e && e.reportSent && e.reportSent.at) || ''; } catch (_) { sent[l.clientId] = ''; } }
-        rows.push({ team: teamOf[u.fb_id] || u.name, client: l.client, page: l.page, time: l.time, start: l.start, spend: l.spend, comments: l.comments, messages: l.messages, perComment: l.perComment, camps: l.campaigns.length,
+        rows.push({ team: teamOf[u.fb_id] || u.name, pm: u.name, client: l.client, page: l.page, time: l.time, start: l.start, spend: l.spend, comments: l.comments, messages: l.messages, perComment: l.perComment, camps: l.campaigns.length,
           state: l.end != null && l.end <= now ? 'ended' : l.end != null ? 'on' : '', sent: sent[l.clientId] });
       }
     }
@@ -69,7 +69,7 @@ module.exports = function mountClientStatus(app, api, deps) {
       let inv = [], names = {}; try { inv = await db.listInvoices(u.fb_id, from, today); if (inv.length) for (const c of await db.listClients(u.fb_id)) names[c.id] = c.name; } catch (_) {}
       // db.listInvoices returns camelCase rows (clientId, sentAt, paidAt) — reading client_id / sent_at / paid_at here showed
       // every invoice as "not sent · not paid" with no client name, and Paid as $0.
-      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, client: names[i.clientId] || i.clientName || '', number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
+      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, pm: u.name, client: names[i.clientId] || i.clientName || '', number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
         adsBox: require('../adsBox').isAdsBoxInvoice(i) ? require('../adsBox').slipUrl(i) : '',
         days: i.paidAt ? 0 : Math.max(0, Math.round((new Date(today) - new Date(i.date)) / 864e5)) });
     }

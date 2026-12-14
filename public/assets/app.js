@@ -2882,14 +2882,19 @@
     const tot = { clients: scope.length, total: sum((c) => c.st.total), done: sum((c) => c.st.done), urgent: sum((c) => c.st.urgent), spend: sum((c) => c.month.spend), busy: scope.filter((c) => c.st.open).length, ai: sum((c) => c.st.ai) };
     const pct = tot.total ? Math.round(tot.done / tot.total * 100) : 0;
     const ords = scope.filter((c) => c.month.orders > 0), avg = ords.length ? ords.reduce((a, c) => a + (c.month.ordSpend || c.month.spend), 0) / ords.reduce((a, c) => a + c.month.orders, 0) : null;
-    $('bKpis').innerHTML = `
+    const v2 = isV2(); $('bKpis').className = v2 ? 'ar-tiles' : 'bkpis';
+    if (v2) $('bKpis').innerHTML = v2Card('Clients', tot.clients, `${tot.busy} with work left`) + v2Card('Done today', `${tot.done} <small>/ ${tot.total}</small>`, `${pct}% of menu &amp; tasks`) + v2Card('Urgent', tot.urgent, tot.urgent ? 'unpaid, overspend…' : 'nothing urgent', tot.urgent ? 'red' : '', 'data-f="urgent"', bF === 'urgent') + v2Card('Spent this month', money(tot.spend), avg != null ? 'avg ' + money(avg) + ' per order' : 'this month');
+    else $('bKpis').innerHTML = `
       <div class="bk bk-ring"><span class="ring" style="--p:${pct}"><b class="num">${pct}%</b></span><span><span class="lbl">Done today</span><b class="num">${tot.done}<small>/${tot.total}</small></b><span class="sub">menu &amp; tasks${tot.ai ? ` · ✨ ${tot.ai} AI idea${tot.ai === 1 ? '' : 's'}` : ''}</span></span></div>
       <div class="bk"><span class="lbl">Clients</span><b class="num">${tot.clients}</b><span class="sub">${tot.busy} with work left</span></div>
       <div class="bk ${tot.urgent ? 'bad' : ''}"><span class="lbl">Urgent</span><b class="num">${tot.urgent}</b><span class="sub">${tot.urgent ? 'unpaid, overspend…' : 'nothing urgent'}</span></div>
       <div class="bk"><span class="lbl">Spent this month</span><b class="num">${money(tot.spend)}</b><span class="sub">${avg != null ? 'avg ' + money(avg) + ' per order' : esc(nice(d.from).replace(/ \d{4}$/, '')) + ' – today'}</span></div>`;
     const cnt = (id) => all.filter((c) => (id === '__none' ? !c.team : c.team === id)).length;
     const chips = [['', 'All teams', all.length], ...d.teams.map((t) => [t.id, t.name, cnt(t.id)]), ...(cnt('__none') ? [['__none', 'No team', cnt('__none')]] : [])];
-    $('bTeams').innerHTML = chips.map(([id, n, k]) => `<button type="button" class="bchip" data-bteam="${esc(id)}" aria-pressed="${bTeam === id}">${esc(n)} <span class="num">${k}</span></button>`).join('');
+    if (v2) { const pmOf = (id) => [...new Set(all.filter((c) => (id === '__none' ? !c.team : c.team === id)).map((c) => c.ownerName))].join(' + ');
+      $('bTeams').innerHTML = `<label class="v2-sel">Team <select id="bTeamSel" aria-label="Team">${chips.filter(([id, , k]) => !id || k).map(([id, n, k]) => `<option value="${esc(id)}"${bTeam === id ? ' selected' : ''}>${esc(id ? (id === '__none' ? 'No team' : pmOf(id) || n) : n)} (${k})</option>`).join('')}</select></label>`;
+      $('bTeamSel').onchange = () => { bTeam = $('bTeamSel').value; bPicked = false; renderBoard(); }; }
+    else $('bTeams').innerHTML = chips.map(([id, n, k]) => `<button type="button" class="bchip" data-bteam="${esc(id)}" aria-pressed="${bTeam === id}">${esc(n)} <span class="num">${k}</span></button>`).join('');
     document.querySelectorAll('#bFilter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === bF)));
     document.querySelectorAll('#bSortSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === bSortK)));
     let list = scope.filter((c) => bF === 'all' || (bF === 'open' ? c.st.open > 0 : bF === 'urgent' ? c.st.urgent > 0 : c.st.total > 0 && !c.st.open))
@@ -2904,7 +2909,7 @@
       const head = !bTeam && c.team !== lastTeam ? `<div class="bl-team">${esc(c.team ? teamName[c.team] || 'Team' : 'No team')}</div>` : ''; lastTeam = c.team;
       return `${head}<button type="button" class="crow${bKey(c) === bSel ? ' on' : ''}" role="option" aria-selected="${bKey(c) === bSel}" data-bsel="${esc(bKey(c))}" style="--i:${Math.min(i, 14)}">
         <span class="cr-av" aria-hidden="true">${esc(String(c.name || '?').trim().slice(0, 1).toUpperCase())}${pagePic(c.pageId, 'av')}</span>
-        <span class="cr-n"><b>${esc(c.name)}${c.st.open ? `<span class="cr-badge${c.st.urgent ? ' urgent' : ''}" title="${c.st.open} left to do today">${c.st.open}</span>` : c.st.total ? '<span class="cr-done" title="All done today">✓</span>' : ''}</b><span class="cr-tags">${typeTags(c.type)}<span class="cr-owner">${esc(c.ownerName)}</span>${!c.hasGroup ? '<span class="chip nogroup">No group</span>' : ''}</span></span>
+        <span class="cr-n"><b>${esc(c.name)}${c.st.open ? `<span class="cr-badge${c.st.urgent ? ' urgent' : ''}${v2 ? ' v2' : ''}" title="${c.st.open} left to do today">${v2 ? (c.st.urgent ? `${c.st.urgent} urgent` : `${c.st.open} to do`) : c.st.open}</span>` : c.st.total ? '<span class="cr-done" title="All done today">✓</span>' : ''}</b><span class="cr-tags">${typeTags(c.type)}<span class="cr-owner">${esc(c.ownerName)}</span>${!c.hasGroup ? '<span class="chip nogroup">No group</span>' : ''}</span></span>
         <span class="cr-v"><b class="num">${c.month.spend ? money(c.month.spend) : '–'}</b><span class="hint">${c.month.orders ? `${c.month.orders.toLocaleString('en-US')} orders${c.cpo ? ' · ' + money(c.cpo) : ''}` : 'this month'}</span></span>
       </button>`;
     }).join('') || `<div class="empty">${q ? 'Nothing matches your search.' : bF !== 'all' ? 'No client in this view.' : 'No clients yet.'}</div>`;
@@ -2937,6 +2942,7 @@
   }
   $('tab-board').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-bteam]'); if (t) { bTeam = t.dataset.bteam; bPicked = false; renderBoard(); return; }
+    const kf = ev.target.closest('#bKpis [data-f]'); if (kf) { bF = bF === kf.dataset.f ? 'all' : kf.dataset.f; bPicked = false; renderBoard(); return; }
     const f = ev.target.closest('#bFilter [data-f]'); if (f) { bF = f.dataset.f; bPicked = false; renderBoard(); return; }
     const k = ev.target.closest('#bSortSeg [data-k]'); if (k) { bSortK = k.dataset.k; renderBoard(); return; }
     const r = ev.target.closest('[data-bsel]'); if (r) { bSel = r.dataset.bsel; bPicked = true; $('bWrap').classList.add('show-detail'); renderBoard(); if (!matchMedia('(min-width: 901px)').matches) window.scrollTo({ top: $('bWrap').offsetTop - 70, behavior: calm ? 'auto' : 'smooth' }); else if (!calm && $('bDetail').animate) $('bDetail').animate([{ opacity: 0, transform: 'translateX(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }); return; }

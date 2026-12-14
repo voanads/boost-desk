@@ -4947,3 +4947,7 @@ button.pc-tile{align-items:stretch}
 .v2-quiet{padding:12px 20px;border-top:1px solid var(--line)}
 @media (max-width:1099px){.v2-acts,.v2-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.v2-acts,.v2-kpis{grid-template-columns:minmax(0,1fr)}}
+/* Admin redesign: names as written (the global table header style upper-cases them), softer cards everywhere on /admin */
+.v2-table th,.v2-table td{text-transform:none!important;letter-spacing:normal!important}
+.v2-table thead th{letter-spacing:.02em!important}
+.admin-v2 .panel{border-radius:14px!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 16px rgba(15,23,42,.04)!important}

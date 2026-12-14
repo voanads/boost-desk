@@ -4893,3 +4893,25 @@ button.pc-tile{align-items:stretch}
 .pc-ownerall>#pcMainPanel{margin-top:0;display:block!important}
 .pco-slot .pc-t{min-width:0}
 .pco-slot .pc-ed{min-width:220px}
+
+/* ===== Admin website · UX/UI redesign step 1 (owner, 14 Dec 2026: «Update Admin only») =====
+   A navy sidebar grouped by job (Daily work · Clients · System), the page on a light grey ground. Desktop only; phones keep the bottom bar. */
+@media (min-width:1100px){
+  .admin-v2 header.appbar{background:#0B1220!important;border:0!important;box-shadow:none!important;width:248px!important}
+  .admin-v2 body{padding-left:272px!important}
+  .admin-v2 header.appbar .bname,.admin-v2 header.appbar .bname small{color:#fff!important}
+  .admin-v2 header.appbar .bname small{color:#8A9AB3!important}
+  .admin-v2 nav.tabs .navgrp:not([hidden]){color:#8A9AB3!important;font-size:11px!important;letter-spacing:.06em!important;padding:18px 12px 6px!important}
+  .admin-v2 nav.tabs button,.admin-v2 nav.tabs .navlink{color:#CBD5E1!important;background:transparent!important;border-radius:10px!important}
+  .admin-v2 nav.tabs button:hover,.admin-v2 nav.tabs .navlink:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
+  .admin-v2 nav.tabs button[aria-selected=true]{background:#2563EB!important;color:#fff!important}
+  .admin-v2 nav.tabs .navbadge{background:#DC2626!important;color:#fff!important;font-weight:700}
+  .admin-v2 nav.tabs button[aria-selected=true] .navbadge{background:rgba(255,255,255,.22)!important}
+  .admin-v2 header.appbar .who{border-top-color:#1E293B!important;color:#CBD5E1}
+  .admin-v2 header.appbar .who #whoName{color:#fff!important}
+  .admin-v2 header.appbar .who #whoAvatar{background:#1E3A8A!important;color:#fff!important}
+  .admin-v2 header.appbar .themebtn{background:transparent!important;border-color:#1E293B!important;color:#CBD5E1!important}
+  .admin-v2 header.appbar .themebtn:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
+  .admin-v2 #logoutBtn{background:transparent!important;color:#CBD5E1!important;border-color:transparent!important}
+  .admin-v2 #logoutBtn:hover{color:#fff!important}
+}

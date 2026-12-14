@@ -29,3 +29,6 @@ console.log('admin menu ok');
 // Admin Main Dashboard redesign (owner, 14 Dec 2026): do-now cards, today's numbers, a table of teams
 assert.ok(app2.includes("classList.contains('admin-v2')") && app2.includes('data-v2go') && app2.includes('function loadV2Extra()'));
 console.log('admin main v2 ok');
+// Team reports redesign (Admin only): one filter bar with a team select, no tinted rows
+assert.ok(app2.includes('id="arTeamSel"') && app2.includes("rp-st ${v2 ? 'info' : 'bad'}"));
+console.log('allrep v2 ok');

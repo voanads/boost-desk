@@ -4930,3 +4930,23 @@ button.pc-tile{align-items:stretch}
 .v2-table th,.v2-table td{text-transform:none!important;letter-spacing:normal!important}
 .v2-table thead th{letter-spacing:.02em!important}
 .admin-v2 .panel{border-radius:14px!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 16px rgba(15,23,42,.04)!important}
+/* ===== Admin redesign · shared parts (owner, 14 Dec 2026): one KPI card, one filter bar, one status pill ===== */
+.admin-v2 .ar-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:16px!important}
+.admin-v2 .ar-tiles .ca{border:1px solid var(--line)!important;border-radius:14px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 16px rgba(15,23,42,.04);padding:16px 18px!important;gap:4px!important}
+.admin-v2 .ar-tiles .ca b{color:var(--ink)!important;font-size:28px!important}
+.admin-v2 .ar-tiles .ca.blue b{color:var(--brand-text)!important}.admin-v2 .ar-tiles .ca.amber b{color:var(--warn)!important}.admin-v2 .ar-tiles .ca.red b{color:var(--danger)!important}
+.admin-v2 .ar-tiles .ca-l{text-transform:none!important;letter-spacing:normal!important;font-size:var(--fs-lg)!important;font-weight:500!important;color:var(--muted)!important}
+.admin-v2 .ar-tiles .ca small{font-size:var(--fs-md)!important}
+.admin-v2 .ar-tiles .ca[aria-pressed=true]{outline:none!important;border-color:var(--brand)!important;box-shadow:0 0 0 3px var(--brand-soft)!important}
+.admin-v2 .ar-tiles .ca:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))!important}
+.admin-v2 #arFilters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 14px}
+.v2-sel{display:inline-flex;gap:8px;align-items:center;font-size:var(--fs-lg);color:var(--muted)}
+.v2-sel select{font:inherit;font-size:var(--fs-lg);height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 10px;max-width:280px}
+.v2-seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--bg-2);border-radius:10px;padding:3px}
+.v2-seg .rp-f{background:transparent!important;border-radius:8px!important;height:34px!important;color:var(--muted)!important;font-size:var(--fs-md)!important}
+.v2-seg .rp-f b{color:inherit!important;font-weight:600}
+.v2-seg .rp-f[aria-pressed=true]{background:var(--surface)!important;color:var(--ink)!important;box-shadow:0 1px 2px rgba(15,23,42,.12)!important;font-weight:600}
+.admin-v2 .rp-r.unsent{background:none!important}
+.rp-st.info{background:var(--brand-soft);color:var(--brand-text)}
+.admin-v2 .ar-g{border-radius:14px!important}
+@media (max-width:1100px){.admin-v2 .ar-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}

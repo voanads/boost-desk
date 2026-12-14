@@ -24,7 +24,7 @@ console.log('pc table ok');
 assert.ok(app2.includes('data-sos') && app2.includes('type="hidden" data-f="reason"') && app2.includes('type="hidden" data-f="follow"') && !app2.includes("pcSel('reason'"));
 console.log('pc note ok');
 // Admin website menu grouped by job (owner, 14 Dec 2026: UX/UI redesign, Admin only)
-assert.ok(app2.includes('function adminMenu()') && app2.includes("grp('navGrpClients', 'Clients')") && (app2.match(/adminMenu\(\);/g) || []).length === 2);
+assert.ok(app2.includes('function adminMenu()') && !app2.includes("grp('navGrpClients', 'Clients')")); // owner 14 Dec 22:24: the menu stays as before
 console.log('admin menu ok');
 // Admin Main Dashboard redesign (owner, 14 Dec 2026): do-now cards, today's numbers, a table of teams
 assert.ok(app2.includes("classList.contains('admin-v2')") && app2.includes('data-v2go') && app2.includes('function loadV2Extra()'));

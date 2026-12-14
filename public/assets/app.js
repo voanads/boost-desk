@@ -6201,15 +6201,8 @@ Thank you for working with Ads Box!`,
   }
   async function stopWorkAs() { try { const r = await api('/work-as/stop', { method: 'POST' }); location.href = r.go; } catch (e) { toast(e.message); } }
   // /admin menu grouped by job (owner, 14 Dec 2026, UX/UI redesign — Admin only): Daily work · Clients · System
+  // owner, 14 Dec 2026 22:24: «keep the left menu as before, change only the UI inside» — no regrouping, only the new page designs
   function adminMenu() {
-    const nav = document.querySelector('nav.tabs'); if (!nav) return;
-    const btn = (k) => nav.querySelector(`[data-tab=${k}]`), grp = (id, text) => { let g = $(id); if (!g) { g = document.createElement('span'); g.className = 'navgrp'; g.id = id; } g.textContent = text; g.hidden = false; return g; };
-    const order = [grp('navGrpAdmin', 'Daily work'), btn('main'), btn('allrep'), btn('alllive'),
-      grp('navGrpClients', 'Clients'), btn('pmclients'), btn('allpay'),
-      grp('navGrpManage', 'System'), btn('adaccts'), btn('admin'), btn('settings'), $('waNav')].filter(Boolean);
-    const first = nav.querySelector('[data-tab=mytasks]') || nav.firstChild;
-    order.forEach((el) => nav.insertBefore(el, first));
-    nav.querySelectorAll('.grp-hidden').forEach((el) => el.classList.remove('grp-hidden')); navGroups();
     document.documentElement.classList.add('admin-v2');
     const h1 = document.querySelector('#tab-main .ohead h1'), hi = $('mHint');
     if (h1 && me) h1.textContent = `សួស្ដី ${me.name}`; if (hi) hi.textContent = 'អ្វីដែលត្រូវធ្វើឥឡូវ · ក្រុមនីមួយៗថ្ងៃនេះ · លុយខែនេះ';
@@ -6254,7 +6247,6 @@ Thank you for working with Ads Box!`,
         if (me.google && me.google.picture) $('whoAvatar').innerHTML = `<img src="${esc(me.google.picture)}" alt="" referrerpolicy="no-referrer">`;
         $('whoName').title = me.google ? me.google.email : '';
         workAsNav();
-        { const nm = { main: 'Today', allrep: 'Reports', alllive: 'Live', admin: 'Teams and people' }; for (const [k, t] of Object.entries(nm)) { const el = document.querySelector(`nav.tabs [data-tab=${k}] .full`); if (el) el.textContent = t; } }
         adminMenu();
         showTab(['admin', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
         window.scrollTo(0, 0); return;
@@ -6297,7 +6289,7 @@ Thank you for working with Ads Box!`,
       if (showAdmin) $('navGrpAdmin').hidden = false;
       if (showAdmin && ADMIN_SITE) { // the admin website's own menu (21 Nov 2026): six plain names, two pages of their own
         ['allpay', 'alllive'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
-        const nm = { main: 'Today', allrep: 'Reports', alllive: 'Live', admin: 'Teams and people', adaccts: 'Ad accounts' };
+        const nm = { main: 'Dashboard', admin: 'Teams and people', adaccts: 'Ad accounts' };
         for (const [k, t] of Object.entries(nm)) { const el = document.querySelector(`nav.tabs [data-tab=${k}] .full`); if (el) el.textContent = t; }
         adminMenu();
       }

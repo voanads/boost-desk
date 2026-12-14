@@ -3958,6 +3958,15 @@
   }
   // Leaders: every team's clients by status, at the top of the Main Dashboard.
   let ctAll = {}, ctBoardData = null, ctTeamOpen = '', ctTeamF = 'all', ctTeamSort = 'need';
+  // the Admin redesign's two extra numbers: open help requests (ស្ថានភាពភ្ញៀវ PM) and broken connections (Health)
+  const v2Extra = { loaded: false, help: null, plug: null };
+  async function loadV2Extra() {
+    v2Extra.loaded = true;
+    const [pc, h] = await Promise.all([api('/admin/pm-clients').catch(() => null), api('/admin/health').catch(() => null)]);
+    if (pc && pc.rows) v2Extra.help = pc.rows.filter((r) => r.note && /ជួយ/.test(r.note.help || '') && !r.note.ack).length;
+    if (h && h.items) { const n = (re) => h.items.reduce((t, i) => { const m = re.exec(i.title || ''); return t + (m ? Number(m[1]) : 0); }, 0); v2Extra.plug = { pages: n(/^(\d+) connected Pages? ha/), accounts: n(/: (\d+) ad account\(s\) Boost Desk can't read/) }; }
+    if (ctBoardData) paintCtBoard();
+  }
   async function loadCtBoard() {
     const host = $('ctBoard'); if (!host || !me || !me.canAdmin || me.buyer) { if (host) host.hidden = true; return; }
     if (!ctBoardData) { host.hidden = false; host.innerHTML = '<div class="panel"><div class="sk"></div><div class="sk"></div></div>'; }
@@ -3991,6 +4000,39 @@
         <div class="tc-rows">${ctTeamF === 'idle' ? (idle.length ? idle.map((c) => ctIdleRow(c, false, d.today)).join('') : '<div class="ct-none hint">Every client of this team is boosting.</div>') : list.length ? list.map((c) => ctRow(c, false)).join('') : '<div class="ct-none hint">No client with this status in this team.</div>'}</div></section>`; };
     // Owner, 4 Dec 2026: the "Clients today" summary strip and the empty "tap a team card" box are gone; the numbers
     // row on top of the page and the team cards say the same.
+    if (document.documentElement.classList.contains('admin-v2')) { // the Admin redesign (owner, 14 Dec 2026): what to do now, today's numbers, then one table of teams
+      if (!v2Extra.loaded) loadV2Extra();
+      const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+      const I = { alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>', help: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.9 4.9 4.3 4.3M14.8 14.8l4.3 4.3M14.8 9.2l4.3-4.3M4.9 19.1l4.3-4.3"/>', send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>', plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', dollar: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>', rep: '<path d="M21 4 3 11l6 2 2 6 3-4 5 3Z"/><path d="m9 13 6-5"/>' };
+      const yDue = all.filter((c) => c.yReport === 'due').length, yAll = all.filter((c) => c.yReport).length;
+      const rS = all.filter((c) => c.report === 'sent').length, rA = all.filter((c) => c.report).length;
+      const badBy = teams.filter((g) => g.n.bad).map((g) => `${esc(g.accounts[0] || g.name)} ${g.n.bad}`).join(' · ');
+      const act = (k, tone, icon, lab, num, sub, cta) => `<button type="button" class="v2-act v2-${tone}" data-v2go="${k}"><span class="v2-ah"><span class="v2-tile">${ic(I[icon])}</span><span>${lab}</span></span><span class="v2-num"><b class="num">${num}</b><span class="hint">${sub}</span></span><span class="v2-cta">${cta} →</span></button>`;
+      const kpi = (tone, icon, lab, big, sub) => `<div class="v2-kpi"><span class="v2-tile v2-${tone}">${ic(I[icon])}</span><span><span class="hint">${lab}</span><b class="num">${big}</b><span class="hint">${sub}</span></span></div>`;
+      const bar = (a, b, cls) => `<span class="v2-prog"><span class="num">${a} / ${b}</span><span class="v2-bar"><i class="${cls}" style="width:${b ? Math.max(Math.round(a / b * 100), 2) : 0}%"></i></span></span>`;
+      const pill = (g) => (g.n.bad ? `<span class="pill bad">${g.n.bad} ត្រូវជួយ</span>` : g.n.warn ? `<span class="pill warn">${g.n.warn} តាមដាន</span>` : '<span class="pill ok">រួចរាល់</span>');
+      const rows = order.filter((g) => g.clients.length).map((g) => { const chk = g.clients.filter((c) => c.checked).length, ts = g.clients.filter((c) => c.report === 'sent').length, ta = g.clients.filter((c) => c.report).length, on = ctTeamOpen === g.name, who = g.accounts.join(' + ') || g.name;
+        return `<tr class="${on ? 'on' : ''}"><th scope="row"><span class="v2-team"><span class="avatar lb-tav">${initials(who)}</span><span><b>${esc(who)}</b>${g.mbs.length ? `<span class="hint">MB ${esc(g.mbs.join(', '))}</span>` : ''}</span></span></th><td class="num"><b>${g.clients.length}</b></td><td>${bar(chk, g.clients.length, 'ink')}</td><td>${bar(ts, ta, 'blue')}</td><td>${pill(g.n)}</td><td><button type="button" class="ghost sm" data-tcopen="${esc(g.name)}" aria-pressed="${on}">${on ? 'បិទ' : 'បើក'}</button></td></tr>`; }).join('');
+      const quiet = order.filter((g) => !g.clients.length).map((g) => esc(g.accounts.join(' + ') || g.name));
+      const help = v2Extra.help, plug = v2Extra.plug;
+      host.innerHTML = `<section class="v2-sec" aria-label="ត្រូវធ្វើឥឡូវ"><h2 class="v2-h">ត្រូវធ្វើឥឡូវ</h2><div class="v2-acts">
+          ${act('bad', 'red', 'alert', 'ត្រូវជួយភ្លាម', N.bad, badBy || 'គ្មាន', 'មើលភ្ញៀវ')}
+          ${act('help', 'violet', 'help', 'សំណើជំនួយ', help == null ? '…' : help, 'ពី PM / MB · មិនទាន់មានអ្នកទទួល', 'ខ្ញុំនឹងជួយ')}
+          ${act('rep', 'blue', 'send', 'Report ម្សិលមិញ មិនទាន់ផ្ញើ', yDue, `ផ្ញើ ${yAll - yDue} / ${yAll}`, 'មើលតាមក្រុម')}
+          ${act('plug', 'amber', 'plug', 'ការតភ្ជាប់ដាច់', plug == null ? '…' : plug.pages + plug.accounts, plug == null ? '' : `ផេក ${plug.pages} · គណនី Ad ${plug.accounts}`, 'មើល Health')}
+        </div></section>
+        <div class="v2-kpis">${kpi('blue', 'trend', 'ភ្ញៀវកំពុង Boost', all.length, `${teams.filter((g) => g.clients.length).length} ក្រុមសកម្ម`)}${kpi('slate', 'eye', 'បានពិនិត្យថ្ងៃនេះ', `${checked} <small>/ ${all.length}</small>`, `${all.length ? Math.round(checked / all.length * 100) : 0}% · គោលដៅ មុន 09:30`)}${kpi('green', 'dollar', 'ចំណាយថ្ងៃនេះ', money(spend), `${withSpend} ភ្ញៀវមានចំណាយ`)}${kpi('violet', 'rep', 'Report ថ្ងៃនេះ', `${rS} <small>/ ${rA}</small>`, 'MB ផ្ញើមុន 10:30')}</div>
+        <section class="panel v2-teams" aria-label="ក្រុម"><div class="v2-th"><h2>ក្រុម · ក្រុមមានបញ្ហានៅខាងលើ</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Order of teams"><button type="button" data-tcsort="need" aria-pressed="${ctTeamSort !== 'spend'}">ត្រូវយកចិត្តទុកដាក់</button><button type="button" data-tcsort="spend" aria-pressed="${ctTeamSort === 'spend'}">ចំណាយច្រើន</button></div></div>
+          <div class="tablewrap"><table class="v2-table"><thead><tr><th scope="col">ក្រុម (PM)</th><th scope="col">កំពុង Boost</th><th scope="col">បានពិនិត្យ</th><th scope="col">Report ថ្ងៃនេះ</th><th scope="col">ស្ថានភាព</th><th scope="col"><span class="sr">បើក</span></th></tr></thead><tbody>${rows}</tbody></table></div>
+          ${quiet.length ? `<div class="hint v2-quiet">គ្មានភ្ញៀវ Boost ថ្ងៃនេះ៖ ${quiet.join(' · ')}</div>` : ''}</section>${detail()}`;
+      host.querySelectorAll('[data-v2go]').forEach((b) => b.onclick = () => {
+        const k = b.dataset.v2go;
+        if (k === 'bad') { const g = teams.find((x) => x.n.bad); if (g) { ctTeamOpen = g.name; ctTeamF = 'bad'; paintCtBoard(); const el = $('tcDetail'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
+        else if (k === 'help') { location.hash = 'pmclients'; showTab('pmclients'); }
+        else if (k === 'rep') { location.hash = 'allrep'; showTab('allrep'); }
+        else if (k === 'plug') { location.hash = 'admin'; showTab('admin'); }
+      });
+    } else
     host.innerHTML = `<div class="tc-top"><h3>Teams · ${teams.length}</h3><span class="hint">tap a team to open its clients</span><span class="spacer"></span><div class="tc-chips" role="group" aria-label="Order of teams"><button type="button" data-tcsort="need" aria-pressed="${ctTeamSort !== 'spend'}">Needs attention first</button><button type="button" data-tcsort="spend" aria-pressed="${ctTeamSort === 'spend'}">Most spend</button></div></div>
       <section class="tc-grid">${order.map(card).join('')}</section>${detail()}`;
     host.querySelectorAll('[data-tcopen]').forEach((b) => b.onclick = () => { const was = ctTeamOpen === b.dataset.tcopen; ctTeamOpen = was ? '' : b.dataset.tcopen; ctTeamF = 'all'; paintCtBoard(); if (!was) { const el = $('tcDetail'); if (el) el.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); } });
@@ -6166,6 +6208,8 @@ Thank you for working with Ads Box!`,
     const first = nav.querySelector('[data-tab=mytasks]') || nav.firstChild;
     order.forEach((el) => nav.insertBefore(el, first));
     document.documentElement.classList.add('admin-v2');
+    const h1 = document.querySelector('#tab-main .ohead h1'), hi = $('mHint');
+    if (h1 && me) h1.textContent = `សួស្ដី ${me.name}`; if (hi) hi.textContent = 'អ្វីដែលត្រូវធ្វើឥឡូវ · ក្រុមនីមួយៗថ្ងៃនេះ · លុយខែនេះ';
   }
   function workAsNav() { // a "Work as PM" link in the admin website's Manage group
     const nav = document.querySelector('nav.tabs'), after = document.querySelector('nav.tabs [data-tab=settings]') || document.querySelector('nav.tabs [data-tab=admin]');

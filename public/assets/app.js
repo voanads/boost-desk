@@ -2331,7 +2331,7 @@
   }
   function paintPmClients() {
     const d = pcData; if (!d) return;
-    const mine = pcMineMode(); $('tab-pmclients').querySelector('h1').textContent = mine ? 'ភ្ញៀវរបស់ខ្ញុំ' : 'ស្ថានភាពភ្ញៀវ PM'; $('pcRefresh').hidden = mine; $('pcPms').hidden = mine;
+    const mine = pcMineMode(); $('tab-pmclients').querySelector('h1').textContent = mine ? 'My clients' : 'ស្ថានភាពភ្ញៀវ PM'; // owner, 14 Dec 2026: the name in English; Khmer mode still says ភ្ញៀវរបស់ខ្ញុំ (i18n) $('pcRefresh').hidden = mine; $('pcPms').hidden = mine;
     paintPcOwner(d, mine);
     const at = d.at ? new Date(d.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     $('pcSub').textContent = !d.on ? 'ADS BOX មិនទាន់ភ្ជាប់ (ADS_BOX_KEY)' : d.at ? `ទិន្នន័យពី ADS BOX · ខែនេះ · ទាញ ${at} (ស្វ័យប្រវត្តិរៀងរាល់ 15 នាទី) · ការងារពី Boost Desk` : 'មិនទាន់ទាញពី ADS BOX — ចុច ⟳';
@@ -6295,7 +6295,7 @@ Thank you for working with Ads Box!`,
       }
       const adminTabs = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive'] : [])];
       const pcMine = PM_SITE; // PMs and their MBs (owner, 13 Dec 2026) // «ភ្ញៀវរបស់ខ្ញុំ» (owner, 11 Dec 2026: «add it for PMs»)
-      if (pcMine) { const b = document.querySelector('nav.tabs [data-tab=pmclients]'), pay = document.querySelector('nav.tabs [data-tab=payments]'); if (b) { if (pay) pay.insertAdjacentElement('afterend', b); b.hidden = false; b.querySelector('.full').textContent = 'ភ្ញៀវរបស់ខ្ញុំ'; b.querySelector('.short').textContent = 'ភ្ញៀវខ្ញុំ'; } }
+      if (pcMine) { const b = document.querySelector('nav.tabs [data-tab=pmclients]'), pay = document.querySelector('nav.tabs [data-tab=payments]'); if (b) { if (pay) pay.insertAdjacentElement('afterend', b); b.hidden = false; b.querySelector('.full').textContent = 'My clients'; b.querySelector('.short').textContent = 'My clients'; } }
       if (cm) { showTab('clients'); selectClient(Number(cm[1])); setTimeout(() => { const w = document.querySelector('#cDetail .worksec'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 500); } // from a Telegram task message: that client's page
       else showTab(['clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'team', 'mytasks', 'settings', ...(showAdmin ? adminTabs : []), ...(pcMine ? ['pmclients'] : [])].includes(h) ? h : (ADMIN_SITE || OWNER_SITE ? 'main' : 'dashboard'));
       window.scrollTo(0, 0);

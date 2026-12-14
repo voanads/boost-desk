@@ -13,7 +13,7 @@
   // English → Khmer. Product words the team already says in English stay in English (Boost, Live, Page, KPI, Telegram…).
   var D = {
     // menu
-    'Work': 'ការងារ', 'Daily work': 'ការងារថ្ងៃនេះ', 'Teams and people': 'ក្រុម និងអ្នកប្រើ', 'Live boosts': 'Live', 'Manage': 'គ្រប់គ្រង', 'Sites': 'គេហទំព័រ', 'More': 'ផ្សេងៗ', 'Dashboard': 'ផ្ទាំងដើម', 'My Task': 'ការងារខ្ញុំ', 'Clients': 'ភ្ញៀវ', 'Live videos': 'វីដេអូ Live', 'Lives': 'Live',
+    'Work': 'ការងារ', 'My clients': 'ភ្ញៀវរបស់ខ្ញុំ', 'Daily work': 'ការងារថ្ងៃនេះ', 'Teams and people': 'ក្រុម និងអ្នកប្រើ', 'Live boosts': 'Live', 'Manage': 'គ្រប់គ្រង', 'Sites': 'គេហទំព័រ', 'More': 'ផ្សេងៗ', 'Dashboard': 'ផ្ទាំងដើម', 'My Task': 'ការងារខ្ញុំ', 'Clients': 'ភ្ញៀវ', 'Live videos': 'វីដេអូ Live', 'Lives': 'Live',
     'Orders': 'ការកុម្ម៉ង់', 'Reports': 'របាយការណ៍', 'Payments': 'ការបង់ប្រាក់', 'Pay': 'បង់ប្រាក់', 'Ad accounts': 'Ad accounts', 'Accounts': 'Accounts', 'Settings': 'ការកំណត់', 'Admin': 'Admin',
     'Main Dashboard': 'ផ្ទាំងដើមរួម', 'Main': 'រួម', 'Clients Board': 'តារាងភ្ញៀវ', 'Board': 'តារាង', 'Team reports': 'របាយការណ៍ក្រុម', 'All ad accounts': 'Ad accounts ទាំងអស់', 'All ads': 'Ads ទាំងអស់',
     'Log out': 'ចេញ', 'Owner site': 'គេហទំព័រ Owner', 'Admin site': 'គេហទំព័រ Admin', 'Project Manager': 'Project Manager', 'Media buyer': 'Media buyer', 'Owner': 'Owner',

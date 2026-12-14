@@ -17,7 +17,7 @@ assert.ok(app.includes('function paintPcOwner(') && html.includes('id="pcOwner"'
 console.log('pcOwner ok');
 // the detailed table, simplified (owner, 13 Dec 2026): 4 columns, status filters in one row, PM as a select
 const html2 = fs.readFileSync(__dirname + '/../public/index.html', 'utf8'), app2 = fs.readFileSync(__dirname + '/../public/assets/app.js', 'utf8');
-assert.ok(html2.includes('<th>ភ្ញៀវ · PM · សេវា</th><th>ការបង់ប្រាក់</th><th>ការងារខែនេះ</th>') && html2.includes('id="pcPmSel"'));
+assert.ok(html2.includes('<th>ភ្ញៀវ · PM · សេវា</th><th>ការងារខែនេះ</th>') && !html2.includes('<th>ការបង់ប្រាក់</th>') && html2.includes('id="pcPmSel"'));
 assert.ok(app2.includes('class="pc-who"') && !app2.includes('<td colspan="6">'));
 console.log('pc table ok');
 // the note editor asks for two things only (owner, 13 Dec 2026): a status + one line, and 🆘; reason / follow are kept, not asked

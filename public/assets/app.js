@@ -333,11 +333,11 @@
     if (name === 'adaccts') loadAdAccounts();
     if (name === 'allpay') loadAllPay();
     if (name === 'pmclients') loadPmClients();
-    if (name === 'plans' && window.Plans) Plans.loadAdmin(); // «ផែនការ & Template»: every team's forms, read only
+    if (name === 'plans' && window.Plans) window.Plans.loadAdmin(); // «ផែនការ & Template»: every team's forms, read only
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
     if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); loadPmHome(); }
-    if (name === 'dashboard' && window.Plans && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb')) { Plans.init({ toast, who: me && me.name }); Plans.loadCard(); } // T1–T6 (owner, 16 Dec 2026)
+    if (name === 'dashboard' && window.Plans && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb')) { window.Plans.init({ toast, who: me && me.name }); window.Plans.loadCard(); } // T1–T6 (owner, 16 Dec 2026)
     if (name === 'mytasks') loadMyTaskPage();
     if (name === 'settings') loadSettingsPage();
     if (name === 'accounts') api('/accounts').then((a) => { accounts = a; renderAccounts(); }).catch(() => {});

@@ -24,7 +24,7 @@
     if (css) document.write('<link rel="stylesheet" id="bdFontCss" href="https://fonts.googleapis.com/css2?family=' + css + '&display=swap">'); })();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;600&display=swap">
-<link rel="stylesheet" href="/assets/app.css?v=356">
+<link rel="stylesheet" href="/assets/app.css?v=357">
 </head>
 <body>
 <div class="wrap">
@@ -48,6 +48,7 @@
       <button role="tab" data-tab="pmclients" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 11.5l2 2 4-4"/></svg><span class="full">ស្ថានភាពភ្ញៀវ PM</span><span class="short">PM ភ្ញៀវ</span></button>
       <button role="tab" data-tab="adaccts" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg><span class="full">All ad accounts</span><span class="short">All ads</span><span class="navbadge" id="admAccN"></span></button>
       <button role="tab" data-tab="allpay" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h9l4 4V21l-2.5-1.5L14 21l-2.5-1.5L9 21l-3-1.5Z"/><path d="M9 9h6M9 13h6"/></svg><span class="full">Payments and invoices</span><span class="short">Invoices</span></button>
+      <button role="tab" data-tab="plans" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2"/><path d="M9 3.5h6v3H9zM8.5 11h7M8.5 15h7M8.5 19h4"/></svg><span class="full">ផែនការ &amp; Template</span><span class="short">ផែនការ</span></button>
       <button role="tab" data-tab="alllive" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="14" height="13" rx="2.5"/><path d="m16.5 10 5-3v10l-5-3"/></svg><span class="full">Live boosts</span><span class="short">Lives</span></button>
       <button role="tab" data-tab="target" aria-selected="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span class="full">Target</span><span class="short">Target</span></button>
       <span class="navgrp" id="navGrpManage" hidden>Manage</span>
@@ -175,6 +176,10 @@
     <div id="allLiveBody"><div class="muted">Loading…</div></div>
   </section>
   <!-- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes -->
+  <section id="tab-plans" class="wrap" hidden>
+    <div class="pagehead"><div><h2>ផែនការ &amp; Template</h2><p class="hint">ទម្រង់ T1–T6 ដែល PM និង MB បំពេញ · មើលប៉ុណ្ណោះ</p></div></div>
+    <div id="plAdmin"></div>
+  </section>
   <section id="tab-pmclients" class="wrap" hidden>
     <div class="ohead">
       <div><h1>ស្ថានភាពភ្ញៀវ PM</h1><div class="hint" id="pcSub">ទិន្នន័យពី ADS BOX</div></div>
@@ -249,6 +254,7 @@
       <button id="dTeamReport" class="teambtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.5 11l7 2.5 2.5 7 9.5-17Z"/><path d="m9.5 13.5 5-5"/></svg><span>Team report</span></button>
       </div>
     </div>
+    <section class="panel pl-card" id="plCard" hidden aria-label="ផែនការ &amp; Template"></section>
     <section id="hoCard" class="ho" aria-label="Handoff" hidden></section>
     <div class="progress" id="syncProg" hidden>
       <div class="ptext"><span id="syncProgText">Starting…</span><span class="num hint" id="syncProgTime"></span></div>
@@ -927,7 +933,8 @@
   <div class="seg fp-size" role="radiogroup" aria-label="Text size"><button type="button" role="radio" data-size="s" style="font-size:12px">A</button><button type="button" role="radio" data-size="m" style="font-size:14px">A</button><button type="button" role="radio" data-size="l" style="font-size:16px">A</button><button type="button" role="radio" data-size="xl" style="font-size:19px">A</button></div>
 </div>
 <script src="/assets/adscheck-bridge-sdk.js?v=243"></script>
-<script src="/assets/app.js?v=365"></script>
+<script src="/assets/plans.js?v=1"></script>
+<script src="/assets/app.js?v=366"></script>
 <script src="/assets/i18n.js?v=10"></script>
 </body>
 </html>

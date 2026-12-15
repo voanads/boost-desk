@@ -247,7 +247,7 @@
 
   // ---------- tabs ----------
   // Every page has its own address (#clients, #mytasks…), so the browser's Back and Forward buttons move between pages.
-  const TAB_NAMES = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'];
+  const TAB_NAMES = ['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'];
   let tabHash = '';
   document.querySelectorAll('nav.tabs button').forEach((b) => b.onclick = () => { if (b.dataset.tab) location.hash = b.dataset.tab; showTab(b.dataset.tab); });
   window.addEventListener('hashchange', () => {
@@ -310,12 +310,12 @@
     tabHash = name;
     document.body.dataset.tab = name; // the Clients tab uses the full width
     paintMore();
-    if (['admin', 'main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')
+    if (['admin', 'main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')
         && !(name === 'pmclients' && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb') && me)) name = 'dashboard'; // «ភ្ញៀវរបស់ខ្ញុំ»: PMs on their own site (owner, 11 Dec 2026)
     if (name === 'profit') name = 'dashboard'; // the Profit panel was removed
     if (document.body.dataset.site !== 'admin' && (name === 'allpay' || name === 'alllive')) name = 'main'; // these two pages are on the admin website only
-    if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
-    ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'target', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'].forEach((t) => $('tab-' + t).hidden = t !== name);
+    if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
+    ['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'target', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'].forEach((t) => $('tab-' + t).hidden = t !== name);
     if (name !== 'dashboard' && typeof setDock === 'function') setDock(false);
     paintSubnav(name);
     moveInk();
@@ -333,9 +333,11 @@
     if (name === 'adaccts') loadAdAccounts();
     if (name === 'allpay') loadAllPay();
     if (name === 'pmclients') loadPmClients();
+    if (name === 'plans' && window.Plans) Plans.loadAdmin(); // «ផែនការ & Template»: every team's forms, read only
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
     if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); loadPmHome(); }
+    if (name === 'dashboard' && window.Plans && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb')) { Plans.init({ toast, who: me && me.name }); Plans.loadCard(); } // T1–T6 (owner, 16 Dec 2026)
     if (name === 'mytasks') loadMyTaskPage();
     if (name === 'settings') loadSettingsPage();
     if (name === 'accounts') api('/accounts').then((a) => { accounts = a; renderAccounts(); }).catch(() => {});
@@ -6265,7 +6267,8 @@ Thank you for working with Ads Box!`,
     if (nav) {
       const g = $('navGrpAdmin'), btn = (k) => nav.querySelector(`[data-tab=${k}]`);
       if (g) { g.textContent = 'Admin'; g.hidden = false;
-        const list = [btn('main'), btn('allrep'), btn('alllive'), btn('allpay'), btn('pmclients'), btn('adaccts'), btn('admin'), $('waNav'), btn('settings')].filter(Boolean);
+        const pl = btn('plans'); if (pl) pl.hidden = false;
+        const list = [btn('main'), btn('allrep'), btn('alllive'), btn('allpay'), btn('pmclients'), btn('plans'), btn('adaccts'), btn('admin'), $('waNav'), btn('settings')].filter(Boolean);
         nav.insertBefore(g, nav.firstChild); for (const el of list.slice().reverse()) g.insertAdjacentElement('afterend', el);
         ['navGrpManage', 'navGrpWork'].forEach((id) => { const x = $(id); if (x) x.hidden = true; });
         nav.querySelectorAll('.grp-hidden').forEach((el) => el.classList.remove('grp-hidden')); navGroups(); }
@@ -6303,7 +6306,7 @@ Thank you for working with Ads Box!`,
       if (me.login && me.login.must) setTimeout(() => { location.hash = 'settings'; toast('Welcome — choose your own password in Settings → Username & password.'); }, 1500); // a temporary password must be replaced
       if (ADMIN_SITE && me.google) { // Google-only people on the admin website: only the Main Dashboard and Admin
         document.documentElement.classList.add('adminsite');
-        document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => { b.hidden = !['main', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'admin', 'mytasks', 'settings'].includes(b.dataset.tab) ; });
+        document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => { b.hidden = !['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'admin', 'mytasks', 'settings'].includes(b.dataset.tab) ; });
         const al = document.querySelector('nav.tabs [data-tab=adaccts] .full'); if (al) al.textContent = 'Ad accounts';
         $('navGrpWork').hidden = true; $('navGrpAdmin').hidden = false; $('navGrpAdmin').textContent = 'Overview'; $('navGrpManage').hidden = false;
         const bn = document.querySelector('.bname small'); if (bn) bn.textContent = 'Admin';
@@ -6314,7 +6317,7 @@ Thank you for working with Ads Box!`,
         $('whoName').title = me.google ? me.google.email : '';
         workAsNav();
         adminMenu();
-        showTab(['admin', 'board', 'allrep', 'pmclients', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
+        showTab(['admin', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
         window.scrollTo(0, 0); return;
       }
       { const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: me.tz || undefined })) % 24; const g = $('dGreet'); if (g) g.textContent = `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, ${String(me.name || '').split(/\s+/)[0]}`; }
@@ -6359,7 +6362,7 @@ Thank you for working with Ads Box!`,
         for (const [k, t] of Object.entries(nm)) { const el = document.querySelector(`nav.tabs [data-tab=${k}] .full`); if (el) el.textContent = t; }
         adminMenu();
       }
-      const adminTabs = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive'] : [])];
+      const adminTabs = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive', 'plans'] : [])];
       const pcMine = PM_SITE; // PMs and their MBs (owner, 13 Dec 2026) // «ភ្ញៀវរបស់ខ្ញុំ» (owner, 11 Dec 2026: «add it for PMs»)
       if (pcMine) { const b = document.querySelector('nav.tabs [data-tab=pmclients]'), pay = document.querySelector('nav.tabs [data-tab=payments]'); if (b) { if (pay) pay.insertAdjacentElement('afterend', b); b.hidden = false; b.querySelector('.full').textContent = 'My clients'; b.querySelector('.short').textContent = 'My clients'; } }
       if (cm) { showTab('clients'); selectClient(Number(cm[1])); setTimeout(() => { const w = document.querySelector('#cDetail .worksec'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 500); } // from a Telegram task message: that client's page

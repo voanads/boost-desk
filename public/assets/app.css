@@ -5013,3 +5013,37 @@ button.pc-tile{align-items:stretch}
 @media (max-width:760px){.pl-btns{grid-template-columns:minmax(0,1fr)}.pl-head{grid-template-columns:minmax(0,1fr)}.pl-in{padding:16px}
   .pl-t thead{display:none}.pl-t tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.pl-t td,.pl-t tbody th{display:block;border:0;padding:3px 0}
   .pl-t td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}}
+
+/* Admin website: left menu UI (owner, 16 Dec 2026: «keep the menu, redesign only the menu's UI») — same items, same order, desktop only */
+@media (min-width:1100px){
+  html.admin-v2 body[data-site=admin] header.appbar{background:var(--surface)!important;border-right:1px solid var(--line)!important;padding:18px 12px 14px!important}
+  html.admin-v2 body[data-site=admin] .appbar .brand{gap:11px!important;padding:2px 8px 16px!important;margin:0 0 6px!important;border-bottom:1px solid var(--line)}
+  html.admin-v2 body[data-site=admin] .appbar .brand .logo{width:38px!important;height:38px!important;border-radius:11px}
+  html.admin-v2 body[data-site=admin] .appbar .bname{font-size:16px!important;font-weight:700!important;line-height:1.15!important;color:var(--ink)!important}
+  html.admin-v2 body[data-site=admin] .appbar .bname small{display:inline-block!important;margin-top:4px!important;padding:1px 8px!important;border-radius:999px;background:var(--brand-soft);color:var(--brand-text)!important;font-size:11px!important;font-weight:600!important;letter-spacing:.02em}
+  html.admin-v2 body[data-site=admin] nav.tabs{gap:2px!important}
+  html.admin-v2 body[data-site=admin] nav.tabs .navgrp{font-size:11px!important;font-weight:600!important;letter-spacing:.08em!important;color:var(--muted)!important;padding:12px 10px 6px!important;margin:0!important}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab],html.admin-v2 body[data-site=admin] nav.tabs #waNav{position:relative;height:42px!important;padding:0 10px 0 8px!important;gap:11px!important;border-radius:10px!important;font-size:14.5px!important;font-weight:500!important;color:var(--ink)!important;background:transparent!important;box-shadow:none!important;transition:background-color .15s ease,color .15s ease}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab] .ic,html.admin-v2 body[data-site=admin] nav.tabs #waNav .ic{width:30px!important;height:30px!important;flex:none;box-sizing:border-box;padding:6.5px;border-radius:8px;background:var(--bg-2);color:var(--muted);stroke-width:1.9;transition:background-color .15s ease,color .15s ease}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab]:hover,html.admin-v2 body[data-site=admin] nav.tabs #waNav:hover{background:var(--bg-2)!important}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab]:hover .ic{background:var(--surface);color:var(--ink)}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab][aria-selected=true]{background:var(--brand-soft)!important;color:var(--brand-text)!important;font-weight:600!important}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab][aria-selected=true] .ic{background:var(--brand);color:#fff}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab][aria-selected=true]::before{content:'';position:absolute;left:-12px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:var(--brand)}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab]:focus-visible{outline:2px solid var(--brand)!important;outline-offset:1px}
+  html.admin-v2 body[data-site=admin] nav.tabs .navbadge:not(:empty){margin-left:auto!important;min-width:22px;height:20px;padding:0 7px!important;border-radius:999px!important;background:#FEE2E2!important;color:#B91C1C!important;font-size:11.5px!important;font-weight:700!important;line-height:20px!important;text-align:center;box-sizing:border-box}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab=settings]{margin-top:17px!important}
+  html.admin-v2 body[data-site=admin] nav.tabs button[data-tab=settings]::after{content:'';position:absolute;left:8px;right:8px;top:-9px;border-top:1px solid var(--line)}
+  html.admin-v2 body[data-site=admin] nav.tabs .tab-ink{display:none!important}
+  /* footer: you + log out on one line, then Aa · theme · ខ្មែរ */
+  html.admin-v2 body[data-site=admin] .appbar .who{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"av nm nm nm nm lo" "fo fo th th la la";align-items:center;gap:8px 6px!important;padding:12px 6px 0!important;border-top:1px solid var(--line)!important}
+  html.admin-v2 body[data-site=admin] .who #whoAvatar{grid-area:av;width:34px!important;height:34px!important;margin:0!important}
+  html.admin-v2 body[data-site=admin] .who #whoName{grid-area:nm;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600!important;font-size:14px!important;color:var(--ink)!important;margin:0 0 0 6px!important}
+  html.admin-v2 body[data-site=admin] .who #logoutBtn{grid-area:lo;justify-self:end;width:34px!important;height:34px!important;min-height:0!important;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:9px!important;border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--muted)!important}
+  html.admin-v2 body[data-site=admin] .who #logoutBtn .lo-t{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html.admin-v2 body[data-site=admin] .who #logoutBtn:hover{color:#B91C1C!important;border-color:#FCA5A5!important;background:#FEF2F2!important}
+  html.admin-v2 body[data-site=admin] .who #fontBtn{grid-area:fo}html.admin-v2 body[data-site=admin] .who #themeBtn{grid-area:th}html.admin-v2 body[data-site=admin] .who #langBtn{grid-area:la}
+  html.admin-v2 body[data-site=admin] .who .themebtn{width:100%!important;height:34px!important;min-height:0!important;margin:0!important;border-radius:9px!important;border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--ink)!important;font-weight:600!important}
+  html.admin-v2 body[data-site=admin] .who .themebtn:hover{background:var(--bg-2)!important}
+}
+@media (min-width:1100px) and (prefers-reduced-motion:reduce){html.admin-v2 body[data-site=admin] nav.tabs button[data-tab],html.admin-v2 body[data-site=admin] nav.tabs button[data-tab] .ic{transition:none}}

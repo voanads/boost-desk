@@ -12,6 +12,7 @@ module.exports = function mountPlans(api, deps) {
   const today = () => require('../sync').todayIn();
 
   // every team: { name, pmIds, pms, mbs: [{ id, name }], people: [{ key, name, role }], selfRun }
+  const LEADER_SEATS = ['CEO', 'CMO', 'COO'];
   async function allTeams() {
     const teams = (await getTeams()) || [], users = await db.allUsers(), roles = (await roleMap()) || {};
     let buyers = []; try { buyers = await MB().all(); } catch (_) {}
@@ -22,7 +23,8 @@ module.exports = function mountPlans(api, deps) {
         people: [...pms.map((u) => ({ key: 'u:' + u.fb_id, name: u.name, role: 'PM' })), ...mbs.map((b) => ({ key: 'b:' + b.id, name: b.name, role: 'MB' }))] }; };
     for (const t of teams) if ((t.members || []).length) out.push(make(t.name, t.members));
     for (const u of users) if (roles[u.fb_id] === 'pm' && !used.has(u.fb_id)) out.push(make(u.name, [u.fb_id])); // a PM with no team yet
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    // leader seats (CEO, CMO, COO) are not PM teams: only the 7 PM teams get T1–T6
+    return out.filter((t) => !LEADER_SEATS.includes(String(t.name).trim().toUpperCase())).sort((a, b) => a.name.localeCompare(b.name));
   }
   const teamOfUser = async (user) => (await allTeams()).find((t) => t.pmIds.includes(user.fb_id)) || null;
   async function clientNames(team) { const out = new Set(); for (const id of team.pmIds) { try { for (const c of await db.listClients(id)) if (!c.archived) out.add(c.name); } catch (_) {} } return [...out].slice(0, 400); }

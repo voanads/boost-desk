@@ -35,6 +35,7 @@ assert.strictEqual(P.clean('T4', { rows: { clients: [{ weekly: 'on' }] } }).rows
 const r = fs.readFileSync(__dirname + '/../src/routes/plans.js', 'utf8'), s = fs.readFileSync(__dirname + '/../src/plans.js', 'utf8');
 assert.ok(r.includes("api.put('/plans/:t/:period', (req, res) => res.status(403)"), 'PM/MB read only');
 assert.ok(r.includes("api.put('/admin/plans/form/:t/:period', adminOnly"), 'Admin fills');
+assert.ok(r.includes("LEADER_SEATS = ['CEO', 'CMO', 'COO']") && r.includes('!LEADER_SEATS.includes('), 'only the PM teams');
 assert.ok(!/telegram|sendMessage/i.test(r + s));
 assert.ok(s.includes('UNIQUE (owner_key, template, period)'));
 console.log('plans ok');

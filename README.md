@@ -71,6 +71,20 @@ Run locally instead: `cp .env.example .env`, fill it in, then `npm install` and 
 - Meta limits how often apps can call the API. With ~20 ad accounts and hourly sync you're well within limits; if Meta asks you to slow down, the app says so and you can try again a few minutes later.
 - Change `LIVE_GAP_MINUTES` if your lives are closer together or further apart than 30 minutes.
 
+## WorkDesk MCP
+
+A read-only [MCP](https://modelcontextprotocol.io) endpoint, `POST /mcp`, lets WorkDesk Pro read **one** Boost Desk user's own ad accounts and clients (the same lists that user sees in **Ad accounts** and **Clients** — never another user's data, never the Admin/Owner overview).
+
+- Set `WORKDESK_MCP_KEY` (24+ characters, e.g. `openssl rand -hex 32`) and `WORKDESK_MCP_USER` (that user's Facebook ID, `users.fb_id`). If either is empty, the key is too short, or the user doesn't exist, `/mcp` answers 404.
+- WorkDesk sends `Authorization: Bearer <WORKDESK_MCP_KEY>`; a missing or wrong key gets 401. Streamable HTTP, stateless, JSON answers; `GET`/`DELETE /mcp` answer 405. Rate limit: 120 calls a minute per address.
+- Two tools, no arguments: `list_ad_accounts` → `{ "accounts": [...] }` and `list_clients` → `{ "clients": [...] }` (active clients). Fields Boost Desk doesn't keep are left out. No tokens, cards, passwords or Telegram ids are ever returned.
+
+```bash
+curl -s https://<your-app>/mcp -H "Authorization: Bearer $WORKDESK_MCP_KEY" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_clients","arguments":{}}}'
+```
+
 ## Files
 
 ```

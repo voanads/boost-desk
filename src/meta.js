@@ -57,7 +57,11 @@ async function getAll(path, params, token, cap = 50) {
 }
 
 // ---- OAuth ----
-const LOGIN_SCOPES = 'ads_read,business_management,pages_show_list,pages_messaging,pages_read_engagement,pages_manage_metadata,pages_read_user_content';
+// Only what Meta App Review approved (21 Dec 2026): ads_read, business_management, pages_show_list, pages_read_engagement
+// (+ public_profile, always). Asking for a permission the app isn't approved for makes Facebook refuse the login for
+// people outside the app's roles. pages_messaging, pages_manage_metadata and pages_read_user_content (order counting)
+// stay on Orders → Pages → Connect Pages only, until approved. FB_LOGIN_SCOPES overrides this list without a code change.
+const LOGIN_SCOPES = process.env.FB_LOGIN_SCOPES || 'ads_read,business_management,pages_show_list,pages_read_engagement';
 function loginUrl(state, opts = {}) {
   // Same shape as the link Facebook accepted in testing: client_id, redirect_uri, response_type, scope, state.
   // (config_id is not used — Facebook rejected every link that carried it for this app.)

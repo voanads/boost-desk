@@ -118,11 +118,24 @@ module.exports = function mountSites(app, api, deps) {
   }));
 
   app.use(wrap(async (req, res, next) => {
-    let user = req.session.fbId && (await db.getUser(req.session.fbId));
+    let user = null;
+    // Work as a PM also when this browser is signed in with Facebook too (a Gmail admin whose Gmail is linked to their Facebook account).
+    if (req.session.gEmail && req.session.asPm && req.session.fbId) {
+      const p = await sitePerson(req.session.gEmail);
+      if (p && !req.path.startsWith('/api/') && req.path.startsWith('/admin')) req.session.asPm = null;
+      const asPm = p && req.session.asPm ? await db.getUser(req.session.asPm) : null;
+      if (asPm) user = { ...asPm, actingBy: { email: p.email, name: req.session.gName || p.name || p.email } }; else req.session.asPm = null;
+    }
+    if (!user) user = req.session.fbId && (await db.getUser(req.session.fbId));
     if (!user && req.session.gEmail) { // signed in with Google on the admin website
       const p = await sitePerson(req.session.gEmail);
-      if (!p) { req.session.gEmail = null; }
-      else if (p.linkTo && (user = await db.getUser(p.linkTo))) { req.adminSite = true; }
+      // Work as a PM (owner, 11 Dec 2026): a Gmail admin picks a PM in Admin and uses that PM's account on /projectmanager —
+      // every page and button, signed with the admin's name in the activity log. Opening the admin website ends it.
+      if (p && req.session.asPm && !req.path.startsWith('/api/') && req.path.startsWith('/admin')) req.session.asPm = null;
+      const asPm = p && req.session.asPm ? await db.getUser(req.session.asPm) : null;
+      if (!p) { req.session.gEmail = null; req.session.asPm = null; }
+      else if (asPm) { user = { ...asPm, actingBy: { email: p.email, name: req.session.gName || p.name || p.email } }; }
+      else if (p.linkTo && (user = await db.getUser(p.linkTo))) { req.session.asPm = null; req.adminSite = true; }
       else { user = { fb_id: 'g:' + p.email, name: req.session.gName || p.name || p.email, token_expires: null, google: true }; req.adminSite = true; }
     }
     // A media buyer (signed in from the Telegram link) works inside their PM's account, with limits:
@@ -153,12 +166,13 @@ module.exports = function mountSites(app, api, deps) {
     }
     // Google-only people see the admin website and its data, nothing else.
     if (user.google) {
-      if (req.path.startsWith('/api/') && !/^\/api\/(me|main\/|admin\/|page-pic\/|profit\/)/.test(req.path)) return res.status(403).json({ error: 'The admin website only has the Main Dashboard and Admin.' });
+      // Gmail admins are full admins (owner, 11 Dec 2026): the Admin pages' own routes are open too; PM work goes through "Work as PM".
+      if (req.path.startsWith('/api/') && !/^\/api\/(me$|main\/|admin\/|page-pic\/|profit\/|auto-sync|blocked|users\/|company\/|kpis\/(people|copy)|nudge\/no-plan|media-buyers(\/[^/]+)?$|logins|work-as\/)/.test(req.path)) return res.status(403).json({ error: 'The admin website only has the Main Dashboard and Admin. To do a PM\'s work, use Admin → Work as PM.' });
       if (!req.path.startsWith('/api/') && !req.path.startsWith('/admin')) return res.redirect('/admin');
     }
     req.user = user;
     // When each person was last active (saved at most every 10 minutes).
-    const seen = user.google ? Date.now() : lastSeenMem.get(user.fb_id) || 0;
+    const seen = user.google || user.actingBy ? Date.now() : lastSeenMem.get(user.fb_id) || 0; // an admin working as a PM does not make the PM look active
     if (Date.now() - seen > 10 * 60e3) { lastSeenMem.set(user.fb_id, Date.now()); db.setUserSetting(user.fb_id, 'lastSeen', new Date().toISOString()).catch(() => {}); }
     next();
   }));

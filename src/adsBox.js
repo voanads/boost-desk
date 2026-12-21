@@ -44,7 +44,7 @@ function matchClient(row, clients) {
     if (hit.length > 1) return { client: null, why: 'same code on ' + hit.length + ' clients' };
   }
   const want = [row.page, row.customer].map(norm).filter(Boolean);
-  const hit = clients.filter((c) => !(c.service || {}).adsBox && [c.name, ...(c.pages || [])].map(norm).some((x) => x && want.includes(x)));
+  const hit = clients.filter((c) => !(c.service || {}).adsBox && !(c.service || {}).adsBoxAlso && [c.name, ...(c.pages || [])].map(norm).some((x) => x && want.includes(x)));
   if (hit.length === 1) return { client: hit[0], how: 'page' };
   return { client: null, why: hit.length ? hit.length + ' clients have this Page' : 'no client with this code or Page' };
 }
@@ -283,4 +283,4 @@ async function onTelegram(fresh) {
 const isAdsBoxInvoice = (inv) => !!(inv && inv.adsBox && inv.adsBox.line);
 const slipUrl = (inv) => url() + '/customers?month=all' + (inv && inv.adsBox && inv.adsBox.code ? '&q=' + encodeURIComponent(inv.adsBox.code) : '');
 
-module.exports = { on, url, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };
+module.exports = { on, url, call, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };

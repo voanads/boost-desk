@@ -599,6 +599,17 @@ async function dropIds(owner, clientId, drop) {
   for (const k of drop) { const [day, key] = k.split(':'); for (const id of await partIds(owner, day, clientId, [key])) ids.add(id); }
   return ids;
 }
+// Owner, 17 Dec 2026: every client report opens with a polite Khmer greeting that names the day the PM filtered —
+// «ម្សិលមិញ» for yesterday, «ថ្ងៃនេះ» for today, else the date (a range has its dates on the 🗓 line below).
+function reportGreeting(from, to, today = todayIn()) {
+  let when = '';
+  if (from === to) {
+    if (from === today) when = 'ថ្ងៃនេះ';
+    else if (from === addDays(today, -1)) when = 'ម្សិលមិញ';
+    else { const [, m, d] = String(from).split('-'); when = `ថ្ងៃទី ${Number(d)}/${Number(m)}`; }
+  }
+  return `សួស្ដីបង🙏នេះជារបាយការណ៍ការប៊ូស${when}បង🙏`;
+}
 // opts.orders (default true): add the client's orders (counted by Boost Desk) — per day in a range, with cost per order.
 async function clientReport(owner, clientId, from, to, kind = '', parts = null, scope = null, opts = {}) {
   const c = (await db.listClients(owner)).find((x) => x.id === Number(clientId));
@@ -619,7 +630,7 @@ async function clientReport(owner, clientId, from, to, kind = '', parts = null, 
     const e = (rows[0] || {}).data || {};
     // a report for today is a snapshot: say the time, because the day's boosts may still be running
     const asOf = from === todayIn() ? ` · as of ${new Intl.DateTimeFormat('en-GB', { timeZone: cfg.tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())}` : '';
-    lines.push(head, `🗓 ${niceDay(from)}${asOf}`, '');
+    lines.push(reportGreeting(from, to), '', head, `🗓 ${niceDay(from)}${asOf}`, '');
     let total = 0;
     const pick = parts && parts.length ? new Set(parts) : null;
     if (L) {
@@ -637,7 +648,7 @@ async function clientReport(owner, clientId, from, to, kind = '', parts = null, 
     if (od) lines.push(`🛒 Orders: ${od.orders}${perOrder(total, od.orders)}`);
     if (e.note) lines.push(`📝 ${e.note}`);
   } else {
-    lines.push(head, `🗓 ${periodName(from, to)}`, '');
+    lines.push(reportGreeting(from, to), '', head, `🗓 ${periodName(from, to)}`, '');
     let total = 0, live = 0, post = 0, lives = 0, days = 0;
     const daily = [];
     const long = (Date.parse(to) - Date.parse(from)) / 864e5 > 62; // long periods are listed month by month
@@ -815,4 +826,4 @@ async function unmatchedSpend(owner, from, to) {
   return { spend: round2(spend), pages: Object.values(m).map((x) => ({ page: x.page, pageId: x.pageId, spend: round2(x.spend), camps: Object.entries(x.camps).map(([k, v]) => [String(k), round2(v)]) })).sort((a, b) => b.spend - a.spend) };
 }
 
-module.exports = { collect, totalWithTax, scopeEntries, extraLogins, tokenPicker, freshenToday, scalePages, orderSpend, unmatchedSpend, splitParts, dropIds, scopeRows, partIds, isPostFor, pageSpend, matchClient, clientsWithLearnedPages, isAutoPost, uniqueTotals, TAX_RATE, isBusy, exclusive, rematch, clientReport, summaryReport, dashboard, buildPlan, entryStats, syncDay, syncRange, addDays, refreshAccounts, buildReport, todayIn, hhmm, tokenFor, campaignPrefix };
+module.exports = { reportGreeting, collect, totalWithTax, scopeEntries, extraLogins, tokenPicker, freshenToday, scalePages, orderSpend, unmatchedSpend, splitParts, dropIds, scopeRows, partIds, isPostFor, pageSpend, matchClient, clientsWithLearnedPages, isAutoPost, uniqueTotals, TAX_RATE, isBusy, exclusive, rematch, clientReport, summaryReport, dashboard, buildPlan, entryStats, syncDay, syncRange, addDays, refreshAccounts, buildReport, todayIn, hhmm, tokenFor, campaignPrefix };

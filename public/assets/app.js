@@ -247,7 +247,7 @@
 
   // ---------- tabs ----------
   // Every page has its own address (#clients, #mytasks…), so the browser's Back and Forward buttons move between pages.
-  const TAB_NAMES = ['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'];
+  const TAB_NAMES = ['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'];
   let tabHash = '';
   document.querySelectorAll('nav.tabs button').forEach((b) => b.onclick = () => { if (b.dataset.tab) location.hash = b.dataset.tab; showTab(b.dataset.tab); });
   window.addEventListener('hashchange', () => {
@@ -295,11 +295,12 @@
     const first = document.querySelector('nav.tabs button[data-tab="reports"]');
     if (first) { const g = document.createElement('span'); g.className = 'navgrp'; g.id = 'navGrpMbMore'; g.textContent = 'More'; first.parentNode.insertBefore(g, first); try { if (localStorage.getItem('bd-grp-navGrpMbMore') === null) localStorage.setItem('bd-grp-navGrpMbMore', '1'); } catch (_) {} }
   }
-  document.querySelectorAll('nav.tabs .navgrp').forEach((g) => {
+  const navGroups = () => document.querySelectorAll('nav.tabs .navgrp').forEach((g) => { // fold a menu group; run again after the menu is reordered (adminMenu)
     const key = 'bd-grp-' + g.id, apply = () => { let closed = false; try { closed = localStorage.getItem(key) === '1'; } catch (_) {} g.classList.toggle('closed', closed); let n = g.nextElementSibling; while (n && !n.classList.contains('navgrp')) { if (n.dataset && n.dataset.tab) n.classList.toggle('grp-hidden', closed); n = n.nextElementSibling; } };
     g.onclick = () => { try { localStorage.setItem(key, g.classList.contains('closed') ? '0' : '1'); } catch (_) {} apply(); };
     apply();
   });
+  navGroups();
   function showTab(name) {
     if (me && me.tasksOff) { document.body.classList.add('tasks-off'); const mb0 = document.querySelector('nav.tabs button[data-tab="mytasks"]'); if (mb0) mb0.hidden = true; if (name === 'mytasks' || name === 'target') name = document.body.dataset.site === 'admin' ? 'main' : 'dashboard'; }
     if (name === 'checklist') name = 'dashboard'; // Home was merged into the Dashboard
@@ -309,11 +310,12 @@
     tabHash = name;
     document.body.dataset.tab = name; // the Clients tab uses the full width
     paintMore();
-    if (['admin', 'main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')) name = 'dashboard';
+    if (['admin', 'main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'target'].includes(name) && (!(me && me.canAdmin) || document.body.dataset.site === 'pm')
+        && !(name === 'pmclients' && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb') && me)) name = 'dashboard'; // «ភ្ញៀវរបស់ខ្ញុំ»: PMs on their own site (owner, 11 Dec 2026)
     if (name === 'profit') name = 'dashboard'; // the Profit panel was removed
     if (document.body.dataset.site !== 'admin' && (name === 'allpay' || name === 'alllive')) name = 'main'; // these two pages are on the admin website only
-    if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
-    ['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'target', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'].forEach((t) => $('tab-' + t).hidden = t !== name);
+    if (document.body.dataset.site === 'admin' && !['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'admin', 'target', 'mytasks', 'settings'].includes(name)) name = 'main';
+    ['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'target', 'dashboard', 'clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'admin', 'mytasks', 'settings'].forEach((t) => $('tab-' + t).hidden = t !== name);
     if (name !== 'dashboard' && typeof setDock === 'function') setDock(false);
     paintSubnav(name);
     moveInk();
@@ -330,9 +332,12 @@
     if (name === 'allrep') loadAllRep();
     if (name === 'adaccts') loadAdAccounts();
     if (name === 'allpay') loadAllPay();
+    if (name === 'pmclients') loadPmClients();
+    if (name === 'plans' && window.Plans) { window.Plans.init({ toast, who: me && me.name }); window.Plans.loadAdmin(); } // «ផែនការ & Template»: every team's forms, read only
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
-    if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); }
+    if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); loadPmHome(); }
+    if (name === 'dashboard' && window.Plans && (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb')) { window.Plans.init({ toast, who: me && me.name }); window.Plans.loadCard(); } // T1–T6 (owner, 16 Dec 2026)
     if (name === 'mytasks') loadMyTaskPage();
     if (name === 'settings') loadSettingsPage();
     if (name === 'accounts') api('/accounts').then((a) => { accounts = a; renderAccounts(); }).catch(() => {});
@@ -1119,12 +1124,36 @@
   const CPO_ODD = '<span class="is-warn" title="Far above the average — usually orders that Boost Desk did not count. Check that the client\'s Pages are connected for orders.">⚠ Orders may be missing — check order tracking</span>';
   // Admin website: invoices and Live boosts of every team (read only).
   const admTeamSeg = (rows, cur, attr) => { const ts = [...new Set(rows.map((r) => r.team))].sort(); return ts.length > 1 ? `<div class="adm-seg" role="group" aria-label="Team"><button type="button" ${attr}="" aria-pressed="${!cur}">All teams</button>${ts.map((t) => `<button type="button" ${attr}="${esc(t)}" aria-pressed="${cur === t}">${esc(t)}</button>`).join('')}</div>` : ''; };
-  let allPayD = null, allPayT = '', allLiveD = null, allLiveT = '';
+  let allPayD = null, allPayT = '', allLiveD = null, allLiveT = '', allPayF = 'open', allLiveF = 'all';
+  // ---- the Admin redesign's shared parts (owner, 14 Dec 2026): one KPI card, one filter bar (team select + status), one status pill ----
+  const isV2 = () => document.documentElement.classList.contains('admin-v2');
+  const v2Card = (label, big, sub, tone, attr, on) => `<button type="button" class="ca ${tone || ''}" ${attr || ''}${attr ? ` aria-pressed="${!!on}"` : ''}><span class="ca-l">${label}</span><b class="num">${big}</b><small>${sub}</small></button>`;
+  const v2Team = (rows, cur, id) => { const ts = [...new Set(rows.map((r) => r.team))].sort(), pm = (t) => [...new Set(rows.filter((r) => r.team === t).map((r) => r.pm || r.team))].join(' + ');
+    return `<label class="v2-sel">Team <select id="${id}" aria-label="Team"><option value="">All teams (${ts.length})</option>${ts.map((t) => `<option value="${esc(t)}"${cur === t ? ' selected' : ''}>${esc(pm(t))}</option>`).join('')}</select></label>`; };
+  const v2Seg = (opts, cur, attr) => `<div class="v2-seg" role="group" aria-label="Show">${opts.map(([k, l, n]) => `<button type="button" class="rp-f" ${attr}="${k}" aria-pressed="${cur === k}">${l}${n != null ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
+  const v2Pill = (cls, text) => `<span class="rp-st ${cls}">${text}</span>`;
   async function loadAllPay() { const host = $('allPayBody'); if (!host) return; try { allPayD = await api('/admin/invoices'); } catch (e) { host.innerHTML = `<div class="panel"><div class="muted">${esc(e.message)}</div></div>`; return; } paintAllPay(); }
-  function paintAllPay() { const host = $('allPayBody'), all = allPayD.rows, rows = all.filter((r) => !allPayT || r.team === allPayT), open = rows.filter((r) => !r.paid), late = open.filter((r) => r.days > 14), staleN = allPayD.stale || 45, old = open.filter((r) => r.days > staleN), can = !!allPayD.canMark;
+  function paintAllPayV2() {
+    const host = $('allPayBody'), all = allPayD.rows, can = !!allPayD.canMark, staleN = allPayD.stale || 45, byTeam = all.filter((r) => !allPayT || r.team === allPayT);
+    const open = byTeam.filter((r) => !r.paid), late = open.filter((r) => r.days > 14), old = open.filter((r) => r.days > staleN), paid = byTeam.filter((r) => r.paid), sum = (rs) => rs.reduce((t, r) => t + r.total, 0);
+    const rows = allPayF === 'open' ? open : allPayF === 'paid' ? paid : allPayF === 'late' ? late : allPayF === 'old' ? old : byTeam, slips = can && rows.some((r) => r.adsBox);
+    const st = (r) => r.paid ? v2Pill('ok', '✓ Paid') : r.days > 14 ? v2Pill('bad', `Not paid · ${r.days} days`) : v2Pill('warn', `Waiting · ${r.days} days`);
+    const ab = allPayD.adsBox, tools = ab && can ? `<details class="v2-tools"><summary>⋯ ADS BOX tools</summary><div class="v2-tools-in"><div class="hint">Last pull: ${ab.last ? `${esc(new Date(ab.last.at).toLocaleString('en-GB'))} · ${ab.last.rows} due · ${ab.last.made} new invoices` : 'not yet'} · runs by itself at 08:30 and 13:01</div><div class="inv-acts"><button type="button" class="sm" data-abrun="pull">Pull from ADS BOX now</button><button type="button" class="sm" data-abrun="list">Send PM lists now</button><button type="button" class="sm ghost" data-abrun="paid">Check paid now</button></div></div></details>` : '';
+    const un = ab && ab.unmatched.length ? `<details class="panel adm-p v2-unl"><summary><b>${ab.unmatched.length} ADS BOX customers are not linked to a Boost Desk client</b><span class="hint"> · no invoice until linked · show ▾</span></summary><div class="hint">Open the client in Payments → Service fee and type its ADS BOX code.</div><div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Customer</th><th scope="col">Code</th><th scope="col">Page</th><th scope="col">PM (ADS BOX)</th><th scope="col">Pay date</th></tr></thead><tbody>${ab.unmatched.map((u) => `<tr><td data-l="Customer">${esc(u.customer || '–')}</td><td data-l="Code">${esc(u.code || '–')}</td><td data-l="Page">${esc(u.page || '–')}</td><td data-l="PM">${esc(u.lead || '–')}</td><td data-l="Pay date">${esc(shortDay(u.pay_date))}</td></tr>`).join('')}</tbody></table></div></details>` : '';
+    host.innerHTML = `<div class="ar-tiles">${v2Card('Not paid', money(sum(open)), `${open.length} invoices`, '', 'data-apf="open"', allPayF === 'open')}${v2Card('Older than 14 days', money(sum(late)), `${late.length} invoices`, late.length ? 'amber' : '', 'data-apf="late"', allPayF === 'late')}${v2Card(`Older than ${staleN} days`, money(sum(old)), `${old.length} · reminders stopped — check the bank`, old.length ? 'red' : '', 'data-apf="old"', allPayF === 'old')}${v2Card('Paid', money(sum(paid)), `${paid.length} invoices`, '', 'data-apf="paid"', allPayF === 'paid')}</div>
+      <div class="v2-fbar">${v2Team(all, allPayT, 'apTeamSel')}${v2Seg([['open', 'Not paid', open.length], ['paid', 'Paid', paid.length], ['all', 'All', byTeam.length]], allPayF, 'data-apf')}<span class="spacer"></span>${tools}</div>
+      ${un}<section class="panel adm-p v2-tbl">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice · client</th><th scope="col">PM</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${slips ? '<th scope="col">ABA slip</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b><span class="hint">${esc(r.client || '–')}</span></td><td data-l="PM">${esc(r.pm || r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount"><b>${money(r.total)}</b></td><td data-l="Sent">${r.sent ? v2Pill('ok', 'Sent') : v2Pill('info', 'Not sent')}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? '<span class="hint">reminders stopped</span>' : ''}</td>${slips ? `<td data-l="Slip">${r.adsBox && !r.paid ? `<a class="btn sm" href="${esc(r.adsBox)}" target="_blank" rel="noopener">🧾 ADS BOX</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in this filter.</div>'}</section>`;
+    host.querySelectorAll('[data-apf]').forEach((b) => b.onclick = () => { allPayF = b.dataset.apf; paintAllPay(); });
+    const sel = $('apTeamSel'); if (sel) sel.onchange = () => { allPayT = sel.value; paintAllPay(); };
+    host.querySelectorAll('[data-abrun]').forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const r = await api('/admin/adsbox/run', { method: 'POST', body: { step: b.dataset.abrun } });
+        toast(b.dataset.abrun === 'pull' ? `ADS BOX: ${r.made} new invoices · ${r.unmatched || 0} not linked` : b.dataset.abrun === 'list' ? `PM lists sent: ${r.sent}` : `Closed (paid / stopped): ${r.closed}`); loadAllPay();
+      } catch (e) { toast(e.message); b.disabled = false; } });
+  }
+  function paintAllPay() { if (isV2()) return paintAllPayV2(); const host = $('allPayBody'), all = allPayD.rows, rows = all.filter((r) => !allPayT || r.team === allPayT), open = rows.filter((r) => !r.paid), late = open.filter((r) => r.days > 14), staleN = allPayD.stale || 45, old = open.filter((r) => r.days > staleN), can = !!allPayD.canMark;
     const sum = (rs) => rs.reduce((t, r) => t + r.total, 0), st = (r) => r.paid ? '<span class="is-ok">paid</span>' : r.days > 14 ? `<span class="is-bad">not paid · ${r.days} days</span>` : `<span class="is-warn">waiting · ${r.days} days</span>`;
     host.innerHTML = `${admTeamSeg(all, allPayT, 'data-apt')}<div class="adm-tiles"><div><span class="lb-lab">Not paid</span><b>${money(sum(open))}</b><span class="hint">${open.length} open</span></div><div><span class="lb-lab">Older than 14 days</span><b>${money(sum(late))}</b><span class="hint">${late.length} late</span></div><div><span class="lb-lab">Paid</span><b>${money(sum(rows.filter((r) => r.paid)))}</b><span class="hint">${rows.filter((r) => r.paid).length} paid</span></div><div><span class="lb-lab">Older than ${staleN} days</span><b>${money(sum(old))}</b><span class="hint">${old.length} · no more reminders — check the bank${can ? ' and tap Paid' : ''}</span></div></div>
-      ${allPayD.adsBox && can ? `<section class="panel adm-p"><b>ADS BOX</b><div class="hint">Last pull: ${allPayD.adsBox.last ? `${esc(new Date(allPayD.adsBox.last.at).toLocaleString('en-GB'))} · ${allPayD.adsBox.last.rows} due · ${allPayD.adsBox.last.made} new invoices` : 'not yet'} · runs by itself at 08:30 (pull) and 09:00 (PM lists)</div><div class="inv-acts" style="margin-top:8px"><button type="button" class="sm" data-abrun="pull">1 · Pull from ADS BOX now</button><button type="button" class="sm" data-abrun="list">2 · Send PM lists now</button><button type="button" class="sm ghost" data-abrun="paid">Check paid now</button></div></section>` : ''}${allPayD.adsBox && allPayD.adsBox.unmatched.length ? `<section class="panel adm-p"><b>ADS BOX customers due, not linked to a Boost Desk client (${allPayD.adsBox.unmatched.length})</b><div class="hint">No invoice is made for them. Open the client in Payments → Service fee and type its ADS BOX code.</div><div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Customer</th><th scope="col">Code</th><th scope="col">Page</th><th scope="col">PM (ADS BOX)</th><th scope="col">Pay date</th><th scope="col">Why</th></tr></thead><tbody>${allPayD.adsBox.unmatched.map((u) => `<tr><td data-l="Customer">${esc(u.customer || '–')}</td><td data-l="Code">${esc(u.code || '–')}</td><td data-l="Page">${esc(u.page || '–')}</td><td data-l="PM">${esc(u.lead || '–')}</td><td data-l="Pay date">${esc(shortDay(u.pay_date))}</td><td data-l="Why" class="hint">${esc(u.why || '')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}<section class="panel adm-p">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${can ? '<th scope="col">Mark</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b></td><td data-l="Client">${esc(r.client || '–')}</td><td data-l="Team">${esc(r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount">${money(r.total)}</td><td data-l="Sent">${r.sent ? 'sent' : '<span class="is-warn">not sent</span>'}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? ' <span class="hint">· reminders stopped</span>' : ''}</td>${can ? `<td data-l="">${r.adsBox ? (r.paid ? '<span class="hint">ADS BOX</span>' : `<a class="btn sm" href="${esc(r.adsBox)}" target="_blank" rel="noopener" title="Paid follows the ABA slip in ADS BOX">🧾 ADS BOX</a>`) : `<button type="button" class="sm${r.paid ? ' ghost' : ''}" data-appaid="${esc(r.owner)}|${r.id}|${r.paid ? 0 : 1}">${r.paid ? 'Undo' : '✓ Paid'}</button>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in the last 120 days.</div>'}</section>`;
+      ${allPayD.adsBox && can ? `<section class="panel adm-p"><b>ADS BOX</b><div class="hint">Last pull: ${allPayD.adsBox.last ? `${esc(new Date(allPayD.adsBox.last.at).toLocaleString('en-GB'))} · ${allPayD.adsBox.last.rows} due · ${allPayD.adsBox.last.made} new invoices` : 'not yet'} · runs by itself at 08:30 (pull) and 09:00 (PM lists)</div><div class="inv-acts" style="margin-top:8px"><button type="button" class="sm" data-abrun="pull">1 · Pull from ADS BOX now</button><button type="button" class="sm" data-abrun="list">2 · Send PM lists now</button><button type="button" class="sm ghost" data-abrun="paid">Check paid now</button></div></section>` : ''}${allPayD.adsBox && allPayD.adsBox.unmatched.length ? `<section class="panel adm-p"><b>ADS BOX customers due, not linked to a Boost Desk client (${allPayD.adsBox.unmatched.length})</b><div class="hint">No invoice is made for them. Open the client in Payments → Service fee and type its ADS BOX code.</div><div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Customer</th><th scope="col">Code</th><th scope="col">Page</th><th scope="col">PM (ADS BOX)</th><th scope="col">Pay date</th><th scope="col">Why</th></tr></thead><tbody>${allPayD.adsBox.unmatched.map((u) => `<tr><td data-l="Customer">${esc(u.customer || '–')}</td><td data-l="Code">${esc(u.code || '–')}</td><td data-l="Page">${esc(u.page || '–')}</td><td data-l="PM">${esc(u.lead || '–')}</td><td data-l="Pay date">${esc(shortDay(u.pay_date))}</td><td data-l="Why" class="hint">${esc(u.why || '')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}<section class="panel adm-p">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${can ? '<th scope="col">Mark</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b></td><td data-l="Client">${esc(r.client || '–')}</td><td data-l="Team">${esc(r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount">${money(r.total)}</td><td data-l="Sent">${r.sent ? 'sent' : '<span class="is-warn">not sent</span>'}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? ' <span class="hint">· reminders stopped</span>' : ''}</td>${can ? `<td data-l="">${r.adsBox ? (r.paid ? '<span class="hint">ADS BOX</span>' : `<a class="btn sm" href="${esc(r.adsBox)}" target="_blank" rel="noopener" title="Paid follows the ABA slip in ADS BOX">🧾 ADS BOX</a>`) : (r.paid ? '<span class="hint">✓ Paid</span>' : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in the last 120 days.</div>'}</section>`;
     host.querySelectorAll('[data-apt]').forEach((b) => b.onclick = () => { allPayT = b.dataset.apt; paintAllPay(); });
     host.querySelectorAll('[data-abrun]').forEach((b) => b.onclick = async () => { b.disabled = true;
       try { const r = await api('/admin/adsbox/run', { method: 'POST', body: { step: b.dataset.abrun } });
@@ -1133,7 +1162,17 @@
     host.querySelectorAll('[data-appaid]').forEach((b) => b.onclick = async () => { const [owner, id, on] = b.dataset.appaid.split('|'); b.disabled = true;
       try { await api('/admin/invoices/paid', { method: 'POST', body: { owner, id: Number(id), paid: on === '1' } }); const r = allPayD.rows.find((x) => x.owner === owner && x.id === Number(id)); if (r) { r.paid = on === '1'; if (r.paid) r.days = 0; } paintAllPay(); if (on === '1') toast(`${r ? r.number : 'Invoice'} marked paid`); } catch (e) { toast(e.message); b.disabled = false; } }); }
   async function loadAllLive() { const host = $('allLiveBody'); if (!host) return; try { allLiveD = await api('/admin/lives'); } catch (e) { host.innerHTML = `<div class="panel"><div class="muted">${esc(e.message)}</div></div>`; return; } paintAllLive(); }
-  function paintAllLive() { const host = $('allLiveBody'), all = allLiveD.rows, rows = all.filter((r) => !allLiveT || r.team === allLiveT), sum = (f) => Math.round(rows.reduce((t, r) => t + (Number(r[f]) || 0), 0) * 100) / 100;
+  function paintAllLiveV2() {
+    const host = $('allLiveBody'), all = allLiveD.rows, byTeam = all.filter((r) => !allLiveT || r.team === allLiveT), sum = (f) => Math.round(byTeam.reduce((t, r) => t + (Number(r[f]) || 0), 0) * 100) / 100;
+    const tm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), cl = new Set(byTeam.map((r) => r.team + '|' + r.client)), sentC = new Set(byTeam.filter((r) => r.sent).map((r) => r.team + '|' + r.client));
+    const onNow = byTeam.filter((r) => r.state === 'on'), unsent = byTeam.filter((r) => !r.sent), rows = allLiveF === 'on' ? onNow : allLiveF === 'unsent' ? unsent : byTeam, cm = sum('comments');
+    host.innerHTML = `<div class="ar-tiles">${v2Card('Clients on Live today', cl.size, `${byTeam.length} Lives`)}${v2Card('Live spend today', money(sum('spend')), onNow.length ? `${onNow.length} on now` : 'none on now')}${v2Card('Comments', cm.toLocaleString('en-US'), cm ? `${money(sum('spend') / cm)} per comment` : '–')}${v2Card('Report to client', `${sentC.size} <small>/ ${cl.size}</small>`, cl.size - sentC.size ? `${cl.size - sentC.size} not sent` : 'all sent ✓', cl.size - sentC.size ? 'blue' : '', 'data-alf="unsent"', allLiveF === 'unsent')}</div>
+      <div class="v2-fbar">${v2Team(all, allLiveT, 'alTeamSel')}${v2Seg([['all', 'All', byTeam.length], ['on', 'On now', onNow.length], ['unsent', 'Report not sent', unsent.length]], allLiveF, 'data-alf')}</div>
+      <section class="panel adm-p v2-tbl">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Live · Page</th><th scope="col">PM</th><th scope="col">Started</th><th scope="col" class="num">Spend</th><th scope="col" class="num">Comments</th><th scope="col" class="num">Messages</th><th scope="col" class="num">$ / comment</th><th scope="col">Report</th></tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Live"><b>${esc(r.page || r.client)}</b><span class="hint">${esc(r.client)}${r.state === 'ended' ? ' · ended' : ''}</span>${r.state === 'on' ? v2Pill('bad', '● On now') : ''}</td><td data-l="PM">${esc(r.pm || r.team)}</td><td data-l="Started">${esc(r.time || '–')}</td><td class="num" data-l="Spend"><b>${money(r.spend)}</b></td><td class="num" data-l="Comments">${r.comments != null ? r.comments.toLocaleString('en-US') : '–'}</td><td class="num" data-l="Messages">${r.messages != null ? r.messages.toLocaleString('en-US') : '–'}</td><td class="num" data-l="$ / comment">${r.perComment != null ? money(r.perComment) : '–'}</td><td data-l="Report">${r.sent ? v2Pill('ok', `✓ Sent ${esc(tm(r.sent))}`) : v2Pill('info', 'Not sent')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>No boosted Live in this filter.</b><br>A Live shows up here by itself after the next sync from Meta.</div>'}</section>`;
+    host.querySelectorAll('[data-alf]').forEach((b) => b.onclick = () => { allLiveF = allLiveF === b.dataset.alf && b.dataset.alf !== 'all' ? 'all' : b.dataset.alf; paintAllLive(); });
+    const sel = $('alTeamSel'); if (sel) sel.onchange = () => { allLiveT = sel.value; paintAllLive(); };
+  }
+  function paintAllLive() { if (isV2()) return paintAllLiveV2(); const host = $('allLiveBody'), all = allLiveD.rows, rows = all.filter((r) => !allLiveT || r.team === allLiveT), sum = (f) => Math.round(rows.reduce((t, r) => t + (Number(r[f]) || 0), 0) * 100) / 100;
     const tm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), cl = new Set(rows.map((r) => r.team + '|' + r.client)), sent = new Set(rows.filter((r) => r.sent).map((r) => r.team + '|' + r.client));
     host.innerHTML = `${admTeamSeg(all, allLiveT, 'data-alt')}<div class="adm-tiles"><div><span class="lb-lab">Clients on Live today</span><b>${cl.size}</b><span class="hint">Lives: ${rows.length}</span></div><div><span class="lb-lab">Live spend today</span><b>${money(sum('spend'))}</b></div><div><span class="lb-lab">Comments</span><b>${sum('comments').toLocaleString('en-US')}</b></div><div><span class="lb-lab">Report to client</span><b>${sent.size} of ${cl.size} sent</b></div></div>
       <section class="panel adm-p">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Live</th><th scope="col">Team</th><th scope="col">Started</th><th scope="col" class="num">Spend</th><th scope="col" class="num">Comments</th><th scope="col" class="num">Messages</th><th scope="col" class="num">$ / comment</th><th scope="col">Report</th></tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Live"><b>${esc(r.page || r.client)}</b><span class="hint">${esc(r.client)} ${r.state === 'on' ? '<span class="pill bad"><i></i>On now</span>' : r.state === 'ended' ? '<span class="pill mute">Ended</span>' : ''}</span></td><td data-l="Team">${esc(r.team)}</td><td data-l="Started">${esc(r.time || '–')}</td><td class="num" data-l="Spend"><b>${money(r.spend)}</b></td><td class="num" data-l="Comments">${r.comments != null ? r.comments.toLocaleString('en-US') : '–'}</td><td class="num" data-l="Messages">${r.messages != null ? r.messages.toLocaleString('en-US') : '–'}</td><td class="num" data-l="$ / comment">${r.perComment != null ? '$' + Number(r.perComment).toFixed(3) : '–'}</td><td data-l="Report">${r.sent ? `<span class="is-ok">sent ${esc(tm(r.sent))}</span>` : '<span class="is-warn">not sent</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>No boosted Live today.</b><br>A Live shows up here by itself after the next sync from Meta.</div>'}</section>`;
@@ -2233,9 +2272,302 @@
   };
   loadAr();
 
+  // ---------- «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): every PM's ADS BOX customers, the work done for them, the PM's notes ----------
+  //   «I made this to follow the real state of our work with each client: when we work well, they pay on time.»
+  let pcData = null, pcG = '', pcPM = '', pcUnl = false, pcBd = false, pcDbl = false; // pcDbl: «⚠ ហានិភ័យទ្វេ» — late / due ≤3 days and our work weak or mid // pcBd: «Client ក្នុង Boost Desk» checked against ADS BOX (owner, 11 Dec 2026)
+  // owner, 11 Dec 2026: «only the clients linked to Boost Desk, and show how many are not linked yet» — the unlinked ones
+  // are counted on a button that lists only them (so they can be linked); everything else counts the linked ones only
+  // owner, 11 Dec 2026: the PM chips group by the Boost Desk account that owns the client (the real PM), not ADS BOX's
+  // «PM» text — so «(គ្មាន PM)» and misspelled names (Phat Sophy) are no chips of their own
+  const pcPmOf = (r) => (r.client && r.client.ownerName) || r.pm;
+  const pcRows = () => ((pcData && pcData.rows) || []).filter((r) => (pcUnl ? !r.client : !!r.client));
+  const pcMineMode = () => (document.body.dataset.site === 'pm' || document.body.dataset.site === 'mb') && !!me; // a PM's own list (/projectmanager «ភ្ញៀវរបស់ខ្ញុំ»); their MB too (owner, 13 Dec 2026)
+  const PC_G = { over: ['🔴 ហួសកំណត់ មិនទាន់បង់', 'red', 'PM ត្រូវទាក់ទងឥឡូវ'], soon: ['🔴 ត្រូវបង់ក្នុង 3 ថ្ងៃ', 'red', 'ផ្ញើវិក្កយបត្រ / រំលឹក'], week: ['🟠 ត្រូវបង់ 4–7 ថ្ងៃ', 'org', 'ផ្ញើវិក្កយបត្រមុន 3 ថ្ងៃ'],
+    new: ['🟡 ភ្ញៀវថ្មី ខែដំបូង', 'yel', 'ធានាបន្តខែទី 2'], miss: ['⚪ ទិន្នន័យខ្វះ', '', 'កែក្នុង ADS BOX / Boost Desk'], noab: ['🔗 Boost ខែនេះ តែមិនភ្ជាប់ ADS BOX', '', 'ជ្រើសភ្ញៀវ ADS BOX ហើយ «ភ្ជាប់»'], ok: ['🟢 ធម្មតា', 'ok', ''] };
+  // ADS BOX customers to link a Boost Desk client to; one already linked can take another Page (owner, 11 Dec 2026: «2–3 Pages in Boost Desk, 1 in ADS BOX»)
+  const pcAbOpts = () => ((pcData && pcData.rows) || []).filter((r) => !r.bdOnly && r.code).sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => `<option value="${esc(r.key)}">${esc(r.code)} · ${esc(r.name)}${pcMineMode() ? '' : ` · ${esc(r.pm)}`}${r.client ? ' · + Page' : ''}</option>`).join('');
+  const pcLinkBox = (cid) => `<div class="pc-link" data-lcid="${cid}"><select data-bdkey aria-label="ADS BOX customer"><option value="">ជ្រើសភ្ញៀវ ADS BOX…</option>${pcAbOpts()}</select><button type="button" class="sm" data-bdgo>ភ្ជាប់</button></div>`;
+  function pcWireLinks(host) {
+    host.querySelectorAll('[data-bdgo]').forEach((b) => b.onclick = async () => {
+      const box = b.closest('[data-lcid]'), key = box.querySelector('[data-bdkey]').value; if (!key) { toast('ជ្រើសភ្ញៀវ ADS BOX ជាមុនសិន'); return; }
+      b.disabled = true;
+      try { pcData = await api(pcMineMode() ? '/pm-clients/link' : '/admin/pm-clients/link', { method: 'POST', body: { key, clientId: Number(box.dataset.lcid) } }); paintPmClients(); toast('បានភ្ជាប់'); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+  }
+  const PC_WORK = { good: ['ok', 'ការងារល្អ'], mid: ['warn', 'មធ្យម'], weak: ['bad', 'ការងារខ្សោយ'], idle: ['idle', 'មិនទាន់ Boost ខែនេះ'], none: ['idle', 'មិនភ្ជាប់ Boost Desk'] };
+  const pcSafeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''); // review 11 Dec 2026: no javascript: links from ADS BOX
+  const pcDouble = (r) => (r.group === 'over' || r.group === 'soon') && r.work && (r.work.level === 'weak' || r.work.level === 'mid');
+  const pcRed = (r) => r.group === 'over' || r.group === 'soon' || r.group === 'week';
+  const pcDmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '–');
+  const pcWhen = (r) => r.daysLeft == null ? '' : r.paid ? '' : r.daysLeft < 0 ? `ហួស ${-r.daysLeft} ថ្ងៃ` : r.daysLeft === 0 ? 'ថ្ងៃនេះ' : `នៅ ${r.daysLeft} ថ្ងៃ`;
+  // ---------- Owner view (owner, 13 Dec 2026: «I only want to know, team by team, which clients have a problem and what I should help with») ----------
+  let pcOpenTeam = '', pcOwnerInit = false;
+  const pcAsk = (r) => !!(r.note && /ជួយ/.test(r.note.help || ''));
+  const pcRisky = (r) => !!(r.note && /ចង់ឈប់|ស្ទាក់ស្ទើរ|យឺតបង់/.test(r.note.real || ''));
+  const pcProblem = (r) => pcRed(r) || pcRisky(r) || pcAsk(r);
+  const pcAgo = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? `${Math.max(1, m)} នាទីមុន` : m < 1440 ? `${Math.round(m / 60)} ម៉ោងមុន` : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  function paintPcOwner(d, mine) {
+    const host = $('pcOwner'), all = $('pcAll'), sum = $('pcAllSum');
+    host.hidden = mine; sum.hidden = mine; if (mine) { all.open = true; all.classList.remove('pc-ownerall'); return; }
+    // owner, 14 Dec 2026: «move the table below into the box above, and remove the box above» — the detailed table now sits
+    // under the team cards, open, showing the chosen team; it is taken out before the view is redrawn and put back after
+    all.open = true; if (all.parentElement !== host.parentElement) host.after(all);
+    const rows = (d.rows || []).filter((r) => !r.paid || pcAsk(r));
+    const probs = rows.filter(pcProblem), noAct = probs.filter((r) => !(r.note && r.note.action));
+    const asks = rows.filter(pcAsk).sort((a, b) => (a.note.ack ? 1 : 0) - (b.note.ack ? 1 : 0) || String(b.note.at).localeCompare(String(a.note.at)));
+    const waiting = asks.filter((r) => !r.note.ack).length;
+    // teams: one card each, the ones with work left first; teams with no problem in one line
+    const teams = {};
+    for (const r of rows) { const t = pcPmOf(r) || '(គ្មាន PM)'; (teams[t] = teams[t] || []).push(r); }
+    const list = Object.entries(teams).map(([t, rs]) => { const p = rs.filter(pcProblem); return { t, p, open: p.filter((r) => !(r.note && r.note.action)).length, dbl: p.filter(pcDouble).length, ask: p.filter(pcAsk).length }; })
+      .sort((a, b) => b.ask - a.ask || b.open - a.open || b.p.length - a.p.length || a.t.localeCompare(b.t));
+    const withP = list.filter((x) => x.p.length), clean = list.filter((x) => !x.p.length && x.t !== '(គ្មាន PM)');
+    // the chosen team = the table's PM (set by a team card or the table's PM select); first time: the team with most to do
+    if (pcOwnerInit) pcOpenTeam = pcPM;
+    else { if (!withP.some((x) => x.t === pcOpenTeam)) pcOpenTeam = withP[0] ? withP[0].t : ''; pcOwnerInit = true; pcPM = pcOpenTeam; }
+    const card = (x) => { const on = x.t === pcOpenTeam, done = x.p.length - x.open;
+      return `<button type="button" class="pco-card${on ? ' on' : ''}" data-team="${esc(x.t)}" aria-pressed="${on}"><span class="pco-ch"><b>${esc(x.t)}</b>${x.ask ? `<span class="pco-n bad">🆘 ${x.ask}</span>` : ''}</span>
+        <span class="pco-big">${x.p.length} <small>មានបញ្ហា</small></span><span class="pco-bar"><i style="width:${x.p.length ? Math.round(done / x.p.length * 100) : 0}%"></i></span>
+        <span class="pco-cs${x.open ? ' bad' : ' ok'}">${x.open ? `${x.open} មិនទាន់មានសកម្មភាព` : 'មានសកម្មភាពគ្រប់'}${x.dbl ? ` · ⚠ ${x.dbl}` : ''}</span></button>`; };
+    const recent = rows.filter((r) => r.note && r.note.at && (r.note.action || r.note.real)).sort((a, b) => String(b.note.at).localeCompare(String(a.note.at))).slice(0, 6);
+    const v2 = isV2(); // the Admin redesign (owner, 14 Dec 2026): the 4 cards and a table of teams, as on the other Admin pages
+    const kp = v2 ? `<div class="ar-tiles">${v2Card('ភ្ញៀវមានបញ្ហា', probs.length, 'ហួស / ជិតដល់ថ្ងៃបង់ · ស្ទាក់ស្ទើរ · ចង់ឈប់')}${v2Card('មិនទាន់មានសកម្មភាព', noAct.length, 'PM ត្រូវសរសេរមុនម៉ោង 16:30', noAct.length ? 'red' : '')}${v2Card('ហានិភ័យទ្វេ', probs.filter(pcDouble).length, 'ហួសថ្ងៃបង់ + ការងារយើងខ្សោយ', probs.filter(pcDouble).length ? 'amber' : '')}${v2Card('សុំជំនួយ រង់ចាំ', waiting, `${asks.length} សំណើ${asks.length && !waiting ? ' · ទទួលទាំងអស់' : ''}`, waiting ? 'red' : '')}</div>` : '';
+    const trow = (x) => { const on = x.t === pcOpenTeam, done = x.p.length - x.open, pct = x.p.length ? Math.round(done / x.p.length * 100) : 0;
+      return `<tr class="${on ? 'on' : ''}"><th scope="row"><span class="v2-team"><span class="avatar lb-tav">${initials(x.t)}</span><b>${esc(x.t)}</b></span></th><td class="num"><b>${x.p.length}</b></td><td><span class="v2-prog"><span class="num">${done} / ${x.p.length} មានសកម្មភាព</span><span class="v2-bar"><i class="ok" style="width:${Math.max(pct, 2)}%"></i></span></span></td><td class="num">${x.dbl || '–'}</td><td>${x.ask ? v2Pill('bad', `🆘 ${x.ask} សុំជំនួយ`) : x.open ? v2Pill('warn', `${x.open} គ្មានសកម្មភាព`) : v2Pill('ok', 'រួចរាល់')}</td><td><button type="button" class="ghost sm" data-team="${esc(x.t)}" aria-pressed="${on}">${on ? 'កំពុងមើល' : 'មើល'}</button></td></tr>`; };
+    const teamsHtml = v2 ? `<section class="panel v2-teams"><div class="v2-th"><h2>ក្រុម · មានបញ្ហាច្រើននៅខាងលើ</h2>${clean.length ? `<span class="hint">គ្មានបញ្ហា៖ ${clean.map((x) => esc(x.t)).join(' · ')}</span>` : ''}</div><div class="tablewrap"><table class="v2-table"><thead><tr><th scope="col">ក្រុម (PM)</th><th scope="col">បញ្ហា</th><th scope="col">សកម្មភាព</th><th scope="col">ហានិភ័យទ្វេ</th><th scope="col">ស្ថានភាព</th><th scope="col"><span class="sr">មើល</span></th></tr></thead><tbody>${withP.map(trow).join('') || '<tr><td colspan="6" class="hint">គ្មានក្រុមណាមានបញ្ហាទេ</td></tr>'}</tbody></table></div></section>` : '';
+    host.innerHTML = `${v2 ? kp : ''}<div class="pco-kpis"${v2 ? ' hidden' : ''}>
+        <div class="pco-k"><span class="l">ភ្ញៀវមានបញ្ហា</span><b>${probs.length}</b><span class="hint">ហួស / ជិតដល់ថ្ងៃបង់ · ស្ទាក់ស្ទើរ · ចង់ឈប់</span></div>
+        <div class="pco-k${noAct.length ? ' bad' : ''}"><span class="l">មិនទាន់មានសកម្មភាព</span><b>${noAct.length}</b><span class="hint">PM ត្រូវសរសេរមុនម៉ោង 16:30</span></div>
+        <div class="pco-k"><span class="l">⚠ ហានិភ័យទ្វេ</span><b>${probs.filter(pcDouble).length}</b><span class="hint">ហួសថ្ងៃបង់ + ការងារយើងខ្សោយ</span></div>
+        <div class="pco-k${waiting ? ' bad' : ' ok'}"><span class="l">សុំជំនួយ រង់ចាំ</span><b>${waiting}</b><span class="hint">${asks.length} សំណើ${asks.length && !waiting ? ' · ទទួលទាំងអស់' : ''}</span></div></div>
+      <div class="pco-cols"><div class="pco-main">
+        ${teamsHtml}<section class="pco-sec"${v2 ? ' hidden' : ''}><div class="pco-h"><h2>ក្រុមនីមួយៗ</h2><span class="hint">ក្រុមដែលមានការងារមិនទាន់ធ្វើ នៅខាងលើ · ចុចក្រុម ដើម្បីមើលភ្ញៀវ</span></div>
+          <div class="pco-cards">${withP.map(card).join('') || '<div class="hint">គ្មានក្រុមណាមានបញ្ហាទេ 🎉</div>'}</div>
+          ${clean.length ? `<p class="pco-clean">✅ គ្មានបញ្ហា៖ ${clean.map((x) => esc(x.t)).join(' · ')}</p>` : ''}</section>
+        <div class="pco-slot" id="pcAllSlot"></div>
+
+      </div><aside class="pco-side">
+        <section class="pco-box"><h2>សុំជំនួយ</h2>${asks.length ? asks.map((r) => `<div class="pco-ask"><b>${esc(r.name)}</b><span class="hint">${esc(pcPmOf(r))} · ${esc(r.note.help)}${r.note.real ? ' · ' + esc(r.note.real) : ''}${r.note.reason ? ' · ' + esc(r.note.reason) : ''}</span>${r.note.action ? `<span class="hint">សកម្មភាព: ${esc(r.note.action)}</span>` : ''}
+          ${r.note.ack ? `<span class="pco-ok">✓ ${esc(r.note.ack.by)} នឹងជួយ</span>` : `<button type="button" class="primary sm" data-ack="${esc(r.key)}">✋ ខ្ញុំនឹងជួយ</button>`}</div>`).join('') : '<p class="hint">គ្មាន PM ឬ MB សុំជំនួយទេ</p>'}
+          <p class="hint pco-foot">សំណើថ្មីផ្ញើទៅ Telegram របស់អ្នកភ្លាមៗ</p></section>
+        <section class="pco-box"><h2>PM / MB ទើបសរសេរ</h2>${recent.length ? recent.map((r) => `<div class="pco-rec"><span class="hint">${pcAgo(r.note.at)}</span><span><b>${esc(r.note.by || '')}</b> · ${esc(r.name)}<br><span class="hint">${esc(r.note.action || r.note.real)}</span></span></div>`).join('') : '<p class="hint">មិនទាន់មាន</p>'}</section>
+      </aside></div>`;
+    $('pcAllSlot').append(all); sum.hidden = true;
+    // owner, 14 Dec 2026: the table sits in the empty space under the team cards, without its two filter rows (status
+    // chips; 🗂 / 🔗 / PM / search / ticks) — the team card is the only choice; filters kept at their defaults
+    all.classList.add('pc-ownerall'); pcG = ''; pcDbl = false; pcUnl = false; pcBd = false;
+    ['pcQ'].forEach((id) => { if ($(id)) $(id).value = ''; }); ['pcNoAct', 'pcHelp', 'pcWeak', 'pcOk'].forEach((id) => { if ($(id)) $(id).checked = false; });
+    host.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { pcOpenTeam = b.dataset.team; pcPM = pcOpenTeam; pcG = ''; paintPmClients(); });
+    host.querySelectorAll('[data-ack]').forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const a = await api('/admin/pm-clients/ack', { method: 'POST', body: { key: b.dataset.ack } }); const r = pcData.rows.find((x) => x.key === b.dataset.ack); if (r && r.note) r.note.ack = a; paintPcOwner(pcData, false); toast('PM នឹងឃើញថាលោកអ្នកនឹងជួយ'); }
+      catch (e) { toast(e.message); b.disabled = false; } });
+  }
+  async function loadPmClients(fresh) {
+    if (!me || (!me.canAdmin && !pcMineMode())) return;
+    try { pcData = pcMineMode() ? await api('/pm-clients') : fresh ? await api('/admin/pm-clients/refresh', { method: 'POST' }) : await api('/admin/pm-clients'); }
+    catch (e) { $('pcAlert').hidden = false; $('pcAlert').textContent = e.message; if (!pcData) $('pcBody').innerHTML = `<tr><td colspan="6" class="hint">${esc(e.message)}</td></tr>`; return; }
+    paintPmClients();
+  }
+  function paintPmClients() {
+    const d = pcData; if (!d) return;
+    const mine = pcMineMode(); $('tab-pmclients').querySelector('h1').textContent = mine ? 'My clients' : 'ស្ថានភាពភ្ញៀវ PM'; // owner, 14 Dec 2026: the name in English; Khmer mode still says ភ្ញៀវរបស់ខ្ញុំ (i18n) $('pcRefresh').hidden = mine; $('pcPms').hidden = mine;
+    paintPcOwner(d, mine);
+    const at = d.at ? new Date(d.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    $('pcSub').textContent = !d.on ? 'ADS BOX មិនទាន់ភ្ជាប់ (ADS_BOX_KEY)' : d.at ? `ទិន្នន័យពី ADS BOX · ខែនេះ · ទាញ ${at} (ស្វ័យប្រវត្តិរៀងរាល់ 15 នាទី) · ការងារពី Boost Desk` : 'មិនទាន់ទាញពី ADS BOX — ចុច ⟳';
+    const al = $('pcAlert'); al.hidden = !d.error; if (d.error) al.textContent = `⚠ ADS BOX មិនឆ្លើយ (${d.error.error}) — បង្ហាញបញ្ជីចុងក្រោយ`;
+    const inPm = (r) => !pcPM || pcPmOf(r) === pcPM, rows = pcRows();
+    const unl = (d.rows || []).filter((r) => !r.client && inPm(r)).length, ub = $('pcUnl');
+    ub.hidden = !unl && !pcUnl; ub.classList.toggle('on', pcUnl); ub.setAttribute('aria-pressed', String(pcUnl));
+    // owner, 11 Dec 2026: «only clients boosting this month» — a client with no Boost spend this month is not listed or counted
+    const bd = (d.bdClients || []).filter((c) => c.spend > 0 && (!pcPM || (c.ownerName || '') === pcPM)), bdOff = bd.filter((c) => !c.adsBox.length).length, bb = $('pcBd');
+    bb.hidden = !d.bdClients; bb.classList.toggle('on', pcBd); bb.setAttribute('aria-pressed', String(pcBd));
+    bb.innerHTML = pcBd ? '← ត្រឡប់ទៅភ្ញៀវ ADS BOX' : `🗂 Client Boost ខែនេះ ${bd.length} · មិនភ្ជាប់ ADS BOX <b>${bdOff}</b>`; bb.onclick = () => { pcBd = !pcBd; paintPmClients(); };
+    $('pcMainPanel').hidden = pcBd; $('pcBdPanel').hidden = !pcBd; ub.hidden = ub.hidden || pcBd;
+    // one line to check against the Dashboard (operations plan 6.1, 11 Dec 2026)
+    { const lk = bd.length - bdOff, rr = rows.filter((r) => pcRed(r) && inPm(r)), ra = rr.filter((r) => r.note && r.note.action).length, dbl = rows.filter((r) => pcDouble(r) && inPm(r)).length;
+      $('pcSum').innerHTML = `<span>Boost ខែនេះ <b>${bd.length}</b></span><span>✓ ភ្ជាប់ ADS BOX <b>${lk}</b></span><span class="${bdOff ? 'bad' : ''}">✗ មិនភ្ជាប់ <b>${bdOff}</b></span><span class="${rr.length && ra < rr.length ? 'bad' : 'ok'}">🔴🟠 មានសកម្មភាព <b>${ra}/${rr.length}</b>${rr.length ? ` (${Math.round(ra / rr.length * 100)}%)` : ''}</span>`
+        + (dbl || pcDbl ? `<button type="button" class="pc-dbl${pcDbl ? ' on' : ''}" id="pcDblBtn" aria-pressed="${pcDbl}">⚠ ហានិភ័យទ្វេ <b>${dbl}</b> — ហួស + ការងារយើងមិនទាន់ល្អ</button>` : '');
+      const db = $('pcDblBtn'); if (db) db.onclick = () => { pcDbl = !pcDbl; pcG = ''; paintPmClients(); };
+      $('pcSum').hidden = true; } // owner, 13 Dec 2026: the same numbers are on top and in the filters
+    if (pcBd) pcBdTable(bd);
+    ub.innerHTML = pcUnl ? '← ត្រឡប់ទៅភ្ញៀវដែលភ្ជាប់ Boost Desk' : `🔗 មិនទាន់ភ្ជាប់ Boost Desk <b>${unl}</b>`; ub.onclick = () => { pcUnl = !pcUnl; pcG = ''; paintPmClients(); };
+    const n = (g) => rows.filter((r) => r.group === g && inPm(r)).length;
+    const need = rows.filter((r) => pcRed(r) && inPm(r)), done = need.filter((r) => r.note && r.note.action).length;
+    const lateWeak = rows.filter((r) => (r.group === 'over' || r.group === 'soon') && inPm(r) && (r.work.level === 'weak' || r.work.level === 'mid')).length;
+    // owner, 13 Dec 2026: «remove what is not important, merge what can be merged» — the five tiles, ⚠ and the progress are one row of filters
+    const dblN = rows.filter((r) => pcDouble(r) && inPm(r)).length, SHORT = { over: '🔴 ហួសកំណត់', soon: '🔴 ក្នុង 3 ថ្ងៃ', week: '🟠 4–7 ថ្ងៃ', new: '🟡 ភ្ញៀវថ្មី', miss: '⚪ ទិន្នន័យខ្វះ' };
+    $('pcTiles').innerHTML = `<span class="pc-fl">ស្ថានភាព</span><button type="button" class="pc-f${!pcG && !pcDbl ? ' on' : ''}" data-g="" aria-pressed="${!pcG && !pcDbl}">ទាំងអស់</button>`
+      + ['over', 'soon', 'week', 'new', 'miss'].map((g) => `<button type="button" class="pc-f ${PC_G[g][1]}${pcG === g ? ' on' : ''}" data-g="${g}" aria-pressed="${pcG === g}" title="${esc(PC_G[g][2])}">${SHORT[g]} <b>${n(g)}</b></button>`).join('')
+      + (dblN ? `<button type="button" class="pc-f red${pcDbl ? ' on' : ''}" id="pcDblChip" aria-pressed="${pcDbl}" title="ហួស / ជិតដល់ថ្ងៃបង់ + ការងារយើងមិនទាន់ល្អ">⚠ ហានិភ័យទ្វេ <b>${dblN}</b></button>` : '')
+      + (mine ? `<span class="pc-fprog">🔴🟠 មានសកម្មភាព <b>${done} / ${need.length}</b></span>` : '');
+    { const dc = $('pcDblChip'); if (dc) dc.onclick = () => { pcDbl = !pcDbl; pcG = ''; paintPmClients(); }; }
+    $('pcTiles').querySelectorAll('[data-g]').forEach((b) => b.onclick = () => { pcG = b.dataset.g && pcG !== b.dataset.g ? b.dataset.g : ''; if (!b.dataset.g) pcDbl = false; paintPmClients(); });
+    const by = {}; for (const r of rows) { const x = by[pcPmOf(r)] = by[pcPmOf(r)] || { n: 0, red: 0 }; x.n++; if (r.group === 'over' || r.group === 'soon') x.red++; }
+    $('pcPms').innerHTML = `<button type="button" class="pc-chip${!pcPM ? ' on' : ''}" data-pm="">PM ទាំងអស់ (${rows.length})</button>` + Object.entries(by).sort((a, b) => b[1].red - a[1].red || b[1].n - a[1].n || a[0].localeCompare(b[0]))
+      .map(([p, v]) => `<button type="button" class="pc-chip${pcPM === p ? ' on' : ''}" data-pm="${esc(p)}">${esc(p)} · ${v.n}${v.red ? ` <b>🔴 ${v.red}</b>` : ''}</button>`).join('');
+    $('pcPms').querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pcPM = b.dataset.pm; paintPmClients(); });
+    { const sel = $('pcPmSel'); $('pcPms').hidden = true; sel.hidden = mine; // the PM chips are one select now (owner, 13 Dec 2026)
+      sel.innerHTML = `<option value="">PM ទាំងអស់ (${rows.length})</option>` + Object.entries(by).sort((a, b) => a[0].localeCompare(b[0])).map(([p, v]) => `<option value="${esc(p)}"${pcPM === p ? ' selected' : ''}>${esc(p)} · ${v.n}${v.red ? ` · 🔴 ${v.red}` : ''}</option>`).join('');
+      sel.onchange = () => { pcPM = sel.value; paintPmClients(); }; }
+    pcTable();
+  }
+  // every Boost Desk client, ✓ linked to an ADS BOX customer or ✗ not; ✗ with spend this month first; link from here
+  function pcBdTable(all) {
+    const q = $('pcQ').value.trim().toLowerCase(), bd = q ? all.filter((c) => [c.name, c.ownerName, ...c.adsBox.map((a) => a.code + ' ' + a.name)].join(' ').toLowerCase().includes(q)) : all;
+    const free = ((pcData && pcData.rows) || []).filter((r) => !r.bdOnly && r.code);
+    $('pcBdBody').innerHTML = bd.map((c) => `<tr data-cid="${c.id}">
+      <td><b>${esc(c.name)}</b>${c.telegram ? '' : ' <span class="pc-pill idle">គ្មានគ្រុប</span>'}</td>
+      <td>${esc(c.ownerName || '–')}</td>
+      <td>${c.adsBox.length ? c.adsBox.map((a) => `<div><span class="pc-pill ok">✓</span> ${esc(a.code || '–')} · ${esc(a.name)}${a.main === false ? ' <span class="hint">(Page បន្ថែម)</span>' : ''}</div>`).join('') + (c.adsBox.length > 1 ? `<div><span class="pc-pill warn">ADS BOX ${c.adsBox.length} នាក់ → Client តែមួយ</span></div>` : '') : '<span class="pc-pill bad">✗ មិនភ្ជាប់ ADS BOX</span>'}${c.code && c.codeShared ? `<div><span class="pc-pill bad">កូដ ${esc(c.code)} នៅលើ Client 2 — ផ្ដាច់មួយ</span></div>` : c.code && !c.adsBox.length && !c.codeKnown ? `<div><span class="pc-pill warn">កូដ ${esc(c.code)} មិនមានក្នុង ADS BOX ខែនេះ</span></div>` : ''}${c.code ? `<div><button type="button" class="linkbtn pc-unlink" data-unlink="${c.id}">ផ្ដាច់ ${esc(c.code)}</button></div>` : ''}</td>
+      <td class="r num">${c.spend > 0 ? `${money(c.spend)}<div class="hint">${c.spendDays} ថ្ងៃ</div>` : '<span class="hint">–</span>'}</td>
+      <td>${!c.adsBox.length && !c.code && free.length ? pcLinkBox(c.id) : ''}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="hint">គ្មាន Client</td></tr>';
+    pcWireLinks($('pcBdBody'));
+    $('pcBdBody').querySelectorAll('[data-unlink]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { pcData = await api(pcMineMode() ? '/pm-clients/unlink' : '/admin/pm-clients/unlink', { method: 'POST', body: { clientId: Number(b.dataset.unlink) } }); paintPmClients(); toast('បានផ្ដាច់ · អាចភ្ជាប់ម្ដងទៀត'); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+    $('pcCount').textContent = `${bd.length} Client`;
+  }
+  const pcSel = (k, list, v, ph) => `<select data-f="${k}" aria-label="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  function pcTable() {
+    const d = pcData; if (!d) return;
+    const q = $('pcQ').value.trim().toLowerCase(), noAct = $('pcNoAct').checked, help = $('pcHelp').checked, weak = $('pcWeak').checked, okToo = $('pcOk').checked || pcG === 'ok';
+    const list = pcRows().filter((r) => (!pcDbl || pcDouble(r)) && (!pcG || r.group === pcG) && (okToo || r.group !== 'ok') && (!pcPM || pcPmOf(r) === pcPM) && (!noAct || !(r.note && r.note.action))
+      && (!help || /ជួយ/.test((r.note && r.note.help) || '')) && (!weak || r.work.level === 'weak' || r.work.level === 'mid')
+      && (!q || [r.name, r.code, r.mb, r.page].join(' ').toLowerCase().includes(q)));
+    if (!pcBd) $('pcCount').textContent = `${list.length} នាក់`;
+    let html = '';
+    for (const g of d.groups) {
+      const xs = list.filter((r) => r.group === g); if (!xs.length) continue;
+      html += `<tr class="pc-grp"><td colspan="3">${PC_G[g][0]} · ${xs.length}</td></tr>` + xs.map((r) => {
+        const w = r.work || {}, [wc, wl] = PC_WORK[w.level] || PC_WORK.none, nt = r.note || {};
+        const workTxt = w.level === 'none' ? '' : `<div class="hint">Report ${w.reported || 0} / ${w.spendDays || 0} ថ្ងៃ Boost${w.lastReport ? ` · ចុងក្រោយ ${pcDmy(w.lastReport)}` : ''}</div><div class="hint">${w.orders != null ? `${w.orders} orders${w.cpo != null ? ` · ${money(w.cpo)}/order` : ''} · ` : ''}${money(w.spend || 0)} · ${w.telegram ? '✈ គ្រុប ✓' : '<span class="pc-no">✈ គ្មានគ្រុប</span>'}</div>`;
+        return `<tr data-key="${esc(r.key)}">
+          <td><b>${esc(r.name)}</b><div class="hint">${esc(r.code || '–')}${pcSafeUrl(r.link) ? ` · <a href="${esc(pcSafeUrl(r.link))}" target="_blank" rel="noopener">ផេក ↗</a>` : ''}${r.client ? ` · <button type="button" class="linkbtn pc-open" data-cid="${r.client.id}" data-owner="${esc(r.client.owner)}">Boost Desk</button>` : ''}</div>${r.pages && r.pages.length > 1 ? `<div class="hint" title="${esc(r.pages.map((c) => c.name).join(' · '))}">📄 ${r.pages.length} Page ក្នុង Boost Desk</div>` : ''}${r.dupCode ? '<div><span class="pc-pill bad">កូដនៅលើ Client 2 — ផ្ដាច់មួយក្នុង 🗂</span></div>' : ''}${r.missing.length ? `<div class="pc-miss">${r.missing.map((m) => `<span class="pc-pill idle">${esc(m)}</span>`).join('')}</div>` : ''}<div class="pc-who">${esc(r.pm)}${r.bdOnly || !r.mb || r.mb === '(គ្មាន)' ? '' : ` · MB ${esc(r.mb)}`}${r.service ? ` · ${esc(r.service)}` : ''}${r.status ? ` · ${esc(r.status)}` : ''}</div></td>
+          <td><span class="pc-pill ${wc}">${wl}</span>${workTxt}${r.bdOnly ? `<div><span class="pc-pill idle">មិនមានក្នុង ADS BOX</span></div>${pcLinkBox(r.client.id)}` : ''}${!r.client && r.code && pcMineMode() ? `<div class="pc-link"><select data-link aria-label="ភ្ជាប់ទៅ Client"><option value="">ភ្ជាប់ទៅ Client…</option>${clients.filter((c) => !c.archived).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button type="button" class="sm" data-linkgo>ភ្ជាប់</button></div>` : ''}</td>
+          <td class="pc-in"><div class="pc-ed">${pcSel('real', d.lists.real, nt.real, 'ស្ថានភាពភ្ញៀវ…')}<button type="button" class="pc-sos${/ជួយ/.test(nt.help || '') ? ' on' : ''}" data-sos aria-pressed="${/ជួយ/.test(nt.help || '')}" title="ផ្ញើទៅ OM / CEO តាម Telegram">🆘 សុំជំនួយ</button>
+            <input class="w" data-f="action" maxlength="300" placeholder="សរសេរខ្លីៗ៖ បញ្ហា ឬអ្វីដែលបានធ្វើ…" value="${esc(nt.action || '')}" aria-label="សកម្មភាព">
+            <input type="hidden" data-f="reason" value="${esc(nt.reason || '')}"><input type="hidden" data-f="follow" value="${esc(nt.follow || '')}"><input type="hidden" data-f="help" value="${esc(nt.help || '')}">
+            ${nt.ack ? `<span class="pc-ack">✋ ${esc(nt.ack.by)} នឹងជួយ</span>` : ''}${nt.by ? `<span class="pc-saved">✓ ${esc(nt.by)} · ${esc(new Date(nt.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : pcRed(r) ? '<span class="pc-todo">មិនទាន់មានសកម្មភាព</span>' : ''}</div></td></tr>`;
+      }).join('');
+    }
+    $('pcBody').innerHTML = html || `<tr><td colspan="3" class="hint">${pcRows().length ? 'គ្មានភ្ញៀវតាមការជ្រើសនេះ' : 'មិនទាន់មានទិន្នន័យពី ADS BOX'}</td></tr>`;
+    $('pcBody').querySelectorAll('tr[data-key]').forEach((tr) => {
+      // owner, 13 Dec 2026: «too complicated — let them write or pick one or two things»: a status, one line of text, and 🆘
+      const save = async () => {
+        const body = { key: tr.dataset.key }; tr.querySelectorAll('[data-f]').forEach((x) => { body[x.dataset.f] = x.value; });
+        try { const n = await api(pcMineMode() ? '/pm-clients/note' : '/admin/pm-clients/note', { method: 'PUT', body }); const r = pcData.rows.find((x) => x.key === body.key); if (r) r.note = n; paintPmClients(); toast(/ជួយ/.test(n.help || '') ? 'បានរក្សាទុក · បានសុំជំនួយ' : 'បានរក្សាទុក'); }
+        catch (e) { toast(e.message); }
+      };
+      tr.querySelectorAll('[data-f]').forEach((el) => el.onchange = save);
+      const sos = tr.querySelector('[data-sos]');
+      if (sos) sos.onclick = () => { const h = tr.querySelector('[data-f=help]'); h.value = /ជួយ/.test(h.value) ? 'ទេ' : 'ចង់ឲ្យ OM ជួយ'; save(); };
+    });
+    pcWireLinks($('pcBody'));
+    $('pcBody').querySelectorAll('[data-linkgo]').forEach((b) => b.onclick = async () => {
+      const tr = b.closest('tr'), cid = Number(tr.querySelector('[data-link]').value); if (!cid) { toast('ជ្រើស Client ជាមុនសិន'); return; }
+      b.disabled = true; try { pcData = await api('/pm-clients/link', { method: 'POST', body: { key: tr.dataset.key, clientId: cid } }); paintPmClients(); toast('បានភ្ជាប់ · ការងារខែនេះនឹងបង្ហាញ'); } catch (e) { toast(e.message); b.disabled = false; }
+    });
+    $('pcBody').querySelectorAll('.pc-open').forEach((b) => b.onclick = () => { if (b.dataset.owner === (me && me.id)) { showTab('clients'); selectClient(Number(b.dataset.cid)); } else toast('ភ្ញៀវនេះនៅក្នុង Boost Desk របស់ PM ផ្សេង'); });
+  }
+  ['pcQ', 'pcNoAct', 'pcHelp', 'pcWeak', 'pcOk'].forEach((id) => { $(id).oninput = () => (pcBd ? paintPmClients() : pcTable()); });
+  $('pcRefresh').onclick = async () => { const b = $('pcRefresh'); b.disabled = true; b.textContent = 'កំពុងទាញ…'; try { await loadPmClients(true); } finally { b.disabled = false; b.textContent = '⟳ ទាញពី ADS BOX'; } };
+  $('pcCsv').onclick = () => {
+    if (!pcData) return;
+    const cols = ['អាទិភាព', 'PM', 'MB ជួយ', 'កូដ', 'ឈ្មោះភ្ញៀវ', 'Link ផេក', 'សេវា', 'ស្ថានភាព (ប្រព័ន្ធ)', 'ការបង់ប្រាក់', 'ថ្ងៃបង់', 'ពេលវេលា', 'ទិន្នន័យខ្វះ', 'ការងារ', 'Report / ថ្ងៃ Boost', 'Orders', 'ស្ថានភាពពិត', 'មូលហេតុ', 'សកម្មភាព', 'ថ្ងៃតាមដាន', 'ត្រូវការជំនួយ?'];
+    const cell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; }; // no formulas when opened in Excel
+    const lines = [cols.map(cell).join(',')].concat(pcRows().map((r) => { const w = r.work || {}, nt = r.note || {}; return [PC_G[r.group][0], r.pm, r.mb, r.code, r.name, r.link, r.service, r.status, r.paid ? (r.slip === 'pending' ? 'ស្លីប ABA រង់ចាំ' : 'បានបង់') : 'មិនទាន់បង់', r.payDate, pcWhen(r), r.missing.join('; '), (PC_WORK[w.level] || PC_WORK.none)[1], w.spendDays != null ? `${w.reported || 0}/${w.spendDays}` : '', w.orders != null ? w.orders : '', nt.real, nt.reason, nt.action, nt.follow, nt.help].map(cell).join(','); }));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = `PM_Client_Status_${(pcData.today || '').replace(/-/g, '')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
   // ---------- today's to-do (Dashboard) ----------
   const TODO_IC = { report: '📨', nogroup: '✈️', invoice: '🧾', unpaid: '⏳' };
   let todoHidden = false; try { todoHidden = localStorage.getItem('bd-todo') === 'hide'; } catch (_) {}
+  // ---------- PM Dashboard home (owner, 11 Dec 2026): to-do ①–⑥, today's results, clients to look at, report trend, schedule ----------
+  let pmHomeData = null, pmStatus = {};
+  const PM_ST = { yest: ['warn', 'Report ម្សិលមិញ'], nogroup: ['bad', 'គ្មានគ្រុប Telegram'], sent: ['ok', '✓ Sent'], checked: ['idle', 'Checked'], missing: ['brand', 'មិនទាន់ Boost'] };
+  async function loadPmHome(fresh) {
+    const site = document.body.dataset.site;
+    if (site !== 'pm' && site !== 'mb') return;
+    const host = $('pmHome'); if (!host) return;
+    host.hidden = false; document.body.classList.add('pm-home');
+    // owner, 11 Dec redesign: now banner → today's work → period bar + one numbers strip → Clients table | trend + Live
+    const tbl = $('dTableTitle') && $('dTableTitle').closest('.panel'), prow = host.querySelector('.pmh-row');
+    if (tbl && prow && tbl.parentElement !== prow) { prow.prepend(tbl); tbl.classList.add('pmh-clients'); }
+    const per = document.querySelector('#tab-dashboard .perbar'), sum = $('dSpend') && $('dSpend').closest('.summary');
+    if (prow && per && per.parentElement !== host) { prow.before(per); if (sum) prow.before(sum); }
+    if (!loadPmHome.idleSet) { loadPmHome.idleSet = true; const hi = $('dShowIdle'); if (hi && !hi.checked) { hi.checked = true; renderDash(); } }
+    const ab = $('dAttBtn'); if (ab) ab.hidden = true;
+    let d; try { d = await api('/pm-home' + (fresh ? '?fresh=1' : '')); } catch (e) { $('pmhAttBody').innerHTML = `<tr><td colspan="4" class="hint">${esc(e.message)}</td></tr>`; return; }
+    pmHomeData = d; paintPmHome(d);
+  }
+  function paintPmHome(d) {
+    const t = d.todo, r = d.results, n = (x) => Number(x || 0).toLocaleString('en-US');
+    const bar = (el, a, b) => { const p = b ? a / b : 1; el.style.width = Math.max(2, Math.round(p * 100)) + '%'; el.className = p >= 0.8 ? 'ok' : p >= 0.5 ? 'mid' : ''; };
+    $('pmhUrgN').textContent = n(t.urgent); $('pmhUrg').classList.toggle('is-bad', t.urgent > 0);
+    $('pmhUrgT').textContent = t.urgent ? t.urgentText : 'គ្មានភ្ញៀវ Urgent ទេ';
+    $('pmhUrgGo').hidden = !t.urgentId;
+    $('pmhUrgGo').onclick = () => { if (t.urgentId) { showTab('clients'); selectClient(t.urgentId); } };
+    $('pmhChkN').textContent = n(t.checked); $('pmhChkD').textContent = n(t.active); bar($('pmhChkBar'), t.checked, t.active);
+    $('pmhRepGo').hidden = !(t.yDue - t.ySent); $('pmhRepGo').onclick = () => { rpDay = d.yest; location.hash = 'reports'; showTab('reports'); };
+    $('pmhRepN').textContent = n(t.ySent); $('pmhRepD').textContent = n(t.yDue); bar($('pmhRepBar'), t.ySent, t.yDue);
+    $('pmhPriceN').textContent = n(t.noPrice); $('pmhPriceGo').hidden = !t.noPriceId;
+    $('pmhPriceGo').onclick = () => { if (t.noPriceId) { showTab('clients'); selectClient(t.noPriceId); } };
+    const tDue = t.tDue != null ? t.tDue : t.tUnsent || 0, tSent = t.tSent != null ? t.tSent : 0;
+    $('pmhTodN').textContent = n(tSent); $('pmhTodD').textContent = n(tDue); bar($('pmhTodBar'), tSent, tDue);
+    $('pmhTodGo').hidden = !t.tUnsent; $('pmhTodGo').onclick = () => { rpDay = d.today; location.hash = 'reports'; showTab('reports'); };
+    $('pmhPaidN').textContent = t.unpaid == null ? '–' : n(t.unpaid); $('pmhPaidGo').onclick = () => { location.hash = 'pmclients'; showTab('pmclients'); };
+    const cmp = (now, y, lowerIsBetter) => (y == null || now == null ? '' : now === y ? '' : (now < y) === !!lowerIsBetter ? 'good' : '');
+    { $('pmhOrders').textContent = n(r.orders); $('pmhOrdersY').textContent = `ថ្ងៃនេះ · ម្សិលមិញ ${n(r.yOrders)}`; $('pmhCpo').textContent = r.cpo != null ? money(r.cpo) : '–'; }
+    const cy = $('pmhCpoY'); cy.className = 'sub ' + cmp(r.cpo, r.yCpo, true);
+    cy.textContent = 'ថ្ងៃនេះ · ' + (r.yCpo == null ? 'ម្សិលមិញ –' : r.cpo != null && r.cpo < r.yCpo ? `ថោកជាងម្សិលមិញ (${money(r.yCpo)})` : `ម្សិលមិញ ${money(r.yCpo)}`);
+    $('pmhLives').textContent = n(r.lives); $('pmhCmts').textContent = n(r.comments);
+    const lr = $('pmhLvRep'); lr.textContent = `${n(r.livesReported)} / ${n(r.lives)}`; lr.className = 'pmh-pill ' + (!r.lives || r.livesReported >= r.lives ? 'ok' : 'bad');
+    const now = (typeof dData !== 'undefined' && dData ? dData.clients : []).filter((c) => { try { return hasL(c) && liveNow(c); } catch (_) { return false; } });
+    $('pmhLvNow').innerHTML = now.map((c) => `<div class="pmh-lvrow"><span><span class="chip livenow">Live now</span> ${esc(c.name)}</span></div>`).join('');
+    pmStatus = d.status || {}; if (typeof dData !== 'undefined' && dData) renderDash();
+    // send all: yesterday's unsent first (due by 10:30), else today's
+    const yLeft = t.yDue - t.ySent, sendDay = yLeft > 0 ? d.yest : d.today, left = yLeft > 0 ? yLeft : t.tUnsent;
+    const sb = $('pmhSendAll'); sb.textContent = left ? `ផ្ញើរបាយការណ៍${yLeft > 0 ? 'ម្សិលមិញ' : 'ថ្ងៃនេះ'}ទាំងអស់ (${left})` : '✓ របាយការណ៍ផ្ញើរួច'; sb.disabled = !left;
+    sb.onclick = () => { rpDay = sendDay; location.hash = 'reports'; showTab('reports'); };
+    $('pmhAttN').textContent = d.attentionTotal ? `ភ្ញៀវត្រូវមើល ${d.attentionTotal}` : '';
+    const pill = (a) => (a.level === 'bad' ? ['bad', 'Urgent'] : /report/.test(a.kind) ? ['', 'Report'] : a.kind === 'missing' ? ['idle', 'មិនទាន់ Boost'] : ['', 'Warning']);
+    $('pmhAttBody').innerHTML = d.attention.length ? d.attention.map((a) => { const [c, l] = pill(a); return `<tr data-cid="${a.id}" tabindex="0" title="${esc(a.text)}"><td><span class="pmh-pill ${c}">${esc(l)}</span></td><td class="nm">${esc(a.name)}</td><td class="why">${esc(a.text)}</td><td class="r">${money(a.spend)}</td></tr>`; }).join('')
+      : '<tr><td colspan="4" class="hint">🎉 គ្មានភ្ញៀវត្រូវមើលទេ</td></tr>';
+    $('pmhAttBody').querySelectorAll('tr[data-cid]').forEach((tr) => { const go = () => { showTab('clients'); selectClient(Number(tr.dataset.cid)); }; tr.onclick = go; tr.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
+    // 6-day report line, goal 80%
+    const pts = d.days.map((x) => ({ day: x.day, rate: x.due ? x.sent / x.due : null, sent: x.sent, due: x.due }));
+    const W = 300, X0 = 44, X1 = 284, yOf = (v) => 126 - (v || 0) * 120, xOf = (i) => (pts.length > 1 ? X0 + (X1 - X0) * i / (pts.length - 1) : X0);
+    const p = pts.map((x, i) => [xOf(i), yOf(x.rate)]), pct = (v) => (v == null ? '–' : Math.round(v * 100) + '%');
+    $('pmhTrSub').textContent = `${pts.length ? Number(pts[0].day.slice(8)) + '–' + Number(pts[pts.length - 1].day.slice(8)) : ''} · គោលដៅ 80%`;
+    $('pmhChart').innerHTML = `<svg viewBox="0 0 ${W} 150" role="img" aria-label="Reports sent, last 6 days: ${pts.map((x) => pct(x.rate)).join(', ')}, goal 80%">
+      <line x1="28" y1="30" x2="296" y2="30" stroke="var(--muted)" stroke-dasharray="4 4" opacity=".6"/><text x="0" y="34" font-size="10" fill="var(--muted)">80%</text>
+      <line x1="28" y1="126" x2="296" y2="126" stroke="var(--line)"/><text x="6" y="130" font-size="10" fill="var(--muted)">0%</text>
+      <polyline points="${p.map((q) => q.join(',')).join(' ')}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>
+      ${pts.map((x, i) => `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="4" fill="${x.rate >= 0.8 ? 'var(--ok)' : i === pts.length - 1 && x.rate < 0.5 ? 'var(--live)' : 'var(--brand)'}"><title>${x.sent} / ${x.due}</title></circle><text x="${p[i][0]}" y="${p[i][1] - 9}" font-size="10" text-anchor="middle" fill="var(--ink)">${pct(x.rate)}</text><text x="${p[i][0]}" y="144" font-size="10" text-anchor="middle" fill="var(--muted)">${Number(x.day.slice(8))}</text>`).join('')}
+    </svg>`;
+    // the clock: time pills on ②③④ (late / next / done); the "now" banner was removed (owner, 11 Dec)
+    const hm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: (me && me.tz) || undefined });
+    const chkLeft = t.active - t.checked, tLeft = t.tUnsent || 0;
+    const steps = [
+      { id: 'Chk', time: '09:30', left: chkLeft },
+      { id: 'Rep', time: '10:30', left: yLeft }, // MB, before 10:30 (owner, 13 Dec 2026: MB 08:00–17:00, PM 13:00–21:00)
+      { id: 'Tod', time: '19:00', left: tLeft },
+    ];
+    let next = null;
+    for (const st of steps) {
+      const late = st.left > 0 && hm > st.time, done = !st.left, el = $('pmh' + st.id + 'P');
+      st.state = done ? 'done' : late ? 'late' : !next ? 'next' : 'later'; if (st.state === 'next') next = st;
+      el.textContent = done ? '✓ ' + st.time : st.time; el.className = 'pmh-time ' + st.state;
+      $('pmh' + st.id).classList.toggle('is-late', late); $('pmh' + st.id).classList.toggle('is-next', st.state === 'next');
+    }
+    $('pmhUrgP').textContent = t.urgent ? '!' : '✓'; $('pmhUrgP').className = 'pmh-time ' + (t.urgent ? 'late' : 'done');
+  }
+
   async function loadTodo() {
     let d; try { d = await api('/todo'); } catch (_) { return; }
     const items = d.items, tips = d.tips || [], all = [...items, ...tips], panel = $('todoPanel');
@@ -2557,14 +2889,19 @@
     const tot = { clients: scope.length, total: sum((c) => c.st.total), done: sum((c) => c.st.done), urgent: sum((c) => c.st.urgent), spend: sum((c) => c.month.spend), busy: scope.filter((c) => c.st.open).length, ai: sum((c) => c.st.ai) };
     const pct = tot.total ? Math.round(tot.done / tot.total * 100) : 0;
     const ords = scope.filter((c) => c.month.orders > 0), avg = ords.length ? ords.reduce((a, c) => a + (c.month.ordSpend || c.month.spend), 0) / ords.reduce((a, c) => a + c.month.orders, 0) : null;
-    $('bKpis').innerHTML = `
+    const v2 = isV2(); $('bKpis').className = v2 ? 'ar-tiles' : 'bkpis';
+    if (v2) $('bKpis').innerHTML = v2Card('Clients', tot.clients, `${tot.busy} with work left`) + v2Card('Done today', `${tot.done} <small>/ ${tot.total}</small>`, `${pct}% of menu &amp; tasks`) + v2Card('Urgent', tot.urgent, tot.urgent ? 'unpaid, overspend…' : 'nothing urgent', tot.urgent ? 'red' : '', 'data-f="urgent"', bF === 'urgent') + v2Card('Spent this month', money(tot.spend), avg != null ? 'avg ' + money(avg) + ' per order' : 'this month');
+    else $('bKpis').innerHTML = `
       <div class="bk bk-ring"><span class="ring" style="--p:${pct}"><b class="num">${pct}%</b></span><span><span class="lbl">Done today</span><b class="num">${tot.done}<small>/${tot.total}</small></b><span class="sub">menu &amp; tasks${tot.ai ? ` · ✨ ${tot.ai} AI idea${tot.ai === 1 ? '' : 's'}` : ''}</span></span></div>
       <div class="bk"><span class="lbl">Clients</span><b class="num">${tot.clients}</b><span class="sub">${tot.busy} with work left</span></div>
       <div class="bk ${tot.urgent ? 'bad' : ''}"><span class="lbl">Urgent</span><b class="num">${tot.urgent}</b><span class="sub">${tot.urgent ? 'unpaid, overspend…' : 'nothing urgent'}</span></div>
       <div class="bk"><span class="lbl">Spent this month</span><b class="num">${money(tot.spend)}</b><span class="sub">${avg != null ? 'avg ' + money(avg) + ' per order' : esc(nice(d.from).replace(/ \d{4}$/, '')) + ' – today'}</span></div>`;
     const cnt = (id) => all.filter((c) => (id === '__none' ? !c.team : c.team === id)).length;
     const chips = [['', 'All teams', all.length], ...d.teams.map((t) => [t.id, t.name, cnt(t.id)]), ...(cnt('__none') ? [['__none', 'No team', cnt('__none')]] : [])];
-    $('bTeams').innerHTML = chips.map(([id, n, k]) => `<button type="button" class="bchip" data-bteam="${esc(id)}" aria-pressed="${bTeam === id}">${esc(n)} <span class="num">${k}</span></button>`).join('');
+    if (v2) { const pmOf = (id) => [...new Set(all.filter((c) => (id === '__none' ? !c.team : c.team === id)).map((c) => c.ownerName))].join(' + ');
+      $('bTeams').innerHTML = `<label class="v2-sel">Team <select id="bTeamSel" aria-label="Team">${chips.filter(([id, , k]) => !id || k).map(([id, n, k]) => `<option value="${esc(id)}"${bTeam === id ? ' selected' : ''}>${esc(id ? (id === '__none' ? 'No team' : pmOf(id) || n) : n)} (${k})</option>`).join('')}</select></label>`;
+      $('bTeamSel').onchange = () => { bTeam = $('bTeamSel').value; bPicked = false; renderBoard(); }; }
+    else $('bTeams').innerHTML = chips.map(([id, n, k]) => `<button type="button" class="bchip" data-bteam="${esc(id)}" aria-pressed="${bTeam === id}">${esc(n)} <span class="num">${k}</span></button>`).join('');
     document.querySelectorAll('#bFilter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === bF)));
     document.querySelectorAll('#bSortSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === bSortK)));
     let list = scope.filter((c) => bF === 'all' || (bF === 'open' ? c.st.open > 0 : bF === 'urgent' ? c.st.urgent > 0 : c.st.total > 0 && !c.st.open))
@@ -2579,7 +2916,7 @@
       const head = !bTeam && c.team !== lastTeam ? `<div class="bl-team">${esc(c.team ? teamName[c.team] || 'Team' : 'No team')}</div>` : ''; lastTeam = c.team;
       return `${head}<button type="button" class="crow${bKey(c) === bSel ? ' on' : ''}" role="option" aria-selected="${bKey(c) === bSel}" data-bsel="${esc(bKey(c))}" style="--i:${Math.min(i, 14)}">
         <span class="cr-av" aria-hidden="true">${esc(String(c.name || '?').trim().slice(0, 1).toUpperCase())}${pagePic(c.pageId, 'av')}</span>
-        <span class="cr-n"><b>${esc(c.name)}${c.st.open ? `<span class="cr-badge${c.st.urgent ? ' urgent' : ''}" title="${c.st.open} left to do today">${c.st.open}</span>` : c.st.total ? '<span class="cr-done" title="All done today">✓</span>' : ''}</b><span class="cr-tags">${typeTags(c.type)}<span class="cr-owner">${esc(c.ownerName)}</span>${!c.hasGroup ? '<span class="chip nogroup">No group</span>' : ''}</span></span>
+        <span class="cr-n"><b>${esc(c.name)}${c.st.open ? `<span class="cr-badge${c.st.urgent ? ' urgent' : ''}${v2 ? ' v2' : ''}" title="${c.st.open} left to do today">${v2 ? (c.st.urgent ? `${c.st.urgent} urgent` : `${c.st.open} to do`) : c.st.open}</span>` : c.st.total ? '<span class="cr-done" title="All done today">✓</span>' : ''}</b><span class="cr-tags">${typeTags(c.type)}<span class="cr-owner">${esc(c.ownerName)}</span>${!c.hasGroup ? '<span class="chip nogroup">No group</span>' : ''}</span></span>
         <span class="cr-v"><b class="num">${c.month.spend ? money(c.month.spend) : '–'}</b><span class="hint">${c.month.orders ? `${c.month.orders.toLocaleString('en-US')} orders${c.cpo ? ' · ' + money(c.cpo) : ''}` : 'this month'}</span></span>
       </button>`;
     }).join('') || `<div class="empty">${q ? 'Nothing matches your search.' : bF !== 'all' ? 'No client in this view.' : 'No clients yet.'}</div>`;
@@ -2612,6 +2949,7 @@
   }
   $('tab-board').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-bteam]'); if (t) { bTeam = t.dataset.bteam; bPicked = false; renderBoard(); return; }
+    const kf = ev.target.closest('#bKpis [data-f]'); if (kf) { bF = bF === kf.dataset.f ? 'all' : kf.dataset.f; bPicked = false; renderBoard(); return; }
     const f = ev.target.closest('#bFilter [data-f]'); if (f) { bF = f.dataset.f; bPicked = false; renderBoard(); return; }
     const k = ev.target.closest('#bSortSeg [data-k]'); if (k) { bSortK = k.dataset.k; renderBoard(); return; }
     const r = ev.target.closest('[data-bsel]'); if (r) { bSel = r.dataset.bsel; bPicked = true; $('bWrap').classList.add('show-detail'); renderBoard(); if (!matchMedia('(min-width: 901px)').matches) window.scrollTo({ top: $('bWrap').offsetTop - 70, behavior: calm ? 'auto' : 'smooth' }); else if (!calm && $('bDetail').animate) $('bDetail').animate([{ opacity: 0, transform: 'translateX(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }); return; }
@@ -3639,7 +3977,7 @@
     const done = (n) => n[1] === 0 || n[0] >= n[1], cur = steps.findIndex((x) => !done(x[2]));
     const mbChk = cs.filter((c) => c.checked && tzH(c.checked.at) < 12).length, mbRep = yr(cs), resd = every.filter((c) => c.resolved);
     const review = pmMode ? `<div class="db-review"><b>⓪ ពិនិត្យអ្វីដែល MB ធ្វើពេលព្រឹក</b><span>Checked មុន 12:00 <b>${mbChk} / ${cs.length}</b></span><span>Report ម្សិលមិញ <b>${mbRep[0]} / ${mbRep[1]}</b></span><span>ដោះស្រាយ <b>${resd.length}</b></span>${resd.length ? `<div class="db-rlist">${resd.slice(0, 4).map((c) => `<span>✓ <b>${esc(c.name)}</b> — ${esc(c.resolved.note || '')} <span class="hint">(${esc(c.resolved.by)} ${ctTime(c.resolved.at)})</span></span>`).join('')}</div>` : ''}</div>` : '';
-    const strip = `<div class="db-steps-wrap"><div class="db-steps-h"><b>${pmMode ? 'រសៀល · Project Manager' : 'ព្រឹក · Media Buyer'}</b><span class="hint">${pmMode ? '13:30 – 21:00' : '08:00 – 12:00'}</span></div>${review}<div class="db-steps">${steps.map(([n, t, c, h], i) => `<div class="db-step${done(c) ? ' done' : ''}${i === cur ? ' cur' : ''}"><span class="db-sn">${done(c) ? '✓' : n}</span><div><b>${t}</b><span class="hint">${h}</span></div><span class="db-sc num">${c[1] ? `${c[0]} / ${c[1]}` : '—'}</span></div>`).join('')}</div></div>`;
+    const strip = `<div class="db-steps-wrap"><div class="db-steps-h"><b>${pmMode ? 'រសៀល · Project Manager' : 'ព្រឹក · Media Buyer'}</b><span class="hint">${pmMode ? '13:00 – 21:00' : '08:00 – 17:00'}</span></div>${review}<div class="db-steps">${steps.map(([n, t, c, h], i) => `<div class="db-step${done(c) ? ' done' : ''}${i === cur ? ' cur' : ''}"><span class="db-sn">${done(c) ? '✓' : n}</span><div><b>${t}</b><span class="hint">${h}</span></div><span class="db-sc num">${c[1] ? `${c[0]} / ${c[1]}` : '—'}</span></div>`).join('')}</div></div>`;
     host.innerHTML = `${strip}<div class="db-cols">
 <div class="db-stack"><section class="db-col${phase === 'morning' ? ' on' : ''}" aria-label="Morning: check"><div class="db-h"><h3>ព្រឹក · ពិនិត្យ</h3><span class="db-c ${toCheck.length ? '' : 'ok'}">${checked.length} / ${cs.length} រួច</span></div><p class="hint">មើល client ដែលកំពុង Boost ម្ដងមួយៗ</p>
           ${toCheck.slice(0, 5).map((c) => `<div class="db-card"><div class="db-ct"><button type="button" class="linkbtn" data-dbopen="${c.id}">${esc(c.name)}</button><span class="hint">${money(c.spend || 0)} ថ្ងៃនេះ${c.reasons && c.reasons[0] ? ' · ' + esc(c.reasons[0].text) : ''}</span></div>${btn('', `data-dbchk="${c.id}"`, '✓ Checked')}</div>`).join('')}
@@ -3687,6 +4025,15 @@
   }
   // Leaders: every team's clients by status, at the top of the Main Dashboard.
   let ctAll = {}, ctBoardData = null, ctTeamOpen = '', ctTeamF = 'all', ctTeamSort = 'need';
+  // the Admin redesign's two extra numbers: open help requests (ស្ថានភាពភ្ញៀវ PM) and broken connections (Health)
+  const v2Extra = { loaded: false, help: null, plug: null };
+  async function loadV2Extra() {
+    v2Extra.loaded = true;
+    const [pc, h] = await Promise.all([api('/admin/pm-clients').catch(() => null), api('/admin/health').catch(() => null)]);
+    if (pc && pc.rows) v2Extra.help = pc.rows.filter((r) => r.note && /ជួយ/.test(r.note.help || '') && !r.note.ack).length;
+    if (h && h.items) { const n = (re) => h.items.reduce((t, i) => { const m = re.exec(i.title || ''); return t + (m ? Number(m[1]) : 0); }, 0); v2Extra.plug = { pages: n(/^(\d+) connected Pages? ha/), accounts: n(/: (\d+) ad account\(s\) Boost Desk can't read/) }; }
+    if (ctBoardData) paintCtBoard();
+  }
   async function loadCtBoard() {
     const host = $('ctBoard'); if (!host || !me || !me.canAdmin || me.buyer) { if (host) host.hidden = true; return; }
     if (!ctBoardData) { host.hidden = false; host.innerHTML = '<div class="panel"><div class="sk"></div><div class="sk"></div></div>'; }
@@ -3720,6 +4067,32 @@
         <div class="tc-rows">${ctTeamF === 'idle' ? (idle.length ? idle.map((c) => ctIdleRow(c, false, d.today)).join('') : '<div class="ct-none hint">Every client of this team is boosting.</div>') : list.length ? list.map((c) => ctRow(c, false)).join('') : '<div class="ct-none hint">No client with this status in this team.</div>'}</div></section>`; };
     // Owner, 4 Dec 2026: the "Clients today" summary strip and the empty "tap a team card" box are gone; the numbers
     // row on top of the page and the team cards say the same.
+    if (document.documentElement.classList.contains('admin-v2')) { // the Admin redesign (owner, 14 Dec 2026): what to do now, today's numbers, then one table of teams
+      if (!v2Extra.loaded) loadV2Extra();
+      { const hi = $('mHint'); if (hi) hi.textContent = 'អ្វីដែលត្រូវធ្វើឥឡូវ · លេខថ្ងៃនេះ · លុយខែនេះ'; }
+      const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+      const I = { alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>', help: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.9 4.9 4.3 4.3M14.8 14.8l4.3 4.3M14.8 9.2l4.3-4.3M4.9 19.1l4.3-4.3"/>', send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>', plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', dollar: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>', rep: '<path d="M21 4 3 11l6 2 2 6 3-4 5 3Z"/><path d="m9 13 6-5"/>' };
+      const yDue = all.filter((c) => c.yReport === 'due').length, yAll = all.filter((c) => c.yReport).length;
+      const rS = all.filter((c) => c.report === 'sent').length, rA = all.filter((c) => c.report).length;
+      const badBy = teams.filter((g) => g.n.bad).map((g) => `${esc(g.accounts[0] || g.name)} ${g.n.bad}`).join(' · ');
+      const act = (k, tone, icon, lab, num, sub, cta) => `<button type="button" class="v2-act v2-${tone}" data-v2go="${k}"><span class="v2-ah"><span class="v2-tile">${ic(I[icon])}</span><span>${lab}</span></span><span class="v2-num"><b class="num">${num}</b><span class="hint">${sub}</span></span><span class="v2-cta">${cta} →</span></button>`;
+      const kpi = (tone, icon, lab, big, sub) => `<div class="v2-kpi"><span class="v2-tile v2-${tone}">${ic(I[icon])}</span><span><span class="hint">${lab}</span><b class="num">${big}</b><span class="hint">${sub}</span></span></div>`;
+      const help = v2Extra.help, plug = v2Extra.plug;
+      host.innerHTML = `<section class="v2-sec" aria-label="ត្រូវធ្វើឥឡូវ"><h2 class="v2-h">ត្រូវធ្វើឥឡូវ</h2><div class="v2-acts">
+          ${act('bad', 'red', 'alert', 'ត្រូវជួយភ្លាម', N.bad, badBy || 'គ្មាន', 'មើលភ្ញៀវ')}
+          ${act('help', 'violet', 'help', 'សំណើជំនួយ', help == null ? '…' : help, 'ពី PM / MB · មិនទាន់មានអ្នកទទួល', 'ខ្ញុំនឹងជួយ')}
+          ${act('rep', 'blue', 'send', 'Report ម្សិលមិញ មិនទាន់ផ្ញើ', yDue, `ផ្ញើ ${yAll - yDue} / ${yAll}`, 'មើលតាមក្រុម')}
+          ${act('plug', 'amber', 'plug', 'ការតភ្ជាប់ដាច់', plug == null ? '…' : plug.pages + plug.accounts, plug == null ? '' : `ផេក ${plug.pages} · គណនី Ad ${plug.accounts}`, 'មើល Health')}
+        </div></section>
+        <div class="v2-kpis">${kpi('blue', 'trend', 'ភ្ញៀវកំពុង Boost', all.length, `${teams.filter((g) => g.clients.length).length} ក្រុមសកម្ម`)}${kpi('slate', 'eye', 'បានពិនិត្យថ្ងៃនេះ', `${checked} <small>/ ${all.length}</small>`, `${all.length ? Math.round(checked / all.length * 100) : 0}% · គោលដៅ មុន 09:30`)}${kpi('green', 'dollar', 'ចំណាយថ្ងៃនេះ', money(spend), `${withSpend} ភ្ញៀវមានចំណាយ`)}${kpi('violet', 'rep', 'Report ថ្ងៃនេះ', `${rS} <small>/ ${rA}</small>`, 'MB ផ្ញើមុន 10:30')}</div>${detail()}`; // owner, 16 Dec 2026: «ក្រុម · ក្រុមមានបញ្ហានៅខាងលើ — removed this table»
+      host.querySelectorAll('[data-v2go]').forEach((b) => b.onclick = () => {
+        const k = b.dataset.v2go;
+        if (k === 'bad') { const g = teams.find((x) => x.n.bad); if (g) { ctTeamOpen = g.name; ctTeamF = 'bad'; paintCtBoard(); const el = $('tcDetail'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
+        else if (k === 'help') { location.hash = 'pmclients'; showTab('pmclients'); }
+        else if (k === 'rep') { location.hash = 'allrep'; showTab('allrep'); }
+        else if (k === 'plug') { location.hash = 'admin'; showTab('admin'); }
+      });
+    } else
     host.innerHTML = `<div class="tc-top"><h3>Teams · ${teams.length}</h3><span class="hint">tap a team to open its clients</span><span class="spacer"></span><div class="tc-chips" role="group" aria-label="Order of teams"><button type="button" data-tcsort="need" aria-pressed="${ctTeamSort !== 'spend'}">Needs attention first</button><button type="button" data-tcsort="spend" aria-pressed="${ctTeamSort === 'spend'}">Most spend</button></div></div>
       <section class="tc-grid">${order.map(card).join('')}</section>${detail()}`;
     host.querySelectorAll('[data-tcopen]').forEach((b) => b.onclick = () => { const was = ctTeamOpen === b.dataset.tcopen; ctTeamOpen = was ? '' : b.dataset.tcopen; ctTeamF = 'all'; paintCtBoard(); if (!was) { const el = $('tcDetail'); if (el) el.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); } });
@@ -4897,7 +5270,7 @@
       const tags = (hasL(c) ? (liveNow(c) ? '<span class="chip livenow" title="A live started in the last 2 hours">Live now</span>' : '<span class="chip live">Live</span>') : '') + (hasP(c) ? '<span class="chip post">Post</span>' : '');
       const open = dOpen.has(c.id);
       return `<tr data-cid="${c.id}" style="--i:${Math.min(i, 14)}" class="drow${rowsEnter ? ' enter' : ''}${open ? ' open' : ''}${c.spend > 0 ? '' : ' nospend'}" tabindex="0" aria-expanded="${open}">
-        <td class="cname"><div class="nm"><span class="chev" aria-hidden="true">›</span><span class="avatar sm cav" aria-hidden="true">${esc(String(c.name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase())}${(() => { try { const cc = clients.find((x) => x.id === c.id); const top = (dPages[c.id] || []).filter((p) => p && p.pageId).sort((a, b) => (b.spend || 0) - (a.spend || 0))[0]; return pagePic((top && top.pageId) || clientPageId(cc || c), 'av'); } catch (_) { return ''; } })()}</span><div class="nm-t"><b>${esc(c.name)}</b><span class="nm-s">${tags}</span></div></div>${pageSplit(c) ? `<div class="pg pgmoney">${pageLine(c)}</div>` : pg ? `<div class="pg">${esc(pg)}</div>` : ''}</td>
+        <td class="cname"><div class="nm"><span class="chev" aria-hidden="true">›</span><span class="avatar sm cav" aria-hidden="true">${esc(String(c.name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase())}${(() => { try { const cc = clients.find((x) => x.id === c.id); const top = (dPages[c.id] || []).filter((p) => p && p.pageId).sort((a, b) => (b.spend || 0) - (a.spend || 0))[0]; return pagePic((top && top.pageId) || clientPageId(cc || c), 'av'); } catch (_) { return ''; } })()}</span><div class="nm-t"><b>${esc(c.name)}</b><span class="nm-s">${tags}${PM_ST[pmStatus[c.id]] ? `<span class="pmh-st ${PM_ST[pmStatus[c.id]][0]}">${esc(PM_ST[pmStatus[c.id]][1])}</span>` : ''}</span></div></div>${pageSplit(c) ? `<div class="pg pgmoney">${pageLine(c)}</div>` : pg ? `<div class="pg">${esc(pg)}</div>` : ''}</td>
         <td class="r num" data-l="Lives">${hasL(c) && c.lives ? c.lives : dash}</td>
         <td class="r num" data-l="Live">${c.liveSpend > 0 ? money(c.liveSpend) : dash}</td>
         <td class="r num" data-l="Post">${c.postSpend > 0 ? money(c.postSpend) : dash}</td>
@@ -4991,7 +5364,7 @@
     const note = $('rpNote'); note.hidden = d.bot; if (!d.bot) note.innerHTML = '⚠ Telegram is not set up on the server, so reports cannot be sent from here yet.';
     const sa = $('rpSendAll'); sa.disabled = !t.unsent || !d.bot; sa.textContent = t.unsent ? `✈ Send all ${t.unsent} unsent` : '✓ Nothing to send';
     const rows = d.rows.filter((r) => rpFilter === 'all' || r.status === rpFilter);
-    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => '<span class="rp-st bad">● Not sent</span>', nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend — link a group first</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend — nothing to report</span>' };
+    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => `<span class="rp-st bad">● Not sent</span>`, nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend — link a group first</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend — nothing to report</span>' };
     $('rpBody').innerHTML = rows.length ? rows.map((r) => `<tr class="rp-r ${r.status}" data-rpc="${r.id}">
       <th scope="row"><span class="rp-cl"><span class="cr-av" aria-hidden="true">${esc(String(r.name || '?').trim().slice(0, 1).toUpperCase())}${pagePic(r.page, 'av')}</span><span class="rp-n"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="hint">${typeTags(r.type)}${r.group ? ` ✈ ${esc(r.group)}` : ''}${r.lives ? ` · ${r.lives} live${r.lives === 1 ? '' : 's'}` : ''}</span></span></span></th>
       <td class="num"><b>${r.spend > 0 ? money(r.spend) : '–'}</b></td>
@@ -5062,7 +5435,7 @@
   }
 
   // ---- Team reports (leaders): the day's reports of every team, grouped by Project Manager ----
-  let arDay = '', arFilter = 'all', arData = null, arTeam = ''; const arShut = {};
+  let arDay = '', arFilter = 'all', arData = null, arTeam = '', arV2Init = false; const arShut = {};
   async function loadAllRep() {
     const host = $('arList'); if (!arData) host.innerHTML = '<div class="card hint">Loading…</div>';
     try { arData = await api('/admin/reports' + (arDay ? '?day=' + arDay : '')); } catch (e) { host.innerHTML = `<div class="card hint">${esc(e.message)}</div>`; return; }
@@ -5071,24 +5444,35 @@
   function paintAllRep() {
     const d = arData, tmOf = (g) => g.team || g.name, tms = [...new Set(d.teams.map(tmOf))]; // several Project Managers can share one team
     if (arTeam && !tms.includes(arTeam)) arTeam = '';
+    const v2 = document.documentElement.classList.contains('admin-v2'); // the Admin redesign (owner, 14 Dec 2026): 4 cards, one filter bar, PM names, no tinted rows
+    if (v2 && !arV2Init) { arV2Init = true; if (d.totals.unsent && d.day === d.today) arFilter = 'unsent'; }
     // the numbers on top follow the chosen team
     const sel = d.teams.filter((g) => tmOf(g) === arTeam), add = (f) => sel.reduce((n, g) => n + (Number(g.totals[f]) || 0), 0), sp = Math.round(add('spend') * 100) / 100;
     const t = arTeam ? { sent: add('sent'), unsent: add('unsent'), nogroup: add('nogroup'), nospend: add('nospend'), clients: add('clients'), spend: sp, orders: add('orders'), cpo: add('orders') ? sp / add('orders') : null, teams: sel.length, teamsDone: sel.filter((g) => !g.totals.unsent).length } : d.totals;
     const isToday = d.day === d.today, hm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), due = t.sent + t.unsent;
     $('arDay').value = d.day; $('arDay').max = d.today; $('arNext').disabled = isToday;
     $('arSub').textContent = `${nice(d.day)} · ${t.teams} team${t.teams === 1 ? '' : 's'} · ${t.clients} clients`;
+    if (v2) $('arSub').textContent += ' · media buyers send from their own Reports page';
     const nb = $('allRepN'); if (nb) nb.textContent = isToday && d.totals.unsent ? d.totals.unsent : '';
     const tile = (k, cls, big, lab, sub) => `<button type="button" class="ca ${cls}" data-arf="${k}"${k === 'all' ? '' : ` aria-pressed="${arFilter === k}"`}><span class="ca-l">${lab}</span><b>${big}</b><small>${sub}</small></button>`;
-    $('arTiles').innerHTML = tile('sent', due && t.sent === due ? '' : 'mid', `${t.sent} / ${due}`, 'Reports sent', due ? `${Math.round(t.sent / due * 100)}% of clients with spend` : 'no spend yet')
+    if (v2) $('arTiles').innerHTML = tile('sent', '', `${t.sent} / ${due}`, 'Reports sent', `${due ? Math.round(t.sent / due * 100) + '% · ' : ''}${t.teamsDone} / ${t.teams} teams finished`)
+      + tile('unsent', t.unsent ? 'blue' : '', t.unsent, 'Not sent yet', t.unsent ? `in ${(arTeam ? sel : d.teams).filter((x) => x.totals.unsent).length} teams` : 'all done ✓')
+      + tile('nogroup', t.nogroup ? 'amber' : '', t.nogroup, 'No Telegram group', t.nogroup ? 'cannot get a report' : 'every client linked')
+      + tile('all', '', money(t.spend), 'Spend', d.anyOrders ? `${t.orders} orders${t.cpo != null ? ' · ' + money(t.cpo) + '/order' : ''}` : 'all teams');
+    else $('arTiles').innerHTML = tile('sent', due && t.sent === due ? '' : 'mid', `${t.sent} / ${due}`, 'Reports sent', due ? `${Math.round(t.sent / due * 100)}% of clients with spend` : 'no spend yet')
       + tile('unsent', t.unsent ? 'bad' : '', t.unsent, 'Not sent yet', t.unsent ? `in ${(arTeam ? sel : d.teams).filter((x) => x.totals.unsent).length} team${(arTeam ? sel : d.teams).filter((x) => x.totals.unsent).length === 1 ? '' : 's'}` : 'all done ✓')
       + tile('nogroup', t.nogroup ? 'mid' : '', t.nogroup, 'No Telegram group', t.nogroup ? 'cannot get a report' : 'every client linked')
       + tile('all', '', `${t.teamsDone} / ${t.teams}`, 'Teams finished', 'no report left to send')
       + tile('all', '', money(t.spend), 'Spend', d.anyOrders ? `${t.orders} orders${t.cpo != null ? ' · ' + money(t.cpo) + '/order' : ''}` : 'all teams');
     const F = [['all', 'All', t.clients, ''], ['unsent', 'Not sent', t.unsent, 'bad'], ['sent', 'Sent', t.sent, 'ok'], ['nogroup', 'No Telegram group', t.nogroup, 'warn'], ['nospend', 'No spend', t.nospend, '']];
-    $('arFilters').innerHTML = F.filter((f) => f[0] === 'all' || f[2]).map(([k, l, n, c]) => `<button type="button" class="rp-f ${c}" data-arf="${k}" aria-pressed="${arFilter === k}">${l} <b>${n}</b></button>`).join('') + '<span class="hint rp-auto">View only — each Project Manager sends from their own Reports page</span>';
-    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => '<span class="rp-st bad">● Not sent</span>', nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend</span>' };
+    if (v2) { const pmOf = (tm) => d.teams.filter((g) => tmOf(g) === tm).map((g) => g.name).join(' + ');
+      $('arFilters').innerHTML = `<label class="v2-sel">Team <select id="arTeamSel" aria-label="Team"><option value="">All teams (${tms.length})</option>${tms.map((tm) => `<option value="${esc(tm)}"${arTeam === tm ? ' selected' : ''}>${esc(pmOf(tm) || tm)}</option>`).join('')}</select></label>`
+        + `<div class="v2-seg" role="group" aria-label="Show">${[F[1], F[2], F[3], F[0], F[4]].filter((f) => f[0] === 'all' || f[2]).map(([k, l, n]) => `<button type="button" class="rp-f" data-arf="${k}" aria-pressed="${arFilter === k}">${l} <b>${n}</b></button>`).join('')}</div>`; }
+    else $('arFilters').innerHTML = F.filter((f) => f[0] === 'all' || f[2]).map(([k, l, n, c]) => `<button type="button" class="rp-f ${c}" data-arf="${k}" aria-pressed="${arFilter === k}">${l} <b>${n}</b></button>`).join('') + '<span class="hint rp-auto">View only — each Project Manager sends from their own Reports page</span>';
+    const ST = { sent: (r) => `<span class="rp-st ok">✓ Sent ${hm(r.sent.at)}${r.sent.by ? ' · ' + esc(r.sent.by) : ''}</span>`, unsent: () => `<span class="rp-st ${v2 ? 'info' : 'bad'}">● Not sent</span>`, nogroup: (r) => `<span class="rp-st warn">⚠ No Telegram group</span>${r.spend > 0 ? '<small class="hint">has spend</small>' : ''}`, nospend: () => '<span class="rp-st mute">No spend</span>' };
     // One row of teams (21 Nov 2026): a tap shows only that team, opened, with one row per client
     const byF = (g) => g.rows.filter((r) => arFilter === 'all' || r.status === arFilter);
+    $('arTeams').hidden = v2;
     $('arTeams').innerHTML = `<button type="button" class="bchip" data-arteam="" aria-pressed="${!arTeam}">All teams <span class="num">${d.teams.reduce((n, g) => n + byF(g).length, 0)}</span></button>` + tms.map((t) => { const gs = d.teams.filter((g) => tmOf(g) === t); return `<button type="button" class="bchip${gs.some((g) => g.totals.unsent) ? ' has-bad' : ''}" data-arteam="${esc(t)}" aria-pressed="${arTeam === t}">${esc(t)} <span class="num">${gs.reduce((n, g) => n + byF(g).length, 0)}</span></button>`; }).join('');
     const groups = d.teams.filter((g) => !arTeam || tmOf(g) === arTeam).map((g) => ({ g, rows: byF(g) })).filter((x) => x.rows.length || arTeam);
     $('arList').innerHTML = groups.length ? groups.map(({ g, rows }) => {
@@ -5115,7 +5499,7 @@
       const f = ev.target.closest('#tab-allrep [data-arf]'); if (f && arData) { arFilter = arFilter === f.dataset.arf ? 'all' : f.dataset.arf; for (const k of Object.keys(arShut)) delete arShut[k]; paintAllRep(); return; }
       const h = ev.target.closest('#arList .ar-h'); if (h) { const s = h.closest('[data-arg]'), shut = !s.classList.contains('shut'); arShut[s.dataset.arg] = shut; s.classList.toggle('shut', shut); h.setAttribute('aria-expanded', String(!shut)); }
     });
-    document.addEventListener('change', (ev) => { if (ev.target.id === 'arDay' && ev.target.value) { arDay = ev.target.value; loadAllRep(); } });
+    document.addEventListener('change', (ev) => { if (ev.target.id === 'arDay' && ev.target.value) { arDay = ev.target.value; loadAllRep(); } if (ev.target.id === 'arTeamSel' && arData) { arTeam = ev.target.value; for (const k of Object.keys(arShut)) delete arShut[k]; paintAllRep(); } });
   })();
   (() => { // controls are wired once; the report dialog closing refreshes the list
     const go = (n) => { rpDay = addDaysIso(rpDay || (rpData && rpData.day) || me.today, n); loadReports(); };
@@ -5445,7 +5829,7 @@
           <button type="button" class="sm rbtn${c && c.telegram ? ' tg' : ''}" data-send="${v.id}" title="${v.sentAt ? 'Send again to the Telegram group' : 'Send to the Telegram group'}"><span class="plane">${plane}</span> ${v.sentAt ? 'Resend' : 'Send'}</button>
           ${d.tgSent && d.tgSent[v.id] ? `<button type="button" class="sm danger" data-unsend="${v.id}" title="The bot removes this invoice from the Telegram group (possible for 48 hours after sending)">Unsend</button>` : ''}
           ${v.adsBox && v.adsBox.line && d.adsBoxUrl ? (v.paidAt ? '<span class="sm paidbtn" title="Paid in ADS BOX (ABA slip)">✓ Paid · ADS BOX</span>' : `<a class="btn sm" href="${esc(d.adsBoxUrl + '/customers?month=all' + (v.adsBox.code ? '&q=' + encodeURIComponent(v.adsBox.code) : ''))}" target="_blank" rel="noopener" title="Paid is known from the ABA slip in ADS BOX">🧾 Slip in ADS BOX</a>`)
-            : `<button type="button" class="sm${v.paidAt ? ' paidbtn' : ''}" data-paid="${v.id}" data-on="${v.paidAt ? 1 : 0}">${v.paidAt ? '✓ Paid' : 'Mark paid'}</button>`}
+            : (v.paidAt ? '<span class="sm paidbtn">✓ Paid</span>' : '')}
           <button type="button" class="sm ghost" data-delinv="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button></div></div>`;
     // Invoices whose client no longer has a service fee (or was removed): still shown, so they can be deleted or marked paid.
     const svcIds = new Set(d.clients.filter(hasSvc).map((c) => c.id)), loose = {};
@@ -5868,6 +6252,49 @@ Thank you for working with Ads Box!`,
 
   // ---------- boot ----------
   const SITE = document.body.dataset.site || '', ADMIN_SITE = SITE === 'admin', PM_SITE = SITE === 'pm' || SITE === 'mb', MB_SITE = SITE === 'mb', OWNER_SITE = SITE === 'owner';
+  // ---------- Work as a PM (owner, 11 Dec 2026): a Gmail admin opens a PM's account and does that PM's work ----------
+  async function workAsPm() {
+    let d = $('waDlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'waDlg'; d.className = 'wa-dlg'; document.body.appendChild(d); }
+    d.innerHTML = '<h3>👤 ធ្វើការជំនួស PM</h3><p class="muted">ជ្រើស PM ម្នាក់ ដើម្បីបើកគណនីរបស់គាត់ ហើយធ្វើការងារទាំងអស់ជំនួសគាត់ (Clients, Orders, Reports, Payments…)។ សកម្មភាពនីមួយៗ ចុះឈ្មោះអ្នកក្នុង Activity log។</p><input type="search" id="waQ" placeholder="ស្វែងរកឈ្មោះ…"><div id="waList" class="wa-list"><p class="muted">កំពុងផ្ទុក…</p></div><div class="wa-foot"><button type="button" class="btn ghost" id="waClose">បិទ</button></div>';
+    $('waClose').onclick = () => d.close();
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+    let people = [];
+    const paint = () => {
+      const q = $('waQ').value.trim().toLowerCase(), list = people.filter((p) => !q || p.name.toLowerCase().includes(q));
+      $('waList').innerHTML = list.length ? list.map((p) => `<button type="button" class="wa-p" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(String(p.role || 'pm').toUpperCase())}</small></button>`).join('') : '<p class="muted">រកមិនឃើញ</p>';
+      $('waList').querySelectorAll('.wa-p').forEach((b) => { b.onclick = async () => { b.disabled = true; try { const r = await api('/admin/work-as', { method: 'POST', body: { id: b.dataset.id } }); location.href = r.go; } catch (e) { b.disabled = false; toast(e.message); } }; });
+    };
+    $('waQ').oninput = paint;
+    try { people = (await api('/admin/work-as')).people; paint(); $('waQ').focus(); } catch (e) { $('waList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  }
+  async function stopWorkAs() { try { const r = await api('/work-as/stop', { method: 'POST' }); location.href = r.go; } catch (e) { toast(e.message); } }
+  // /admin menu grouped by job (owner, 14 Dec 2026, UX/UI redesign — Admin only): Daily work · Clients · System
+  // owner, 14 Dec 2026 22:24: «keep the left menu as before, change only the UI inside» — no regrouping, only the new page designs
+  function adminMenu() {
+    document.documentElement.classList.add('admin-v2');
+    // owner, 14 Dec 2026 23:24: «design the admin menu the same as the PM's» — one group, one plain list, Settings last
+    const nav = document.querySelector('nav.tabs');
+    if (nav) {
+      const g = $('navGrpAdmin'), btn = (k) => nav.querySelector(`[data-tab=${k}]`);
+      if (g) { g.textContent = 'Admin'; g.hidden = false;
+        const pl = btn('plans'); if (pl) pl.hidden = false;
+        const list = [btn('main'), btn('allrep'), btn('alllive'), btn('allpay'), btn('pmclients'), btn('plans'), btn('adaccts'), btn('admin'), $('waNav'), btn('settings')].filter(Boolean);
+        nav.insertBefore(g, nav.firstChild); for (const el of list.slice().reverse()) g.insertAdjacentElement('afterend', el);
+        ['navGrpManage', 'navGrpWork'].forEach((id) => { const x = $(id); if (x) x.hidden = true; });
+        nav.querySelectorAll('.grp-hidden').forEach((el) => el.classList.remove('grp-hidden')); navGroups(); }
+    }
+    const h1 = document.querySelector('#tab-main .ohead h1'), hi = $('mHint');
+    if (h1 && me) h1.textContent = `សួស្ដី ${me.name}`; if (hi) hi.textContent = 'អ្វីដែលត្រូវធ្វើឥឡូវ · លេខថ្ងៃនេះ · លុយខែនេះ';
+  }
+  function workAsNav() { // a "Work as PM" link in the admin website's Manage group
+    const nav = document.querySelector('nav.tabs'), after = document.querySelector('nav.tabs [data-tab=settings]') || document.querySelector('nav.tabs [data-tab=admin]');
+    if (!nav || $('waNav')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'waNav'; b.className = 'navlink navlink-site';
+    b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="full">ធ្វើការជំនួស PM</span><span class="short">PM</span>';
+    b.onclick = workAsPm;
+    if (after) after.insertAdjacentElement('afterend', b); else nav.appendChild(b);
+  }
   if (MB_SITE) { const sm = document.querySelector('#tab-dashboard .summary'), mm = $('mbMine'); if (sm && mm) sm.before(mm); } // per the design canvas: a media buyer's tasks come first
   (async () => {
     try {
@@ -5879,10 +6306,18 @@ Thank you for working with Ads Box!`,
         bar.innerHTML = `<span>🔑 ${main}${ex}</span>${main ? '<a class="btn" href="/auth/facebook">Reconnect Facebook</a>' : '<a class="btn" href="#settings">Open Settings</a>'}`;
         const first = document.querySelector('section.wrap'); if (first) first.parentNode.insertBefore(bar, first);
       }
+      if (me.actingBy) { // a Gmail admin working as this PM: say so on every page, with the way back
+        const bar = document.createElement('div'); bar.id = 'waBar'; bar.className = 'fbwarn wa-bar'; bar.setAttribute('role', 'status');
+        bar.innerHTML = `<span>👤 <b>${esc(me.actingBy.name)}</b> កំពុងធ្វើការជំនួស <b>${esc(me.name)}</b> — អ្វីដែលអ្នកធ្វើ នឹងចុះឈ្មោះអ្នកក្នុង Activity log។</span><span class="wa-acts"><button type="button" class="btn ghost" id="waSwitch">ប្ដូរ PM</button><button type="button" class="btn" id="waStop">ត្រឡប់ទៅ Admin</button></span>`;
+        const first = document.querySelector('section.wrap'); if (first) first.parentNode.insertBefore(bar, first);
+        $('waStop').onclick = stopWorkAs; $('waSwitch').onclick = workAsPm;
+        document.querySelectorAll('a[href^="/admin"]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); stopWorkAs(); }; });
+        me.login = null; // the PM's own username / password stays with the PM
+      }
       if (me.login && me.login.must) setTimeout(() => { location.hash = 'settings'; toast('Welcome — choose your own password in Settings → Username & password.'); }, 1500); // a temporary password must be replaced
       if (ADMIN_SITE && me.google) { // Google-only people on the admin website: only the Main Dashboard and Admin
         document.documentElement.classList.add('adminsite');
-        document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => { b.hidden = !['main', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'admin', 'mytasks', 'settings'].includes(b.dataset.tab) ; });
+        document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => { b.hidden = !['main', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'admin', 'mytasks', 'settings'].includes(b.dataset.tab) ; });
         const al = document.querySelector('nav.tabs [data-tab=adaccts] .full'); if (al) al.textContent = 'Ad accounts';
         $('navGrpWork').hidden = true; $('navGrpAdmin').hidden = false; $('navGrpAdmin').textContent = 'Overview'; $('navGrpManage').hidden = false;
         const bn = document.querySelector('.bname small'); if (bn) bn.textContent = 'Admin';
@@ -5891,7 +6326,9 @@ Thank you for working with Ads Box!`,
         $('whoAvatar').textContent = (me.name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
         if (me.google && me.google.picture) $('whoAvatar').innerHTML = `<img src="${esc(me.google.picture)}" alt="" referrerpolicy="no-referrer">`;
         $('whoName').title = me.google ? me.google.email : '';
-        showTab(['admin', 'board', 'allrep', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
+        workAsNav();
+        adminMenu();
+        showTab(['admin', 'board', 'allrep', 'pmclients', 'plans', 'adaccts', 'allpay', 'alllive', 'mytasks', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main');
         window.scrollTo(0, 0); return;
       }
       { const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: me.tz || undefined })) % 24; const g = $('dGreet'); if (g) g.textContent = `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, ${String(me.name || '').split(/\s+/)[0]}`; }
@@ -5919,6 +6356,7 @@ Thank you for working with Ads Box!`,
         const grp = document.createElement('span'); grp.className = 'navgrp'; grp.textContent = 'Sites'; grp.id = 'navGrpSites'; nav.appendChild(grp); grp.hidden = false;
         if (me.isOwner) nav.appendChild(mk('/owner#main', 'Owner site'));
         nav.appendChild(mk('/admin#main', 'Admin site'));
+        if (me.actingBy) nav.querySelectorAll('a[href^="/admin"]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); stopWorkAs(); }; });
       }
       if (ADMIN_SITE) { // /admin: only the Admin group — Main Dashboard, Clients Board, All ad accounts, Target, Profit, Admin
         ['dashboard', 'clients', 'lives', 'orders', 'reports', 'payments', 'accounts'].forEach((k) => { const b = document.querySelector(`nav.tabs [data-tab=${k}]`); if (b) b.hidden = true; });
@@ -5927,16 +6365,19 @@ Thank you for working with Ads Box!`,
         const stb = document.querySelector('nav.tabs [data-tab=settings]'), adb = document.querySelector('nav.tabs [data-tab=admin]'); if (stb && adb) adb.insertAdjacentElement('afterend', stb);
       }
       if (showAdmin) $('navGrpManage').hidden = false;
-      if (showAdmin) ['admin', 'main', 'board', 'allrep', 'adaccts'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
+      if (showAdmin) ['admin', 'main', 'board', 'allrep', 'pmclients', 'adaccts'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
       if (showAdmin) $('navGrpAdmin').hidden = false;
       if (showAdmin && ADMIN_SITE) { // the admin website's own menu (21 Nov 2026): six plain names, two pages of their own
         ['allpay', 'alllive'].forEach((k) => { document.querySelector(`nav.tabs [data-tab=${k}]`).hidden = false; });
         const nm = { main: 'Dashboard', admin: 'Teams and people', adaccts: 'Ad accounts' };
         for (const [k, t] of Object.entries(nm)) { const el = document.querySelector(`nav.tabs [data-tab=${k}] .full`); if (el) el.textContent = t; }
+        adminMenu();
       }
-      const adminTabs = ['main', 'board', 'allrep', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive'] : [])];
+      const adminTabs = ['main', 'board', 'allrep', 'pmclients', 'adaccts', 'admin', ...(ADMIN_SITE ? ['allpay', 'alllive', 'plans'] : [])];
+      const pcMine = PM_SITE; // PMs and their MBs (owner, 13 Dec 2026) // «ភ្ញៀវរបស់ខ្ញុំ» (owner, 11 Dec 2026: «add it for PMs»)
+      if (pcMine) { const b = document.querySelector('nav.tabs [data-tab=pmclients]'), pay = document.querySelector('nav.tabs [data-tab=payments]'); if (b) { if (pay) pay.insertAdjacentElement('afterend', b); b.hidden = false; b.querySelector('.full').textContent = 'My clients'; b.querySelector('.short').textContent = 'My clients'; } }
       if (cm) { showTab('clients'); selectClient(Number(cm[1])); setTimeout(() => { const w = document.querySelector('#cDetail .worksec'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 500); } // from a Telegram task message: that client's page
-      else showTab(['clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'team', 'mytasks', 'settings', ...(showAdmin ? adminTabs : [])].includes(h) ? h : (ADMIN_SITE || OWNER_SITE ? 'main' : 'dashboard'));
+      else showTab(['clients', 'accounts', 'lives', 'orders', 'reports', 'payments', 'team', 'mytasks', 'settings', ...(showAdmin ? adminTabs : []), ...(pcMine ? ['pmclients'] : [])].includes(h) ? h : (ADMIN_SITE || OWNER_SITE ? 'main' : 'dashboard'));
       window.scrollTo(0, 0);
     } catch (e) { $('list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   })();

@@ -126,69 +126,84 @@
     return d;
   }
 
-  let ctx = null, cur = null; // cur = { id, period, data, mine: [{period, updated_at}] }
+  // owner, 16 Dec 2026 (07:51): Admin fills T1–T6 as the meeting notes of each team; PMs and media buyers read them.
+  let ctx = null;
   function dialog() { let dlg = document.getElementById('plDlg'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'plDlg'; dlg.className = 'pl-dlg'; document.body.appendChild(dlg); dlg.addEventListener('click', (ev) => { if (ev.target === dlg || ev.target.closest('[data-plclose]')) dlg.close(); }); } return dlg; }
   function periodInput(kind, p) { return kind === 'month' ? `<input type="month" id="plPer" value="${esc(p)}">` : kind === 'week' ? `<input type="week" id="plPer" value="${esc(p)}">` : `<input type="date" id="plPer" value="${esc(p)}">`; }
-  async function open(id, period) {
+  const perWord = (kind) => (kind === 'month' ? 'ខែ' : kind === 'week' ? 'សប្ដាហ៍' : 'ថ្ងៃ');
+  const stamp = (f) => (f && f.updated_at ? `✓ កត់ត្រា ${esc(String(f.updated_at).slice(0, 16).replace('T', ' '))}${f.updated_by ? ' · ' + esc(f.updated_by) : ''}` : 'មិនទាន់កត់ត្រា');
+  const savedSel = (def, list, p) => (list && list.length ? `<label>កំណត់ត្រាមុនៗ <select id="plOld"><option value="">— ជ្រើស —</option>${list.map((r) => `<option value="${esc(r.period)}"${r.period === p ? ' selected' : ''}>${esc(periodLabel(def.period, r.period))}</option>`).join('')}</select></label>` : '');
+
+  // ---- Admin: fill / edit one team's form ----
+  async function openEdit(id, period, team, person) {
     const def = DEFS[id], p = period || periodOf(def.period, today()), dlg = dialog();
     dlg.innerHTML = '<div class="pl-in"><p class="hint">កំពុងបើក…</p></div>'; if (!dlg.open) dlg.showModal();
-    let f, mine;
-    try { [f, mine] = await Promise.all([call(`/plans/${id}/${encodeURIComponent(p)}`), call(`/plans?t=${id}`)]); } catch (e) { dlg.innerHTML = `<div class="pl-in"><p>${esc(e.message)}</p><button type="button" data-plclose>បិទ</button></div>`; return; }
-    cur = { id, period: p, data: f.data, clients: f.clients || [], saved: !!f.id };
-    dlg.innerHTML = `<form class="pl-in" id="plForm"><div class="pl-top"><div><span class="pl-tag">${id}</span><h2>${esc(def.title)}</h2><p class="hint">${esc(def.when)}</p></div><button type="button" class="ghost sm" data-plclose aria-label="បិទ">✕</button></div>
-      <div class="pl-bar"><label>${def.period === 'month' ? 'ខែ' : def.period === 'week' ? 'សប្ដាហ៍' : 'ថ្ងៃ'} ${periodInput(def.period, p)}</label>
-        ${mine.rows.length ? `<label>ទម្រង់ចាស់ <select id="plOld"><option value="">— ជ្រើស —</option>${mine.rows.map((r) => `<option value="${esc(r.period)}"${r.period === p ? ' selected' : ''}>${esc(periodLabel(def.period, r.period))}</option>`).join('')}</select></label>` : ''}
-        <span class="pl-state">${cur.saved ? `✓ រក្សាទុក ${esc(String(f.updated_at || '').slice(0, 16).replace('T', ' '))}` : 'មិនទាន់រក្សាទុក'}</span></div>
-      <div class="pl-sums" id="plSums">${summaryHtml(id, cur.data)}</div>
-      <div id="plBody">${formHtml(id, cur.data, false, cur.clients)}</div>
+    const q = `team=${encodeURIComponent(team)}${person ? '&person=' + encodeURIComponent(person) : ''}`;
+    let f; try { f = await call(`/admin/plans/form/${id}/${encodeURIComponent(p)}?${q}`); } catch (e) { dlg.innerHTML = `<div class="pl-in"><p>${esc(e.message)}</p><button type="button" data-plclose>បិទ</button></div>`; return; }
+    if (f.needPerson) { dlg.innerHTML = `<div class="pl-in"><div class="pl-top"><div><span class="pl-tag">${id}</span><h2>${esc(def.title)} · ${esc(team)}</h2><p class="hint">ជ្រើសមនុស្ស</p></div><button type="button" class="ghost sm" data-plclose aria-label="បិទ">✕</button></div><div class="pl-people">${f.people.map((x) => `<button type="button" class="pl-b" data-plperson="${esc(x.key)}"><b>${esc(x.name)}</b><span class="hint">${esc(x.role)}</span></button>`).join('') || '<p class="hint">ក្រុមនេះគ្មាន PM / MB ទេ</p>'}</div></div>`;
+      dlg.querySelectorAll('[data-plperson]').forEach((b) => b.onclick = () => openEdit(id, p, team, b.dataset.plperson)); return; }
+    let data = f.data; const clients = f.clients || [], who = person ? (f.people.find((x) => x.key === person) || {}).name : '';
+    dlg.innerHTML = `<form class="pl-in" id="plForm"><div class="pl-top"><div><span class="pl-tag">${id}</span><h2>${esc(def.title)} · ${esc(team)}${who ? ' · ' + esc(who) : ''}</h2><p class="hint">${esc(def.when)} · កំណត់ត្រាប្រជុំ · PM / MB មើលឃើញ</p></div><button type="button" class="ghost sm" data-plclose aria-label="បិទ">✕</button></div>
+      <div class="pl-bar"><label>${perWord(def.period)} ${periodInput(def.period, p)}</label>${savedSel(def, f.saved, p)}<span class="pl-state">${stamp(f)}</span></div>
+      <div class="pl-sums" id="plSums">${summaryHtml(id, data)}</div><div id="plBody">${formHtml(id, data, false, clients)}</div>
       <div class="pl-acts"><button type="button" class="ghost" data-plprint>🖨 បោះពុម្ព</button><span class="spacer"></span><button type="button" class="ghost" data-plclose>បិទ</button><button type="submit" class="primary">រក្សាទុក</button></div></form>`;
-    const form = document.getElementById('plForm');
-    const refresh = () => { cur.data = readForm(document.getElementById('plBody'), id); document.getElementById('plSums').innerHTML = summaryHtml(id, cur.data); };
-    form.addEventListener('input', () => { refresh(); });
-    form.addEventListener('change', (ev) => { if (ev.target.id === 'plPer' && ev.target.value) open(id, ev.target.value); else if (ev.target.id === 'plOld' && ev.target.value) open(id, ev.target.value); else { refresh(); repaintPct(); } });
-    const repaintPct = () => { document.getElementById('plBody').innerHTML = formHtml(id, cur.data, false, cur.clients); };
-    form.addEventListener('click', (ev) => { const a = ev.target.closest('[data-addrow]'); if (a) { refresh(); (cur.data.rows[a.dataset.addrow] = cur.data.rows[a.dataset.addrow] || []).push({}); repaintPct(); }
-      if (ev.target.closest('[data-plprint]')) { refresh(); printForm(id, cur.period, cur.data, ctx && ctx.who); } });
-    form.onsubmit = async (ev) => { ev.preventDefault(); refresh(); const b = form.querySelector('[type=submit]'); b.disabled = true;
-      try { const r = await call(`/plans/${id}/${encodeURIComponent(cur.period)}`, { method: 'PUT', body: { data: cur.data } }); cur.saved = true; form.querySelector('.pl-state').textContent = `✓ រក្សាទុក ${String(r.updated_at || '').slice(0, 16).replace('T', ' ')}`; ctx && ctx.toast && ctx.toast('បានរក្សាទុក'); loadCard(); }
+    const form = document.getElementById('plForm'), body = document.getElementById('plBody');
+    const read = () => { data = readForm(body, id); document.getElementById('plSums').innerHTML = summaryHtml(id, data); };
+    form.addEventListener('input', read);
+    form.addEventListener('change', (ev) => { if ((ev.target.id === 'plPer' || ev.target.id === 'plOld') && ev.target.value) openEdit(id, ev.target.value, team, person); else { read(); body.innerHTML = formHtml(id, data, false, clients); } });
+    form.addEventListener('click', (ev) => { const a = ev.target.closest('[data-addrow]'); if (a) { read(); (data.rows[a.dataset.addrow] = data.rows[a.dataset.addrow] || []).push({}); body.innerHTML = formHtml(id, data, false, clients); }
+      if (ev.target.closest('[data-plprint]')) { read(); printForm(id, p, data, null, `${team}${who ? ' · ' + who : ''}`); } });
+    form.onsubmit = async (ev) => { ev.preventDefault(); read(); const b = form.querySelector('[type=submit]'); b.disabled = true;
+      try { const r = await call(`/admin/plans/form/${id}/${encodeURIComponent(p)}?${q}`, { method: 'PUT', body: { data } }); form.querySelector('.pl-state').innerHTML = stamp(r); ctx && ctx.toast && ctx.toast('បានរក្សាទុក · PM / MB មើលឃើញហើយ'); loadAdmin(); }
       catch (e) { ctx && ctx.toast ? ctx.toast(e.message) : alert(e.message); }
       b.disabled = false; };
+  }
+  // ---- PM / media buyer: read what was agreed ----
+  async function openView(id, period) {
+    const def = DEFS[id], dlg = dialog();
+    dlg.innerHTML = '<div class="pl-in"><p class="hint">កំពុងបើក…</p></div>'; if (!dlg.open) dlg.showModal();
+    let list, f; try { list = (await call(`/plans?t=${id}`)).rows; const p = period || (list[0] && list[0].period) || periodOf(def.period, today()); f = await call(`/plans/${id}/${encodeURIComponent(p)}`); f.period = f.period || p; }
+    catch (e) { dlg.innerHTML = `<div class="pl-in"><p>${esc(e.message)}</p><button type="button" data-plclose>បិទ</button></div>`; return; }
+    dlg.innerHTML = `<div class="pl-in"><div class="pl-top"><div><span class="pl-tag">${id}</span><h2>${esc(def.title)}</h2><p class="hint">${esc(def.when)} · កំណត់ត្រាប្រជុំ · មើលប៉ុណ្ណោះ</p></div><button type="button" class="ghost sm" data-plclose aria-label="បិទ">✕</button></div>
+      <div class="pl-bar">${savedSel(def, list, f.period) || `<span class="hint">${esc(periodLabel(def.period, f.period))}</span>`}<span class="pl-state">${f.id ? stamp(f) : ''}</span></div>
+      ${f.id ? `<div class="pl-sums">${summaryHtml(id, f.data)}</div>${formHtml(id, f.data, true, [])}` : '<p class="pl-empty">មិនទាន់មានកំណត់ត្រាប្រជុំសម្រាប់រយៈពេលនេះទេ។ ពេល COO កត់ត្រារួច វានឹងបង្ហាញនៅទីនេះ។</p>'}
+      <div class="pl-acts">${f.id ? '<button type="button" class="ghost" data-plprint>🖨 បោះពុម្ព</button>' : ''}<span class="spacer"></span><button type="button" data-plclose>បិទ</button></div></div>`;
+    const sel = document.getElementById('plOld'); if (sel) sel.onchange = () => sel.value && openView(id, sel.value);
+    const pr = dlg.querySelector('[data-plprint]'); if (pr) pr.onclick = () => printForm(id, f.period, f.data, null, f.owner_name);
   }
   function printForm(id, period, data, who, meta) {
     const def = DEFS[id], w = window.open('', '_blank'); if (!w) return;
     w.document.write(`<!doctype html><html lang="km"><head><meta charset="utf-8"><title>${id} · ${esc(def.title)} · ${esc(period)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600&display=swap"><style>body{font-family:'Kantumruy Pro',system-ui,sans-serif;color:#111;margin:24px;font-size:12pt}h1{font-size:18pt;margin:0}.hint{color:#555}table{border-collapse:collapse;width:100%;margin:6px 0 14px}th,td{border:1px solid #999;padding:5px 7px;text-align:left;font-size:11pt}.pl-head{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;margin:12px 0}.pl-head label{display:flex;flex-direction:column}.pl-head span{color:#555;font-size:10pt}.pl-sum{margin-right:16px}.pl-pct.ok{color:#047857}.pl-pct.warn{color:#B45309}.pl-pct.bad{color:#B91C1C}h3{font-size:13pt;margin:14px 0 4px}button,datalist{display:none}</style></head><body><h1>${id} · ${esc(def.title)}</h1><p class="hint">${esc(periodLabel(def.period, period))}${meta ? ' · ' + esc(meta) : who ? ' · ' + esc(who) : ''}</p><div>${summaryHtml(id, data)}</div>${formHtml(id, data, true, [])}</body></html>`);
     w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (_) {} }, 400);
   }
+  // the PM / MB Dashboard card: read only
   async function loadCard() {
     const host = document.getElementById('plCard'); if (!host) return;
     let st; try { st = await call('/plans/status'); } catch (e) { host.hidden = true; return; }
     host.hidden = false;
-    host.innerHTML = `<div class="pl-ch"><h2>ផែនការ & Template</h2><span class="hint">${esc(st.team || '')}${st.role ? ' · ' + esc(st.role) : ''}</span></div><div class="pl-btns">${ORDER.filter((id) => DEFS[id].who === 'both' || st.role !== 'MB').map((id) => { const s = st.templates[id] || {}; return `<button type="button" class="pl-b" data-plopen="${id}"><span class="pl-tag">${id}</span><b>${esc(DEFS[id].title)}</b><span class="hint">${esc(DEFS[id].when)}</span><span class="pl-st ${s.done ? 'ok' : 'todo'}">${s.done ? `✓ បំពេញរួច · ${esc(periodLabel(DEFS[id].period, s.period))}` : `មិនទាន់ · ${esc(periodLabel(DEFS[id].period, s.period))}`}</span></button>`; }).join('')}</div>`;
-    host.querySelectorAll('[data-plopen]').forEach((b) => b.onclick = () => open(b.dataset.plopen));
+    host.innerHTML = `<div class="pl-ch"><h2>ផែនការ & Template</h2><span class="hint">${esc(st.team || '')}${st.role ? ' · ' + esc(st.role) : ''} · កំណត់ត្រាប្រជុំពី COO · មើលប៉ុណ្ណោះ</span></div><div class="pl-btns">${ORDER.filter((id) => DEFS[id].who === 'both' || st.role !== 'MB').map((id) => { const s = st.templates[id] || {}; return `<button type="button" class="pl-b" data-plopen="${id}"><span class="pl-tag">${id}</span><b>${esc(DEFS[id].title)}</b><span class="hint">${esc(DEFS[id].when)}</span><span class="pl-st ${s.done ? 'ok' : s.last ? 'old' : 'todo'}">${s.done ? `✓ មានកំណត់ត្រា · ${esc(periodLabel(DEFS[id].period, s.period))}` : s.last ? `ចុងក្រោយ · ${esc(periodLabel(DEFS[id].period, s.last))}` : 'មិនទាន់មានកំណត់ត្រា'}</span></button>`; }).join('')}</div>`;
+    host.querySelectorAll('[data-plopen]').forEach((b) => b.onclick = () => openView(b.dataset.plopen));
   }
-  // ---- Admin: every team, read-only ----
-  let adm = { month: today().slice(0, 7), team: '' };
+  // ---- Admin page: pick a team, fill its 6 forms; the month's grid of every team below ----
+  const adm = { month: today().slice(0, 7), team: '' };
   async function loadAdmin() {
     const host = document.getElementById('plAdmin'); if (!host) return;
-    host.innerHTML = '<p class="hint">កំពុងបើក…</p>';
+    if (!host.innerHTML) host.innerHTML = '<p class="hint">កំពុងបើក…</p>';
     let d; try { d = await call(`/admin/plans?month=${adm.month}`); } catch (e) { host.innerHTML = `<p>${esc(e.message)}</p>`; return; }
-    const people = d.people.filter((p) => !adm.team || p.team === adm.team), teams = [...new Set(d.people.map((p) => p.team).filter(Boolean))].sort();
-    const cell = (p, id) => { const fs = p.forms.filter((f) => f.template === id); if (!fs.length) return '<td class="pl-none">–</td>';
-      const last = fs[0], s = last.summary.find((x) => x.pct != null); return `<td><button type="button" class="pl-cell" data-plview="${last.id}">${DEFS[id].period === 'month' ? '✓' : `${fs.length} ដង`}${s ? ' ' + pctHtml(s.pct) : ''}</button>${fs.length > 1 ? `<select class="pl-more" data-plpick aria-label="ទម្រង់ទៀត">${fs.map((f) => `<option value="${f.id}">${esc(periodLabel(DEFS[id].period, f.period))}</option>`).join('')}</select>` : ''}</td>`; };
-    host.innerHTML = `<div class="v2-fbar"><label class="v2-sel">ខែ <input type="month" id="plAdmMonth" value="${esc(adm.month)}"></label><label class="v2-sel">ក្រុម <select id="plAdmTeam"><option value="">ទាំងអស់ (${teams.length})</option>${teams.map((t) => `<option${t === adm.team ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><span class="hint">មើលប៉ុណ្ណោះ · PM / MB ជាអ្នកបំពេញ</span></div>
-      <section class="panel v2-tbl"><div class="tablewrap"><table class="mtt adm-t pl-grid"><thead><tr><th scope="col">ឈ្មោះ</th><th scope="col">ក្រុម</th>${ORDER.map((id) => `<th scope="col" title="${esc(DEFS[id].title)}">${id}<span class="hint">${esc(DEFS[id].title)}</span></th>`).join('')}</tr></thead><tbody>${people.map((p) => `<tr><th scope="row"><b>${esc(p.name)}</b><span class="hint">${esc(p.role)}</span></th><td>${esc(p.team || '–')}</td>${ORDER.map((id) => (DEFS[id].who === 'both' || p.role !== 'MB' ? cell(p, id) : '<td class="pl-none"></td>')).join('')}</tr>`).join('') || `<tr><td colspan="8" class="hint">គ្មានទម្រង់ក្នុងខែនេះទេ</td></tr>`}</tbody></table></div></section>`;
-    document.getElementById('plAdmMonth').onchange = (ev) => { if (ev.target.value) { adm.month = ev.target.value; loadAdmin(); } };
+    if (!adm.team || !d.teams.some((t) => t.name === adm.team)) adm.team = d.teams[0] ? d.teams[0].name : '';
+    const T = d.teams.find((t) => t.name === adm.team), day = today();
+    const latest = (t, id) => t.forms.filter((f) => f.template === id);
+    const btns = T ? ORDER.map((id) => { const def = DEFS[id], cur = periodOf(def.period, day), fs = latest(T, id), done = fs.some((f) => f.period === cur) || (id === 'T5' && fs.length);
+      return `<button type="button" class="pl-b" data-pledit="${id}"><span class="pl-tag">${id}</span><b>${esc(def.title)}</b><span class="hint">${esc(def.when)}</span><span class="pl-st ${done ? 'ok' : 'todo'}">${done ? `✓ ${id === 'T5' ? fs.length + ' នាក់' : 'កត់ត្រារួច · ' + esc(periodLabel(def.period, cur))}` : `ត្រូវកត់ត្រា · ${esc(periodLabel(def.period, cur))}`}${fs.length > 1 && id !== 'T5' ? ` · ខែនេះ ${fs.length} ដង` : ''}</span></button>`; }).join('') : '';
+    const cell = (t, id) => { const fs = latest(t, id); if (!fs.length) return `<td><button type="button" class="pl-cell none" data-plgrid="${esc(t.name)}|${id}">–</button></td>`;
+      const s = fs[0].summary.find((x) => x.pct != null); return `<td><button type="button" class="pl-cell" data-plgrid="${esc(t.name)}|${id}|${esc(fs[0].period)}">${DEFS[id].period === 'month' && id !== 'T5' ? '✓' : `${fs.length} ${id === 'T5' ? 'នាក់' : 'ដង'}`}${s ? ' ' + pctHtml(s.pct) : ''}</button></td>`; };
+    host.innerHTML = `<div class="v2-fbar"><label class="v2-sel">ក្រុម <select id="plAdmTeam">${d.teams.map((t) => `<option${t.name === adm.team ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label><label class="v2-sel">ខែ <input type="month" id="plAdmMonth" value="${esc(adm.month)}"></label><span class="hint">កំណត់ត្រាប្រជុំ · PM និង MB ក្នុងក្រុមមើលឃើញ (មើលប៉ុណ្ណោះ)</span></div>
+      ${T ? `<section class="panel pl-card"><div class="pl-ch"><h2>${esc(T.name)}</h2><span class="hint">PM ${esc(T.pms.join(' + ') || '–')}${T.people.some((p) => p.role === 'MB') ? ' · MB ' + esc(T.people.filter((p) => p.role === 'MB').map((p) => p.name).join(', ')) : ''}</span></div><div class="pl-btns">${btns}</div></section>` : '<p class="hint">មិនទាន់មានក្រុមទេ — បង្កើតក្រុមក្នុង Teams and people</p>'}
+      <section class="panel v2-tbl"><div class="v2-th"><h2>ក្រុមទាំងអស់ · ${esc(adm.month)}</h2></div><div class="tablewrap"><table class="mtt adm-t pl-grid"><thead><tr><th scope="col">ក្រុម</th>${ORDER.map((id) => `<th scope="col">${id}<span class="hint">${esc(DEFS[id].title)}</span></th>`).join('')}</tr></thead><tbody>${d.teams.map((t) => `<tr class="${t.name === adm.team ? 'on' : ''}"><th scope="row"><b>${esc(t.name)}</b><span class="hint">${esc(t.pms.join(' + '))}</span></th>${ORDER.map((id) => cell(t, id)).join('')}</tr>`).join('')}</tbody></table></div></section>`;
     document.getElementById('plAdmTeam').onchange = (ev) => { adm.team = ev.target.value; loadAdmin(); };
-    host.querySelectorAll('[data-plview]').forEach((b) => b.onclick = () => view(b.dataset.plview));
-    host.querySelectorAll('[data-plpick]').forEach((s) => s.onchange = () => view(s.value));
+    document.getElementById('plAdmMonth').onchange = (ev) => { if (ev.target.value) { adm.month = ev.target.value; loadAdmin(); } };
+    host.querySelectorAll('[data-pledit]').forEach((b) => b.onclick = () => openEdit(b.dataset.pledit, null, adm.team));
+    host.querySelectorAll('[data-plgrid]').forEach((b) => b.onclick = () => { const [tm, id, per] = b.dataset.plgrid.split('|'); adm.team = tm; openEdit(id, id === 'T5' ? null : per || null, tm); });
   }
-  async function view(fid) {
-    const dlg = dialog(); dlg.innerHTML = '<div class="pl-in"><p class="hint">កំពុងបើក…</p></div>'; if (!dlg.open) dlg.showModal();
-    let f; try { f = await call('/admin/plans/' + encodeURIComponent(fid)); } catch (e) { dlg.innerHTML = `<div class="pl-in"><p>${esc(e.message)}</p><button type="button" data-plclose>បិទ</button></div>`; return; }
-    const def = DEFS[f.template], meta = `${f.owner_name} (${f.role}) · ${f.team || ''}`;
-    dlg.innerHTML = `<div class="pl-in"><div class="pl-top"><div><span class="pl-tag">${f.template}</span><h2>${esc(def.title)}</h2><p class="hint">${esc(meta)} · ${esc(periodLabel(def.period, f.period))} · កែចុងក្រោយ ${esc(String(f.updated_at).slice(0, 16).replace('T', ' '))}</p></div><button type="button" class="ghost sm" data-plclose aria-label="បិទ">✕</button></div>
-      <div class="pl-sums">${summaryHtml(f.template, f.data)}</div>${formHtml(f.template, f.data, true, [])}<div class="pl-acts"><button type="button" class="ghost" data-plprint>🖨 បោះពុម្ព</button><span class="spacer"></span><button type="button" data-plclose>បិទ</button></div></div>`;
-    dlg.querySelector('[data-plprint]').onclick = () => printForm(f.template, f.period, f.data, null, meta);
-  }
-  root.Plans = Object.assign(api, { init(c) { ctx = c; }, loadCard, loadAdmin, open, formHtml });
+  root.Plans = Object.assign(api, { init(c) { ctx = c; }, loadCard, loadAdmin, openEdit, openView, formHtml });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -82,7 +82,7 @@ require('./src/routes/admin-ad-accounts')(null, api, { adminOnly, getTeams, owne
 // ---- «ស្ថានភាពភ្ញៀវ PM»: every PM's ADS BOX customers, the work done for them and the PM's notes (src/routes/pm-clients.js) ----
 require('./src/routes/pm-clients')(api, { adminOnly, wrap });
 // ---- «ផែនការ & Template» T1–T6: PM & MB action-plan forms; Admin reads them (src/routes/plans.js) ----
-require('./src/routes/plans')(api, { adminOnly, getTeams, MB, wrap });
+require('./src/routes/plans')(api, { adminOnly, getTeams, MB, roleMap, wrap });
 // ---- Admin website access, security, backups, blocked accounts, auto sync control (src/routes/admin-security.js) ----
 const { cleanClient } = require('./src/routes/admin-security')(null, api, { adminOnly, get dedupeClients() { return dedupeClients; }, googleRedirect, isFull, normEmail, ownerOnly, siteCfg, wrap });
 // ---- Clients, post pictures, day checklist and Sync from Meta (src/routes/clients.js) ----

@@ -5009,6 +5009,10 @@ button.pc-tile{align-items:stretch}
 .pl-ro{display:inline-block;min-height:22px}
 .pl-grid th .hint{display:block;font-weight:400;font-size:11px}.pl-none{color:var(--muted)}
 .pl-cell{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center;font-weight:600;color:var(--brand-text)}.pl-cell:focus-visible{outline:2px solid var(--brand)}
+.pl-st.old{color:var(--muted)}.pl-st.none{color:var(--muted)}
+.pl-people{display:flex;flex-wrap:wrap;gap:8px}.pl-people .btn{min-height:40px}
+.pl-empty{padding:28px 16px;text-align:center;color:var(--muted);background:var(--bg-2);border-radius:12px}
+.pl-cell.none{color:var(--muted);font-weight:500}.pl-grid tr.on{background:var(--brand-soft)}
 .pl-more{display:block;margin-top:4px;font:inherit;font-size:12px;max-width:150px}
 @media (max-width:760px){.pl-btns{grid-template-columns:minmax(0,1fr)}.pl-head{grid-template-columns:minmax(0,1fr)}.pl-in{padding:16px}
   .pl-t thead{display:none}.pl-t tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.pl-t td,.pl-t tbody th{display:block;border:0;padding:3px 0}

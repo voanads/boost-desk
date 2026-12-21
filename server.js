@@ -48,6 +48,9 @@ app.use((req, res, next) => {
 // Public addresses: a limit per address, so nobody can hammer the login or the open API.
 app.use(['/auth', '/admin/login', '/mediabuyer/login', '/mb/login'], net.rateLimit(40, 60000, 'auth'));
 app.use('/public-api', net.rateLimit(240, 60000, 'pub')); // /hooks/meta is signed by Facebook and can be busy during a Live, so it has no per-address limit
+// ---- WorkDesk MCP: read-only POST /mcp for WorkDesk Pro, one user's ad accounts and clients (src/routes/workdesk-mcp.js) ----
+// Before the cookie session, the login wall and /api's same-origin check: it uses its own Bearer key, never a cookie.
+require('./src/routes/workdesk-mcp')(app, { get accountsWithToday() { return accountsWithToday; } });
 app.use('/api', net.sameOrigin);
 // /hooks/meta keeps the raw body too: Facebook signs it (X-Hub-Signature-256) and the signature is checked on those bytes.
 app.use(express.json({ limit: '8mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/hooks/meta')) req.rawBody = buf; } })); // room for the invoice logo / QR / signature pictures

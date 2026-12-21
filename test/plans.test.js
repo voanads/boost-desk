@@ -33,7 +33,8 @@ assert.strictEqual(c.head.evil, undefined); assert.strictEqual(c.rows.tasks.leng
 assert.strictEqual(P.clean('T4', { rows: { clients: [{ weekly: 'on' }] } }).rows.clients[0].weekly, true);
 // routes: Admin can only read; no Telegram, nothing to clients
 const r = fs.readFileSync(__dirname + '/../src/routes/plans.js', 'utf8'), s = fs.readFileSync(__dirname + '/../src/plans.js', 'utf8');
-assert.ok(r.includes("api.put('/admin/plans/:id', adminOnly, (req, res) => res.status(403)"));
+assert.ok(r.includes("api.put('/plans/:t/:period', (req, res) => res.status(403)"), 'PM/MB read only');
+assert.ok(r.includes("api.put('/admin/plans/form/:t/:period', adminOnly"), 'Admin fills');
 assert.ok(!/telegram|sendMessage/i.test(r + s));
 assert.ok(s.includes('UNIQUE (owner_key, template, period)'));
 console.log('plans ok');

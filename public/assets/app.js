@@ -333,7 +333,7 @@
     if (name === 'adaccts') loadAdAccounts();
     if (name === 'allpay') loadAllPay();
     if (name === 'pmclients') loadPmClients();
-    if (name === 'plans' && window.Plans) window.Plans.loadAdmin(); // «ផែនការ & Template»: every team's forms, read only
+    if (name === 'plans' && window.Plans) { window.Plans.init({ toast, who: me && me.name }); window.Plans.loadAdmin(); } // «ផែនការ & Template»: every team's forms, read only
     if (name === 'alllive') loadAllLive();
     if (name === 'target') loadTargets();
     if (name === 'dashboard') { loadMyTargets(); loadMyTasks(); loadMyTeam(); loadMyBuyerTasks(); loadPmHome(); }

@@ -131,12 +131,12 @@ async function pull(log = () => {}) {
     try {
       if (m.how === 'page' && row.team_code) await db.updateClient(c.owner, c.id, { service: { ...sv, adsBox: String(row.team_code).toUpperCase() } });   // remembered; the PM can change it
       // An invoice made in ADS BOX for this customer and month (owner, 22 Dec 2026): use it, no Boost Desk draft and no second number.
-      const made = (await db.pool.query(`SELECT id, number FROM invoices WHERE owner=$1 AND client_id=$2 AND data ? 'abInv' AND NOT coalesce((data->>'void')::boolean, false)
+      const abMade = (await db.pool.query(`SELECT id, number FROM invoices WHERE owner=$1 AND client_id=$2 AND data ? 'abInv' AND NOT coalesce((data->>'void')::boolean, false)
         AND (data#>>'{adsBox,line}' = $3 OR to_char(date,'YYYY-MM') = $4) ORDER BY (data#>>'{adsBox,line}' = $3) DESC NULLS LAST, date DESC LIMIT 1`, [c.owner, c.id, row.line_id, String(row.pay_date).slice(0, 7)])).rows[0];
-      if (made) {
+      if (abMade) {
         await db.pool.query(`INSERT INTO adsbox_bills (line_id, owner, client_id, invoice_id, invoice_no, code, customer, page, service, pay_date, price)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (line_id) DO NOTHING`,
-        [row.line_id, c.owner, c.id, made.id, made.number, row.team_code || '', row.customer || c.name, row.page || '', row.service || '', row.pay_date, price]);
+        [row.line_id, c.owner, c.id, abMade.id, abMade.number, row.team_code || '', row.customer || c.name, row.page || '', row.service || '', row.pay_date, price]);
         continue;
       }
       const data = { customer: sv.customer || row.customer || c.name, company: sv.company || row.page || '', phone: sv.phone || '',

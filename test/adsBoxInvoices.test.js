@@ -94,4 +94,9 @@ assert.ok(src.includes("if (r.line_id) await tellAdsBox(r, v)") && src.includes(
 const jobs = fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8');
 assert.ok(jobs.includes("every('ADS BOX invoices', '*/5 * * * *'"), 'every 5 minutes');
 assert.ok(src.includes("await bumpSeq(r.invoice_no);   // every ADS BOX number"), 'every ADS BOX number moves Boost Desk\'s running number');
+// owner, 22 Dec 2026: «once it is made in ADS BOX, Boost Desk cannot make a new one — only Edit (in ADS BOX)»
+assert.ok(r.includes("already has ${ab.number} from ADS BOX this month — edit it in ADS BOX"), 'server refuses a second invoice for that client and month');
+const appJs = fs.readFileSync(__dirname + '/../public/assets/app.js', 'utf8');
+assert.ok(appJs.includes("${abLive ? abEdit(abLive, 'btn') : `<button type=\"button\""), 'Payments shows «Edit in ADS BOX» instead of Create / + New invoice');
+assert.ok(appJs.includes("'/invoices?q=' + encodeURIComponent(v.number)"), 'Edit opens that invoice on ADS BOX\'s Invoices page');
 console.log('adsBoxInvoices ok');

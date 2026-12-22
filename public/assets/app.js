@@ -5889,6 +5889,8 @@
     rollTo($('payDue'), money(Math.max(0, inv - paid))); $('payDueSub').textContent = `${allInv.filter((i) => !i.paidAt).length} waiting`;
     $('payTitle').textContent = 'Service clients · ' + monthLabel(ym);
     const plane = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 11.2 3.4 3.1a.9.9 0 0 0-1.2 1.1L4.6 11 2.2 17.8a.9.9 0 0 0 1.2 1.1l18.1-8.1a.9.9 0 0 0 0-1.6Z" fill="currentColor"/></svg>';
+    // ADS BOX has no edit form: its Invoices page (opened on this number) lets you void it and make it again; Boost Desk follows.
+    const abEdit = (v, cls) => d.adsBoxUrl ? `<a class="${cls === 'btn' ? 'btn' : 'btn sm'}" href="${esc(d.adsBoxUrl + '/invoices?q=' + encodeURIComponent(v.number))}" target="_blank" rel="noopener" title="Open ${esc(v.number)} in ADS BOX — void it there and make it again; Boost Desk follows within 5 minutes">✎ Edit in ADS BOX</a>` : '';
     const abAmt = (v) => (v.currency && v.currency !== 'USD' ? `${Number(v.total).toLocaleString('en-US')} ${esc(v.currency)}` : money(v.total)) + (v.deposit > 0 ? ` · deposit ${money(v.deposit)} · balance ${money(v.balance)}` : '');
     const invRow = (v, c) => (v.void || v.replacedBy) ? `<div class="payinv ab-off" data-inv="${v.id}">
           <button type="button" class="invno" data-view="${v.id}" title="Open this invoice"><b>${esc(v.number)}</b><span class="hint">${esc(nice(v.date).replace(/ \d{4}$/, ''))} · ${v.abInv ? abAmt(v) : money(v.total)}</span></button>
@@ -5900,7 +5902,7 @@
           ${d.tgSent && d.tgSent[v.id] ? `<button type="button" class="sm danger" data-unsend="${v.id}" title="The bot removes this invoice from the Telegram group (possible for 48 hours after sending)">Unsend</button>` : ''}
           ${v.adsBox && v.adsBox.line && d.adsBoxUrl ? (v.paidAt ? '<span class="sm paidbtn" title="Paid in ADS BOX (ABA slip)">✓ Paid · ADS BOX</span>' : `<a class="btn sm" href="${esc(d.adsBoxUrl + '/customers?month=all' + (v.adsBox.code ? '&q=' + encodeURIComponent(v.adsBox.code) : ''))}" target="_blank" rel="noopener" title="Paid is known from the ABA slip in ADS BOX">🧾 Slip in ADS BOX</a>`)
             : (v.paidAt ? '<span class="sm paidbtn">✓ Paid</span>' : '')}
-          ${v.abInv ? '' : `<button type="button" class="sm ghost" data-delinv="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button>`}</div></div>`;
+          ${v.abInv ? abEdit(v, 'sm') : `<button type="button" class="sm ghost" data-delinv="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button>`}</div></div>`;
     // Invoices whose client no longer has a service fee (or was removed): still shown, so they can be deleted or marked paid.
     const svcIds = new Set(d.clients.filter(hasSvc).map((c) => c.id)), loose = {};
     for (const v of d.invoices) if (!svcIds.has(v.clientId) && !(v.clientId === 0 && v.oneOff)) (loose[v.clientId] = loose[v.clientId] || []).push(v);
@@ -5927,13 +5929,15 @@
       else if (cur) { st = days > 0 ? `Due in ${days} day${days === 1 ? '' : 's'}` : days === 0 ? 'Due today' : `Overdue ${-days} day${days === -1 ? '' : 's'}`; cls = days > 3 ? '' : days >= 0 ? 'warn' : 'bad'; }
       else st = 'No invoice';
       const invs = list.map((v) => invRow(v, c)).join('');
+      // made in ADS BOX this month (owner, 22 Dec 2026): no second invoice here — «Edit in ADS BOX» instead
+      const abLive = list.find((v) => v.abInv && v.date.slice(0, 7) === ym);
       return `<div class="payrow${payEnter ? ' enter' : ''}" style="--i:${i}">
         <div class="payrow-top">
           <button type="button" class="payname" data-svc="${c.id}" title="Edit service fee"><b>${esc(c.name)}</b><span class="hint">${esc(c.service.company || c.pages[0] || '')}${c.service.description ? ' · ' + esc(c.service.description) : ''}</span></button>
           <div class="paydate"><span>Pay date</span><b class="num">${esc(parse(due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</b></div>
           <div class="payprice"><span>Price</span><b class="num">${money(c.service.price)}</b></div>
           <span class="paystat ${cls}">${esc(st)}</span>
-          <button type="button" class="${last ? '' : 'primary'}" data-newinv="${c.id}">${last ? '+ New invoice' : 'Create invoice'}</button>
+          ${abLive ? abEdit(abLive, 'btn') : `<button type="button" class="${last ? '' : 'primary'}" data-newinv="${c.id}">${last ? '+ New invoice' : 'Create invoice'}</button>`}
         </div>${invs}</div>`;
     }).join('') + looseHtml || `<div class="empty-row">${d.clients.some(hasSvc) ? 'No client matches your search.' : 'No service clients yet. Add a price and pay date to a client below.'}</div>`;
     payEnter = false;

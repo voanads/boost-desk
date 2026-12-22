@@ -129,7 +129,6 @@ async function mirror(r, client, how) {
   if (!invId) {
     const clash = r.invoice_no && (await db.pool.query("SELECT 1 FROM invoices WHERE lower(number)=lower($1) AND coalesce(data->>'abInv','') <> $2", [r.invoice_no, r.id])).rowCount;
     if (clash) { await db.pool.query("UPDATE adsbox_invoices SET note=$2, updated_at=now() WHERE id=$1", [r.id, `Number ${r.invoice_no} is already used by a Boost Desk invoice`]); return null; }
-    await bumpSeq(r.invoice_no);
     const ins = await db.pool.query('INSERT INTO invoices (owner, client_id, number, date, data, total, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
       [client.owner, client.id, r.invoice_no || ('ADS-' + r.id.slice(0, 8)), r.invoice_date, JSON.stringify(mirrorData(r)), r.total, 'ADS BOX · ' + (r.issued_by_name || '')]);
     invId = ins.rows[0].id;
@@ -157,6 +156,7 @@ async function takeOverBill(r, client, invId) {
 async function upsert(r, ctx) {
   const old = await getRow(r.id);
   if (old && String(old.changed_at) > String(r.changed_at)) return 'older';
+  await bumpSeq(r.invoice_no);   // every ADS BOX number (matched or not, even cancelled) is taken: Boost Desk's next one follows it
   await db.pool.query(`INSERT INTO adsbox_invoices (id, invoice_no, invoice_date, row, paid, void, changed_at, line_id, customer_no, team_code)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
     ON CONFLICT (id) DO UPDATE SET invoice_no=EXCLUDED.invoice_no, invoice_date=EXCLUDED.invoice_date, row=EXCLUDED.row, paid=EXCLUDED.paid,

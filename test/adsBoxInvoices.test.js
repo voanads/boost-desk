@@ -78,4 +78,5 @@ assert.ok(r.includes('if (inv.abInv) {   // made in ADS BOX'), 'Send on an ADS B
 assert.ok(src.includes("if (r.line_id) await tellAdsBox(r, v)") && src.includes("reported: !r.line_id"), 'ADS BOX told only when line_id is known');
 const jobs = fs.readFileSync(__dirname + '/../src/jobs.js', 'utf8');
 assert.ok(jobs.includes("every('ADS BOX invoices', '*/5 * * * *'"), 'every 5 minutes');
+assert.ok(src.includes("await bumpSeq(r.invoice_no);   // every ADS BOX number"), 'every ADS BOX number moves Boost Desk\'s running number');
 console.log('adsBoxInvoices ok');

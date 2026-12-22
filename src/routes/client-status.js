@@ -65,11 +65,13 @@ module.exports = function mountClientStatus(app, api, deps) {
     const teams = await getTeams(), teamOf = {}; for (const t of teams) for (const m of t.members) teamOf[m] = t.name;
     // 120 days back (same as the reminders), so invoices past the 45-day stop still show here for an admin to check
     const today = sync.todayIn(), from = sync.addDays(today, -120), rows = [], stale = require('../invoiceRemind').STALE_AFTER;
-    for (const u of await db.allUsers()) {
+    // one-off invoices made on the admin website belong to the Gmail admin (owner 'g:<email>'), who is not a Boost Desk user
+    const gOwners = (await db.pool.query("SELECT DISTINCT owner FROM invoices WHERE owner LIKE 'g:%'")).rows.map((r) => ({ fb_id: r.owner, name: 'Admin · ' + r.owner.slice(2) }));
+    for (const u of [...(await db.allUsers()), ...gOwners]) {
       let inv = [], names = {}; try { inv = await db.listInvoices(u.fb_id, from, today); if (inv.length) for (const c of await db.listClients(u.fb_id)) names[c.id] = c.name; } catch (_) {}
       // db.listInvoices returns camelCase rows (clientId, sentAt, paidAt) — reading client_id / sent_at / paid_at here showed
       // every invoice as "not sent · not paid" with no client name, and Paid as $0.
-      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, pm: u.name, client: names[i.clientId] || i.clientName || '', number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
+      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, pm: u.name, client: names[i.clientId] || i.clientName || (i.oneOff ? i.customer : '') || '', oneOff: !!(i.clientId === 0 && i.oneOff), number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
         adsBox: require('../adsBox').isAdsBoxInvoice(i) ? require('../adsBox').slipUrl(i) : '',
         days: i.paidAt ? 0 : Math.max(0, Math.round((new Date(today) - new Date(i.date)) / 864e5)) });
     }

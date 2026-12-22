@@ -93,7 +93,7 @@ require('./src/routes/competitors')(api, { wrap }); // 🥊 Competitor research
 require('./src/routes/page-profile')(api, { wrap }); // 📄 Page profile the PM writes; every AI feature reads it
 require('./src/routes/cpo-max')(api, { wrap }); // Break-even cost per order per client
 // ---- Payments: service fees and invoices (src/routes/invoices.js) ----
-require('./src/routes/invoices')(null, api, { isDay, isFull, wrap });
+require('./src/routes/invoices')(null, api, { adminOnly, isDay, isFull, wrap });
 // ---- Live videos, live setups, Dashboard and Page names (src/routes/lives-dashboard.js) ----
 const { accountsWithToday } = require('./src/routes/lives-dashboard')(null, api, { isDay, sha, wrap, get rangeOk() { return rangeOk; } });
 // ---- Ad accounts tab, Telegram link codes and the chat list (src/routes/accounts-telegram.js) ----

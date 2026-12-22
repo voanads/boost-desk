@@ -1141,10 +1141,16 @@
     const ab = allPayD.adsBox, tools = ab && can ? `<details class="v2-tools"><summary>⋯ ADS BOX tools</summary><div class="v2-tools-in"><div class="hint">Last pull: ${ab.last ? `${esc(new Date(ab.last.at).toLocaleString('en-GB'))} · ${ab.last.rows} due · ${ab.last.made} new invoices` : 'not yet'} · runs by itself at 08:30 and 13:01</div><div class="inv-acts"><button type="button" class="sm" data-abrun="pull">Pull from ADS BOX now</button><button type="button" class="sm" data-abrun="list">Send PM lists now</button><button type="button" class="sm ghost" data-abrun="paid">Check paid now</button></div></div></details>` : '';
     const un = ab && ab.unmatched.length ? `<details class="panel adm-p v2-unl"><summary><b>${ab.unmatched.length} ADS BOX customers are not linked to a Boost Desk client</b><span class="hint"> · no invoice until linked · show ▾</span></summary><div class="hint">Open the client in Payments → Service fee and type its ADS BOX code.</div><div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Customer</th><th scope="col">Code</th><th scope="col">Page</th><th scope="col">PM (ADS BOX)</th><th scope="col">Pay date</th></tr></thead><tbody>${ab.unmatched.map((u) => `<tr><td data-l="Customer">${esc(u.customer || '–')}</td><td data-l="Code">${esc(u.code || '–')}</td><td data-l="Page">${esc(u.page || '–')}</td><td data-l="PM">${esc(u.lead || '–')}</td><td data-l="Pay date">${esc(shortDay(u.pay_date))}</td></tr>`).join('')}</tbody></table></div></details>` : '';
     host.innerHTML = `<div class="ar-tiles">${v2Card('Not paid', money(sum(open)), `${open.length} invoices`, '', 'data-apf="open"', allPayF === 'open')}${v2Card('Older than 14 days', money(sum(late)), `${late.length} invoices`, late.length ? 'amber' : '', 'data-apf="late"', allPayF === 'late')}${v2Card(`Older than ${staleN} days`, money(sum(old)), `${old.length} · reminders stopped — check the bank`, old.length ? 'red' : '', 'data-apf="old"', allPayF === 'old')}${v2Card('Paid', money(sum(paid)), `${paid.length} invoices`, '', 'data-apf="paid"', allPayF === 'paid')}</div>
-      <div class="v2-fbar">${v2Team(all, allPayT, 'apTeamSel')}${v2Seg([['open', 'Not paid', open.length], ['paid', 'Paid', paid.length], ['all', 'All', byTeam.length]], allPayF, 'data-apf')}<span class="spacer"></span>${tools}</div>
-      ${un}<section class="panel adm-p v2-tbl">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice · client</th><th scope="col">PM</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${slips ? '<th scope="col">ABA slip</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b><span class="hint">${esc(r.client || '–')}</span></td><td data-l="PM">${esc(r.pm || r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount"><b>${money(r.total)}</b></td><td data-l="Sent">${r.sent ? v2Pill('ok', 'Sent') : v2Pill('info', 'Not sent')}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? '<span class="hint">reminders stopped</span>' : ''}</td>${slips ? `<td data-l="Slip">${r.adsBox && !r.paid ? `<a class="btn sm" href="${esc(r.adsBox)}" target="_blank" rel="noopener">🧾 ADS BOX</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in this filter.</div>'}</section>`;
+      <div class="v2-fbar">${v2Team(all, allPayT, 'apTeamSel')}${v2Seg([['open', 'Not paid', open.length], ['paid', 'Paid', paid.length], ['all', 'All', byTeam.length]], allPayF, 'data-apf')}<span class="spacer"></span><button type="button" class="primary sm" id="apOONew">+ Invoice for another customer</button>${tools}</div>
+      ${un}<section class="panel adm-p v2-tbl">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice · client</th><th scope="col">PM</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${slips ? '<th scope="col">ABA slip</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b><span class="hint">${esc(r.client || '–')}</span></td><td data-l="PM">${esc(r.pm || r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount"><b>${money(r.total)}</b></td><td data-l="Sent">${r.sent ? v2Pill('ok', 'Sent') : v2Pill('info', 'Not sent')}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? '<span class="hint">reminders stopped</span>' : ''}${r.oneOff ? `<div class="inv-acts oo-acts"><button type="button" class="sm" data-apoo="${esc(r.owner)}|${r.id}">Open · send</button><button type="button" class="sm${r.paid ? ' paidbtn' : ''}" data-apoopaid="${esc(r.owner)}|${r.id}|${r.paid ? 0 : 1}">${r.paid ? '✓ Paid' : 'Mark paid'}</button></div>` : ''}</td>${slips ? `<td data-l="Slip">${r.adsBox && !r.paid ? `<a class="btn sm" href="${esc(r.adsBox)}" target="_blank" rel="noopener">🧾 ADS BOX</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in this filter.</div>'}</section>`;
     host.querySelectorAll('[data-apf]').forEach((b) => b.onclick = () => { allPayF = b.dataset.apf; paintAllPay(); });
     const sel = $('apTeamSel'); if (sel) sel.onchange = () => { allPayT = sel.value; paintAllPay(); };
+    // one-off invoices (owner, 22 Dec 2026): customers in neither Boost Desk nor ADS BOX
+    if ($('apOONew')) $('apOONew').onclick = () => openOtherInvoice({ admin: true, after: loadAllPay });
+    host.querySelectorAll('[data-apoo]').forEach((b) => b.onclick = async () => { const [owner, id] = b.dataset.apoo.split('|');
+      try { const inv = await api(`/admin/invoices/other/${id}?owner=${encodeURIComponent(owner)}`); openOtherInvoice({ admin: true, owner, saved: inv, after: loadAllPay }); } catch (e) { toast(e.message); } });
+    host.querySelectorAll('[data-apoopaid]').forEach((b) => b.onclick = async () => { const [owner, id, on] = b.dataset.apoopaid.split('|'); b.disabled = true;
+      try { await api(`/admin/invoices/other/${id}?owner=${encodeURIComponent(owner)}`, { method: 'PATCH', body: { paid: on === '1' } }); if (on === '1') toast('Marked paid'); loadAllPay(); } catch (e) { toast(e.message); b.disabled = false; } });
     host.querySelectorAll('[data-abrun]').forEach((b) => b.onclick = async () => { b.disabled = true;
       try { const r = await api('/admin/adsbox/run', { method: 'POST', body: { step: b.dataset.abrun } });
         toast(b.dataset.abrun === 'pull' ? `ADS BOX: ${r.made} new invoices · ${r.unmatched || 0} not linked` : b.dataset.abrun === 'list' ? `PM lists sent: ${r.sent}` : `Closed (paid / stopped): ${r.closed}`); loadAllPay();
@@ -5802,6 +5808,7 @@
   $('payPrev').onclick = () => { const d = parse(payMonth + '-01'); d.setMonth(d.getMonth() - 1); payMonth = iso(d).slice(0, 7); payEnter = true; loadPayments(); };
   $('payNext').onclick = () => { const d = parse(payMonth + '-01'); d.setMonth(d.getMonth() + 1); payMonth = iso(d).slice(0, 7); payEnter = true; loadPayments(); };
   $('paySearch').oninput = () => renderPayments();
+  if ($('payOONew')) $('payOONew').onclick = () => openOtherInvoice({ after: loadPayments });
   async function loadPayments() {
     if (!payMonth) payMonth = me.today.slice(0, 7);
     $('payMonth').textContent = monthLabel(payMonth);
@@ -5833,7 +5840,17 @@
           <button type="button" class="sm ghost" data-delinv="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button></div></div>`;
     // Invoices whose client no longer has a service fee (or was removed): still shown, so they can be deleted or marked paid.
     const svcIds = new Set(d.clients.filter(hasSvc).map((c) => c.id)), loose = {};
-    for (const v of d.invoices) if (!svcIds.has(v.clientId)) (loose[v.clientId] = loose[v.clientId] || []).push(v);
+    for (const v of d.invoices) if (!svcIds.has(v.clientId) && !(v.clientId === 0 && v.oneOff)) (loose[v.clientId] = loose[v.clientId] || []).push(v);
+    // One-off invoices (customers in neither Boost Desk nor ADS BOX): their own list, Paid marked here.
+    const oo = d.invoices.filter((v) => v.clientId === 0 && v.oneOff && (!q || [v.customer, v.company, v.number].some((x) => String(x || '').toLowerCase().includes(q))));
+    $('payOOPanel').hidden = !oo.length && !!q;
+    $('payOOList').innerHTML = oo.length ? oo.map((v) => `<div class="payinv" data-inv="${v.id}">
+          <button type="button" class="invno" data-ooview="${v.id}" title="Open this invoice"><b>${esc(v.number)} · ${esc(v.customer || '')}</b><span class="hint">${esc(nice(v.date).replace(/ \d{4}$/, ''))} · ${money(v.total)}${v.company ? ' · ' + esc(v.company) : ''}${v.sentAt ? ' · sent' : ''}</span></button>
+          <span class="spacer"></span>
+          <div class="inv-acts"><a class="btn sm" href="/api/invoices/other/${v.id}/pdf" target="_blank" rel="noopener">PDF</a>
+          <button type="button" class="sm" data-ooview="${v.id}">${v.sentAt ? 'Resend' : 'Send'}</button>
+          <button type="button" class="sm${v.paidAt ? ' paidbtn' : ''}" data-oopaid="${v.id}" data-on="${v.paidAt ? 1 : 0}">${v.paidAt ? '✓ Paid' : 'Mark paid'}</button>
+          <button type="button" class="sm ghost" data-oodel="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button></div></div>`).join('') : '<div class="empty-row">No invoice for another customer this month.</div>';
     const looseHtml = q ? '' : Object.entries(loose).map(([id, list]) => { const c = d.clients.find((x) => x.id === Number(id)); return `<div class="payrow"><div class="payrow-top"><div class="payname"><b>${esc(c ? c.name : 'Removed client')}</b><span class="hint">Service fee removed — delete the invoice if it is no longer needed</span></div></div>${list.map((v) => invRow(v, c)).join('')}</div>`; }).join('');
     const payHead = svc.length ? '<div class="payhead"><span>Client</span><span>Pay date</span><span>Price</span><span>Status</span><span></span></div>' : '';
     $('payList').innerHTML = payHead + svc.map((c, i) => {
@@ -5863,6 +5880,9 @@
     document.querySelectorAll('#payList [data-newinv]').forEach((b) => b.onclick = () => openInvoice(payData.clients.find((c) => c.id === Number(b.dataset.newinv)), null));
     document.querySelectorAll('#payList [data-view]').forEach((b) => b.onclick = () => { const v = payData.invoices.find((x) => x.id === Number(b.dataset.view)); openInvoice(payData.clients.find((c) => c.id === v.clientId), v); });
     document.querySelectorAll('#payList [data-send]').forEach((b) => b.onclick = () => sendInvoice(Number(b.dataset.send), b));
+    document.querySelectorAll('#payOOList [data-ooview]').forEach((b) => b.onclick = () => openOtherInvoice({ saved: payData.invoices.find((x) => x.id === Number(b.dataset.ooview)), after: loadPayments }));
+    document.querySelectorAll('#payOOList [data-oopaid]').forEach((b) => b.onclick = async () => { try { await api('/invoices/other/' + b.dataset.oopaid, { method: 'PATCH', body: { paid: b.dataset.on !== '1' } }); if (b.dataset.on !== '1') successBadge('Marked as paid'); loadPayments(); } catch (e) { toast(e.message); } });
+    document.querySelectorAll('#payOOList [data-oodel]').forEach((b) => b.onclick = async () => { if (!confirm('Delete this invoice? Its number will not be used again.')) return; try { await api('/invoices/other/' + b.dataset.oodel, { method: 'DELETE' }); loadPayments(); } catch (e) { toast(e.message); } });
     document.querySelectorAll('#payList [data-paid]').forEach((b) => b.onclick = async () => { try { await api('/invoices/' + b.dataset.paid, { method: 'PATCH', body: { paid: b.dataset.on !== '1' } }); if (b.dataset.on !== '1') { successBadge('Marked as paid'); if (typeof confetti === 'function') confetti(b); } loadPayments(); } catch (e) { toast(e.message); } });
     document.querySelectorAll('#payList [data-unsend]').forEach((b) => b.onclick = async () => {
       const v = payData.invoices.find((x) => x.id === Number(b.dataset.unsend));
@@ -5920,10 +5940,22 @@
 
   // invoice: create (editable, live preview) or view (saved)
   let invClient = null, invSaved = null, invPrevUrl = null, invTimer = null;
+  // One-off invoice (owner, 22 Dec 2026): a customer in neither Boost Desk nor ADS BOX. invClient = { oneOff: true }; the
+  // Admin website uses /admin/invoices/other (with ?owner= for a PM's invoice), the PM site /invoices/other.
+  let invOO = null; // { base, owner, chats, after }
+  const ooQ = () => (invOO && invOO.owner ? '?owner=' + encodeURIComponent(invOO.owner) : '');
+  const invBase = () => (invOO ? invOO.base : '/invoices');
+  const ooChatSel = (cur) => `<label class="oo-tg">Telegram group <select id="invTg"><option value="">— None · download the PDF and send it yourself —</option>${(invOO.chats || []).map((ch) => `<option value="${esc(ch.id)}"${ch.id === cur ? ' selected' : ''}>${esc(ch.title)}</option>`).join('')}</select></label>`;
+  async function openOtherInvoice(opts) { // opts: { admin, owner, saved, after }
+    const base = opts.admin ? '/admin/invoices/other' : '/invoices/other';
+    let chats = []; try { chats = (await api(base + '/chats')).chats || []; } catch (_) {}
+    invOO = { base, owner: opts.owner || '', chats, after: opts.after || (() => {}) };
+    openInvoice({ id: 0, oneOff: true, name: '', service: {}, pages: [] }, opts.saved || null);
+  }
   const itemRow = (it = {}) => `<div class="invitem"><input type="text" class="i-d" maxlength="160" placeholder="Description" value="${esc(it.description || '')}"><input type="number" class="i-q" min="0" step="1" inputmode="numeric" value="${it.qty == null ? 1 : it.qty}"><input type="number" class="i-p" min="0" step="0.01" inputmode="decimal" value="${it.price || ''}"><button type="button" class="ghost sm i-x" aria-label="Remove line">✕</button></div>`;
   function invBody() {
     const items = [...document.querySelectorAll('#invItems .invitem')].map((r) => ({ description: r.querySelector('.i-d').value.trim(), qty: Number(r.querySelector('.i-q').value) || 0, price: Number(r.querySelector('.i-p').value) || 0 })).filter((it) => it.description || it.price);
-    return { clientId: invClient.id, number: $('invNumber').value.trim(), date: $('invDate').value, customer: $('invCustomer').value, company: $('invCompany').value, phone: $('invPhone').value, items, discount: Number($('invDiscount').value) || 0 };
+    return { clientId: invClient.id, ...(invClient.oneOff && $('invTg') ? { telegram: $('invTg').value } : {}), number: $('invNumber').value.trim(), date: $('invDate').value, customer: $('invCustomer').value, company: $('invCompany').value, phone: $('invPhone').value, items, discount: Number($('invDiscount').value) || 0 };
   }
   function invRecalc() {
     const b = invBody(), sub = b.items.reduce((a, it) => a + it.qty * it.price, 0);
@@ -5935,7 +5967,7 @@
   async function invPreview() {
     const my = invSaved || invClient; $('invPrevBox').classList.add('loading');
     try {
-      const res = invSaved ? await fetch(`/api/invoices/${invSaved.id}/png`) : await fetch('/api/invoices/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(invBody()) });
+      const res = invSaved ? await fetch(`/api${invBase()}/${invSaved.id}/png${ooQ()}`) : await fetch(`/api${invBase()}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(invBody()) });
       if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'Could not draw the invoice.'); }
       const url = URL.createObjectURL(await res.blob());
       if (my !== (invSaved || invClient)) return URL.revokeObjectURL(url);
@@ -5948,32 +5980,49 @@
     const f = $('invFoot');
     if (!invSaved) { f.innerHTML = '<span class="hint">The preview updates as you type. You can change the invoice number.</span><span class="spacer"></span><button type="button" class="primary" id="invCreate">Create invoice</button>'; $('invCreate').onclick = createInvoice; return; }
     const v = invSaved;
+    if (invClient.oneOff) {
+      const pdf = `/api${invBase()}/${v.id}/pdf${ooQ()}`;
+      f.innerHTML = `<span class="hint">${v.paidAt ? 'Paid.' : v.sentAt ? 'Sent.' : 'Created — not sent yet.'}</span><span class="spacer"></span><button type="button" id="invPaid" class="${v.paidAt ? 'paidbtn' : ''}">${v.paidAt ? '✓ Paid' : 'Mark paid'}</button><a class="btn" href="${pdf}${ooQ() ? '&' : '?'}download=1">Download PDF</a><a class="btn" href="${pdf}" target="_blank" rel="noopener">Open PDF</a><button type="button" class="primary" id="invSend">${v.sentAt ? 'Send again' : 'Send to group'}</button>`;
+      $('invPaid').onclick = async () => { try { invSaved = await api(`${invBase()}/${v.id}${ooQ()}`, { method: 'PATCH', body: { paid: !v.paidAt } }); if (invSaved.paidAt) successBadge('Marked as paid'); invFooter(); invOO.after(); } catch (e) { toast(e.message); } };
+      $('invSend').onclick = async () => {
+        const chat = $('invTg') ? $('invTg').value : ''; if (!chat) return toast('Pick the Telegram group first — or download the PDF and send it yourself.');
+        const b = $('invSend'); b.disabled = true; b.classList.add('busy');
+        try { const r = await api(`${invBase()}/${v.id}/send${ooQ()}`, { method: 'POST', body: { chat } }); successBadge('Invoice sent to ' + r.sentTo); invSaved = r; invFooter(); invOO.after(); }
+        catch (e) { toast(e.message); } finally { b.disabled = false; b.classList.remove('busy'); }
+      };
+      return;
+    }
     f.innerHTML = `<span class="hint">${v.paidAt ? 'Paid.' : v.sentAt ? 'Sent to the group as a picture.' : 'Created — not sent yet.'}</span><span class="spacer"></span><a class="btn" href="/api/invoices/${v.id}/pdf?download=1">Download PDF</a><a class="btn" href="/api/invoices/${v.id}/pdf" target="_blank" rel="noopener">Open PDF</a><button type="button" class="primary" id="invSend">${v.sentAt ? 'Send again' : 'Send to group'}</button>`;
     $('invSend').onclick = async () => { if (await sendInvoice(v.id, $('invSend'))) $('invDlg').close(); };
   }
   function openInvoice(c, saved) {
     invClient = c; invSaved = saved || null;
+    if (!c.oneOff) invOO = null;
     const v = saved || {}, s2 = c.service || {};
-    $('invTitle').textContent = saved ? `Invoice ${saved.number}` : `New invoice · ${c.name}`;
-    $('invSub').textContent = c.telegram ? `Sends to Telegram group: ${c.telegramTitle || c.telegram}` : 'No Telegram group for this client yet — you can still download the PDF.';
-    const due = payData && payMonth !== payData.today.slice(0, 7) ? dueDate(c, payMonth) : (payData ? payData.today : me.today);
+    $('invTitle').textContent = saved ? `Invoice ${saved.number}` : c.oneOff ? 'New invoice · another customer' : `New invoice · ${c.name}`;
+    if (c.oneOff) $('invSub').innerHTML = ooChatSel(v.telegram || '');
+    else $('invSub').textContent = c.telegram ? `Sends to Telegram group: ${c.telegramTitle || c.telegram}` : 'No Telegram group for this client yet — you can still download the PDF.';
+    const due = !c.oneOff && payData && payMonth !== payData.today.slice(0, 7) ? dueDate(c, payMonth) : (payData ? payData.today : me.today);
     $('invDate').value = v.date || due; $('invCustomer').value = v.customer || s2.customer || c.name; $('invCompany').value = v.company != null && saved ? v.company : (s2.company || ''); $('invPhone').value = v.phone != null && saved ? v.phone : (s2.phone || '');
-    $('invItems').innerHTML = (saved ? v.items : [{ description: s2.description || DEF_DESC, qty: 1, price: s2.price || '' }]).map(itemRow).join('');
+    if (c.oneOff && !saved) { $('invCustomer').value = ''; $('invCompany').value = ''; $('invPhone').value = ''; $('invCustomer').placeholder = 'Customer name'; }
+    $('invItems').innerHTML = (saved ? v.items : [{ description: c.oneOff ? '' : (s2.description || DEF_DESC), qty: 1, price: s2.price || '' }]).map(itemRow).join('');
     $('invDiscount').value = v.discount || '';
     $('invForm').querySelectorAll('input, button').forEach((el) => { el.disabled = !!saved; });
     // The invoice number can always be changed: before creating, and on a saved invoice.
     $('invNumber').disabled = false; $('invNumber').value = saved ? saved.number : ''; $('invNumber').dataset.auto = '';
-    if (!saved) api('/invoice-next?date=' + $('invDate').value).then((n) => { if (invClient === c && !invSaved && !$('invNumber').value) { $('invNumber').value = n.number; $('invNumber').dataset.auto = n.number; invPreview(); } }).catch(() => {});
+    if (c.oneOff && $('invTg')) $('invTg').disabled = false;
+    if (!saved) api((c.oneOff ? invBase() + '/next' : '/invoice-next') + '?date=' + $('invDate').value).then((n) => { if (invClient === c && !invSaved && !$('invNumber').value) { $('invNumber').value = n.number; $('invNumber').dataset.auto = n.number; invPreview(); } }).catch(() => {});
     $('invPrev').hidden = true; $('invPrevMsg').hidden = false; $('invPrevMsg').textContent = 'Drawing the invoice…';
     invFooter(); dlgOpen($('invDlg')); invRecalc(); invPreview();
   }
   $('invForm').addEventListener('input', invRecalc);
+  $('invSub').addEventListener('change', async (ev) => { if (ev.target.id !== 'invTg' || !invSaved || !invClient || !invClient.oneOff) return; try { await api(`${invBase()}/${invSaved.id}${ooQ()}`, { method: 'PATCH', body: { telegram: ev.target.value } }); } catch (e) { toast(e.message); } });
   // Changing the number of a saved invoice: saved when you leave the box or press Enter.
   async function saveInvNumber() {
     if (!invSaved) return; const n = $('invNumber').value.trim();
     if (!n) { $('invNumber').value = invSaved.number; return; }
     if (n === invSaved.number) return;
-    try { invSaved = await api('/invoices/' + invSaved.id, { method: 'PATCH', body: { number: n } }); $('invNumber').value = invSaved.number; $('invTitle').textContent = `Invoice ${invSaved.number}`; invPreview(); successBadge('Invoice number changed'); loadPayments(); }
+    try { invSaved = await api(`${invBase()}/${invSaved.id}${ooQ()}`, { method: 'PATCH', body: { number: n } }); $('invNumber').value = invSaved.number; $('invTitle').textContent = `Invoice ${invSaved.number}`; invPreview(); successBadge('Invoice number changed'); if (invOO) invOO.after(); else loadPayments(); }
     catch (e) { toast(e.message); $('invNumber').value = invSaved.number; }
   }
   $('invNumber').addEventListener('change', saveInvNumber);
@@ -5983,11 +6032,12 @@
   async function createInvoice() {
     const b = $('invCreate'); b.disabled = true; b.classList.add('busy');
     try {
-      invSaved = await api('/invoices', { method: 'POST', body: invBody() });
+      invSaved = await api(invClient.oneOff ? invBase() : '/invoices', { method: 'POST', body: invBody() });
       $('invTitle').textContent = `Invoice ${invSaved.number}`;
       $('invForm').querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
       $('invNumber').disabled = false; $('invNumber').value = invSaved.number;
-      invFooter(); invPreview(); successBadge(`Invoice ${invSaved.number} created`); loadPayments();
+      if ($('invTg')) $('invTg').disabled = false;
+      invFooter(); invPreview(); successBadge(`Invoice ${invSaved.number} created`); if (invOO) invOO.after(); else loadPayments();
     } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('busy'); }
   }
 

@@ -5,7 +5,7 @@ const sync = require('../sync');
 const telegram = require('../telegram');
 const invoice = require('../invoice');
 
-module.exports = function mountInvoices(app, api, { isDay, isFull, wrap }) {
+module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wrap }) {
   const lastOfMonth = (ym) => `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate()).padStart(2, '0')}`;
   const IMG = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
   async function invoiceProfile(owner) { return invoice.profileOf(await db.getUserSetting(owner, 'invoiceProfile', {})); }
@@ -56,6 +56,98 @@ module.exports = function mountInvoices(app, api, { isDay, isFull, wrap }) {
     const t = invoice.totals(data); data.discount = t.discount;
     return { data, total: t.total };
   }
+  // ---- One-off invoices (owner, 22 Dec 2026): for a customer who is in neither Boost Desk nor ADS BOX ----
+  // Saved like any invoice, with client_id 0 and data.oneOff. Same running number, same PDF and picture. «Paid» is marked here
+  // (ADS BOX does not know these customers). Sent to a Telegram group the person picks, or downloaded and sent by hand.
+  // PM: /api/invoices/other/... (their own) · Admin website: /api/admin/invoices/other/... (any owner's, with ?owner=).
+  const ONE_OFF = 0;
+  const isOneOff = (inv) => !!(inv && inv.clientId === ONE_OFF && inv.oneOff);
+  async function chatsFor(user, admin) {
+    const all = (await db.getSetting('telegramChats', [])) || [], byId = new Map(all.map((c) => [c.id, c]));
+    if (admin) return all.map((c) => ({ id: c.id, title: c.title || c.id }));
+    const ids = new Set(all.filter((c) => (c.owners || [c.owner]).includes(user.fb_id)).map((c) => c.id));
+    try { for (const c of await db.listClients(user.fb_id)) if (c.telegram) ids.add(c.telegram); } catch (_) {}
+    return [...ids].map((id) => ({ id, title: (byId.get(id) || {}).title || id }));
+  }
+  function cleanOther(b) {
+    const str = (x, n) => String(x == null ? '' : x).trim().slice(0, n);
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 6).map((it) => ({ description: str(it.description, 160), qty: Math.max(0, Number(it.qty) || 0), price: Math.max(0, Number(it.price) || 0) })).filter((it) => it.description || it.price);
+    const data = { customer: str(b.customer, 120), company: str(b.company, 120), phone: str(b.phone, 40), items, discount: Math.max(0, Number(b.discount) || 0), oneOff: true, telegram: str(b.telegram, 80) };
+    const t = invoice.totals(data); data.discount = t.discount;
+    return { data, total: t.total };
+  }
+  const setData = (owner, id, patch) => db.pool.query('UPDATE invoices SET data = data || $3::jsonb WHERE owner=$1 AND id=$2', [owner, id, JSON.stringify(patch)]);
+  function mountOther(base, guard, admin) {
+    const g = guard ? [guard] : [];
+    const ownerOf = (req) => (admin && req.query.owner ? String(req.query.owner).slice(0, 120) : req.user.fb_id);
+    const one = async (req, res) => {
+      const owner = ownerOf(req), inv = await db.getInvoice(owner, Number(req.params.id));
+      if (!isOneOff(inv)) { res.status(404).json({ error: 'Invoice not found.' }); return null; }
+      return { owner, inv };
+    };
+    const chatOk = async (req, chat) => !chat || (await chatsFor(req.user, admin)).some((c) => c.id === chat);
+    api.get(base + '/chats', ...g, wrap(async (req, res) => res.json({ chats: await chatsFor(req.user, admin), bot: telegram.hasBot() })));
+    api.get(base + '/next', ...g, wrap(async (req, res) => res.json({ number: await autoNumber(isDay(req.query.date) ? req.query.date : '') })));
+    api.post(base + '/preview', ...g, wrap(async (req, res) => {
+      const b = req.body || {}; if (!isDay(b.date)) return res.status(400).json({ error: 'Pick the invoice date.' });
+      const { data } = cleanOther(b), number = cleanNumber(b.number) || await autoNumber(b.date);
+      res.set('content-type', 'image/png').set('cache-control', 'no-store').send(await invoice.png({ ...data, customer: data.customer || 'Customer', number, date: b.date }, await db.getUserSetting(req.user.fb_id, 'invoiceProfile', {})));
+    }));
+    api.post(base, ...g, wrap(async (req, res) => {
+      const b = req.body || {}; if (!isDay(b.date)) return res.status(400).json({ error: 'Pick the invoice date.' });
+      const { data, total } = cleanOther(b);
+      if (!data.customer) return res.status(400).json({ error: 'Type the customer name.' });
+      if (!data.items.length) return res.status(400).json({ error: 'Add at least one line with a description or price.' });
+      if (!(await chatOk(req, data.telegram))) return res.status(400).json({ error: 'Pick one of your Telegram groups.' });
+      let number = cleanNumber(b.number);
+      if (number && number === await autoNumber(b.date)) number = '';
+      if (number && await db.invoiceNumberUsed(number)) return res.status(409).json({ error: `Invoice number ${number} is already used. Type a different one.` });
+      res.json(await db.createInvoice(req.user.fb_id, { clientId: ONE_OFF, date: b.date, data, total, number }, req.user.actingBy ? req.user.actingBy.name : req.user.name));
+    }));
+    api.get(base + '/:id', ...g, wrap(async (req, res) => { const x = await one(req, res); if (x) res.json(x.inv); }));
+    api.get(base + '/:id/pdf', ...g, wrap(async (req, res) => {
+      const x = await one(req, res); if (!x) return;
+      res.set('content-type', 'application/pdf').set('content-disposition', `${req.query.download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(invFile(x.inv))}`).send(await invoice.pdf(x.inv, await db.getUserSetting(x.owner, 'invoiceProfile', {})));
+    }));
+    api.get(base + '/:id/png', ...g, wrap(async (req, res) => {
+      const x = await one(req, res); if (!x) return;
+      res.set('content-type', 'image/png').set('cache-control', 'no-store').send(await invoice.png(x.inv, await db.getUserSetting(x.owner, 'invoiceProfile', {})));
+    }));
+    api.patch(base + '/:id', ...g, wrap(async (req, res) => {
+      const x = await one(req, res); if (!x) return; const b = req.body || {};
+      if (b.number !== undefined) {
+        const number = cleanNumber(b.number);
+        if (!number) return res.status(400).json({ error: 'Type the invoice number.' });
+        if (await db.invoiceNumberUsed(number, x.inv.id)) return res.status(409).json({ error: `Invoice number ${number} is already used. Type a different one.` });
+        if (number !== x.inv.number) await db.renumberInvoice(x.owner, x.inv.id, number);
+      }
+      if (b.telegram !== undefined) { const chat = String(b.telegram || '').slice(0, 80); if (!(await chatOk(req, chat))) return res.status(400).json({ error: 'Pick one of your Telegram groups.' }); await setData(x.owner, x.inv.id, { telegram: chat }); }
+      res.json(await db.markInvoice(x.owner, x.inv.id, { paid: b.paid === undefined ? undefined : !!b.paid }));
+    }));
+    api.post(base + '/:id/send', ...g, wrap(async (req, res) => {
+      const x = await one(req, res); if (!x) return;
+      const chat = String((req.body || {}).chat || x.inv.telegram || '').slice(0, 80);
+      if (!chat) return res.status(400).json({ error: 'Pick the Telegram group to send it to.' });
+      if (!(await chatOk(req, chat))) return res.status(400).json({ error: 'Pick one of your Telegram groups.' });
+      const saved = await db.getUserSetting(x.owner, 'invoiceProfile', {});
+      const buf = await invoice.png(x.inv, saved, 1654), caption = invoice.fillMessage(saved.message, invoice.messageValues(x.inv, null)), track = [];
+      await telegram.sendPhoto(buf, caption, chat, track);
+      const title = ((await chatsFor(req.user, admin)).find((c) => c.id === chat) || {}).title || chat;
+      if (track.length) {
+        const all = await sentInvoices(x.owner), old = all[x.inv.id] ? all[x.inv.id].msgs : [];
+        all[x.inv.id] = { at: new Date().toISOString(), to: title, msgs: [...old, ...track].slice(-20) };
+        await db.setUserSetting(x.owner, 'sentInvoices', all);
+      }
+      if (chat !== x.inv.telegram) await setData(x.owner, x.inv.id, { telegram: chat });
+      res.json({ ...(await db.markInvoice(x.owner, x.inv.id, { sent: true })), sentTo: title });
+    }));
+    api.delete(base + '/:id', ...g, wrap(async (req, res) => {
+      const x = await one(req, res); if (!x) return;
+      await db.deleteInvoice(x.owner, x.inv.id); res.json({ ok: true });
+    }));
+  }
+  mountOther('/invoices/other', null, false);
+  if (adminOnly) mountOther('/admin/invoices/other', adminOnly, true);
   api.post('/invoices/preview', wrap(async (req, res) => { // PNG of an invoice that isn't saved yet
     const b = req.body || {}, c = (await db.listClients(req.user.fb_id)).find((x) => x.id === Number(b.clientId));
     if (!c) return res.status(404).json({ error: 'Client not found.' });

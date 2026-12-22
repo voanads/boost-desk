@@ -5092,3 +5092,8 @@ button.pc-tile{align-items:stretch}
   html.admin-v2 body[data-site=admin] .who .themebtn:hover{background:var(--bg-2)!important}
 }
 @media (min-width:1100px) and (prefers-reduced-motion:reduce){html.admin-v2 body[data-site=admin] nav.tabs button[data-tab],html.admin-v2 body[data-site=admin] nav.tabs button[data-tab] .ic{transition:none}}
+/* One-off invoices (22 Dec 2026): customers in neither Boost Desk nor ADS BOX */
+#payOOPanel .thead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.oo-tg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:var(--fs-md);color:var(--muted)}
+.oo-tg select{font:inherit;height:36px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--surface);color:var(--ink);max-width:100%}
+.oo-acts{margin-top:6px}

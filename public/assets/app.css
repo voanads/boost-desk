@@ -5107,3 +5107,50 @@ button.pc-tile{align-items:stretch}
 #payABPanel .thead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .ab-give .thead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .ab-give select{min-width:160px}
+/* Payments redesign (22 Dec 2026): rows by what to do next, one «next step» button, the rest in ⋯ */
+.pcard{cursor:pointer}
+.pcard:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.pcard.on:not(.hero){outline:2px solid var(--brand);outline-offset:-2px}
+.pseg{display:flex;flex-wrap:wrap;gap:4px;background:var(--bg-2);border-radius:10px;padding:4px}
+.pseg button{all:unset;cursor:pointer;padding:7px 12px;border-radius:8px;font-size:var(--fs-sm);color:var(--muted);white-space:nowrap}
+.pseg button b{font-weight:700;margin-left:2px}
+.pseg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(20,24,40,.1)}
+.pseg button:focus-visible,.pbar:focus-visible,.pinv-no:focus-visible,.pmenu>a:focus-visible,.pmenu>button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.paylist .payhead{grid-template-columns:minmax(0,1.6fr) 90px 110px minmax(150px,auto) 220px}
+.prow{border:1px solid var(--line);border-radius:var(--r-xl);background:var(--surface);margin-top:8px}
+.prow.g-paid{opacity:.85}
+.prow-top{display:grid;grid-template-columns:minmax(0,1.6fr) 90px 110px minmax(150px,auto) 220px;gap:14px;align-items:center;padding:12px 14px}
+.pwho{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pwho .hint{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
+.pinv-no{all:unset;cursor:pointer;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.pnext{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.pnext .paidbtn{font-size:var(--fs-sm)}
+.pmore{position:relative}
+.pmore>summary{list-style:none;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;font-weight:700;color:var(--ink)}
+.pmore>summary::-webkit-details-marker{display:none}
+.pmore>summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.pmore[open]>summary{border-color:var(--brand);background:var(--brand-soft)}
+.pmenu{position:absolute;right:0;top:44px;z-index:30;min-width:240px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(15,23,42,.18);padding:6px;display:flex;flex-direction:column}
+.pmenu>a,.pmenu>button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-size:var(--fs-sm);color:var(--ink);white-space:nowrap}
+.pmenu>a:hover,.pmenu>button:hover{background:var(--bg-2)}
+.pmenu>.danger{color:var(--live)}
+.pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+.pwarn{margin:0 14px 12px;padding:8px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:var(--fs-sm);line-height:1.5}
+.pwarn b{margin-right:4px}
+.pnote{margin:-4px 14px 12px;font-size:var(--fs-sm);color:var(--warn);font-weight:600}
+.pinv-off{margin:0 14px 10px;font-size:var(--fs-sm);color:var(--muted)}
+.psec{margin:20px 4px 2px;font-size:var(--fs-2xs);font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.pbars{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.pbar{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:var(--fs-sm)}
+.pbar span{color:var(--muted)}
+.pbar:hover{border-color:var(--brand)}
+.pother>summary{list-style:none;cursor:pointer}
+.pother>summary::-webkit-details-marker{display:none}
+.pother[open]>summary h2{color:var(--brand)}
+@media (max-width:760px){
+  .paylist .payhead{display:none}
+  .prow-top{grid-template-columns:1fr 1fr;row-gap:10px}
+  .prow-top .pwho{grid-column:1/-1}
+  .prow-top .pnext{grid-column:1/-1;justify-content:flex-start}
+  .pmenu{right:auto;left:0}
+}

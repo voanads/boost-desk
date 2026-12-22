@@ -24,7 +24,7 @@
     if (css) document.write('<link rel="stylesheet" id="bdFontCss" href="https://fonts.googleapis.com/css2?family=' + css + '&display=swap">'); })();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;600&display=swap">
-<link rel="stylesheet" href="/assets/app.css?v=363">
+<link rel="stylesheet" href="/assets/app.css?v=364">
 </head>
 <body>
 <div class="wrap">
@@ -645,27 +645,27 @@
       </div>
     </div>
     <div class="summary">
-      <div class="hero"><span class="lbl">Expected this month</span><span class="val num" id="payExp">$0.00</span><span class="sub" id="payExpSub"></span></div>
-      <div><span class="lbl">Invoiced</span><span class="val num" id="payInv">$0.00</span><span class="sub" id="payInvSub"></span></div>
-      <div><span class="lbl">Paid</span><span class="val num" id="payPaid">$0.00</span><span class="sub" id="payPaidSub"></span></div>
-      <div><span class="lbl">Not paid yet</span><span class="val num" id="payDue">$0.00</span><span class="sub" id="payDueSub"></span></div>
+      <div class="pcard hero p-now" data-pf="now" role="button" tabindex="0"><span class="lbl">To do now · late</span><span class="val num" id="payExp">0 clients</span><span class="sub" id="payExpSub"></span></div>
+      <div class="pcard p-soon" data-pf="soon" role="button" tabindex="0"><span class="lbl">Coming up</span><span class="val num" id="payInv">0 clients</span><span class="sub" id="payInvSub"></span></div>
+      <div class="pcard p-wait" data-pf="wait" role="button" tabindex="0"><span class="lbl">Sent · waiting payment</span><span class="val num" id="payDue">$0.00</span><span class="sub" id="payDueSub"></span></div>
+      <div class="pcard p-paid" data-pf="paid" role="button" tabindex="0"><span class="lbl">Paid · ADS BOX slips</span><span class="val num" id="payPaid">$0.00</span><span class="sub" id="payPaidSub"></span></div>
     </div>
     <div class="panel" id="payABPanel" hidden>
       <div class="thead"><h2>New customers from ADS BOX · to send</h2><span class="hint">Made in ADS BOX and given to you only · ① Link to my client (or pick the Telegram group) ② Send</span></div>
       <div class="paylist" id="payABList"></div>
     </div>
     <div class="panel">
-      <div class="thead"><h2 id="payTitle">Service clients</h2><div class="filters"><input type="search" id="paySearch" placeholder="Search client" aria-label="Search clients"></div></div>
+      <div class="thead"><h2 id="payTitle">Clients</h2><div class="pseg" id="payFilters" role="group" aria-label="Show"></div><div class="filters"><input type="search" id="paySearch" placeholder="Search client" aria-label="Search clients"></div></div>
       <div class="paylist" id="payList"></div>
     </div>
     <div class="panel" id="payOOPanel">
       <div class="thead"><h2>Other customers</h2><span class="hint">Not in Boost Desk or ADS BOX · Paid is marked here</span><span class="spacer"></span><button type="button" class="primary" id="payOONew">+ Invoice for another customer</button></div>
       <div class="paylist" id="payOOList"></div>
     </div>
-    <div class="panel" id="payOtherPanel" hidden>
-      <div class="thead"><h2>Clients without a service fee</h2><span class="hint">Add a price and pay date to start sending them invoices.</span></div>
+    <details class="panel pother" id="payOtherPanel" hidden>
+      <summary class="thead"><h2>▸ <span id="payOtherCount">0</span> clients without a service fee</h2><span class="hint">Add a price and pay date to start sending them invoices.</span></summary>
       <div class="payother" id="payOther"></div>
-    </div>
+    </details>
   </section>
 
   <section id="tab-admin" class="wrap" hidden>
@@ -944,7 +944,7 @@
 </div>
 <script src="/assets/adscheck-bridge-sdk.js?v=243"></script>
 <script src="/assets/plans.js?v=2"></script>
-<script src="/assets/app.js?v=374"></script>
+<script src="/assets/app.js?v=375"></script>
 <script src="/assets/i18n.js?v=10"></script>
 </body>
 </html>

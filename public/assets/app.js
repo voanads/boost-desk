@@ -5916,10 +5916,10 @@
 
     // the four cards: what to do, not what was made (click = filter)
     const exp = d.clients.filter(hasSvc).reduce((a, c) => a + Number(c.service.price), 0), paid = allInv.filter((i) => i.paidAt).reduce((a, i) => a + i.total, 0);
-    rollTo($('payExp'), `${n.now} client${n.now === 1 ? '' : 's'}`); $('payExpSub').textContent = n.now ? `${toCreate} to create · ${n.now - toCreate} to send · ${money(sum.now)}` : 'Nothing late — well done';
-    rollTo($('payInv'), `${n.soon} client${n.soon === 1 ? '' : 's'}`); $('payInvSub').textContent = n.soon ? `next pay dates · ${money(sum.soon)}` : 'nothing coming up';
+    rollTo($('payExp'), `${n.now}\u00a0client${n.now === 1 ? '' : 's'}`); $('payExpSub').textContent = n.now ? `${toCreate} to create · ${n.now - toCreate} to send · ${money(sum.now)}` : 'Nothing late — well done';
+    rollTo($('payInv'), `${n.soon}\u00a0client${n.soon === 1 ? '' : 's'}`); $('payInvSub').textContent = n.soon ? `next pay dates · ${money(sum.soon)}` : 'nothing coming up';
     rollTo($('payDue'), money(sum.wait)); $('payDueSub').textContent = `${n.wait} invoice${n.wait === 1 ? '' : 's'} sent, not paid`;
-    rollTo($('payPaid'), money(paid)); $('payPaidSub').textContent = `${n.paid} paid · of ${money(exp)} expected`;
+    rollTo($('payPaid'), money(paid)); const nPaid = allInv.filter((i) => i.paidAt).length; $('payPaidSub').textContent = `${nPaid} invoice${nPaid === 1 ? '' : 's'} paid · of ${money(exp)} expected`;
     document.querySelectorAll('#tab-payments [data-pf]').forEach((b) => { b.classList.toggle('on', b.dataset.pf === payFilter || (payFilter === 'todo' && b.dataset.pf === 'now')); b.onclick = () => { payFilter = b.dataset.pf === 'now' ? 'todo' : b.dataset.pf; renderPayments(); }; b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.onclick(); } }; });
     $('payTitle').textContent = 'Clients · ' + monthLabel(ym);
     const seg = [['todo', 'To do now', n.now], ['soon', 'Coming up', n.soon], ['wait', 'Waiting payment', n.wait], ['paid', 'Paid', n.paid], ['all', 'All', items.length]];

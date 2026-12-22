@@ -80,10 +80,39 @@ function teamOwner(code, clients) {
   const owners = new Set(clients.filter((c) => pre((c.service || {}).adsBox) === p || pre((c.service || {}).adsBoxAlso) === p).map((c) => c.owner));
   return owners.size === 1 ? [...owners][0] : '';
 }
-/** «New customers from ADS BOX» for one PM: unmatched invoices of their team (or of no known team), newest first. */
-function newCustomersFor(owner, rows, clients) {
-  return rows.filter((r) => !r.client_id && (!r.owner || r.owner === owner))
-    .filter((r) => { const t = teamOwner(r.team_code, clients); return !t || t === owner || r.owner === owner; })
+// Names typed in ADS BOX can differ by a letter from Boost Desk's («Nuon Ni» / «Noun Ni»): letters only, one slip allowed.
+const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z\u1780-\u17ff]/g, '');
+function near(a, b) {   // a swap or one letter more / less / different (optimal string alignment distance ≤ 1)
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length] <= 1;
+}
+/** The Boost Desk PM who made it in ADS BOX (issued_by_name), else ''. users = [{ fb_id, name, clients }] (clients = how many). */
+function issuerOwner(name, users) {
+  const k = nameKey(name); if (!k) return '';
+  let hit = users.filter((u) => nameKey(u.name) === k);
+  if (!hit.length) hit = users.filter((u) => near(nameKey(u.name), k));
+  if (hit.length > 1) hit = hit.filter((u) => u.clients > 0);   // the owner's own login and their PM login can share a name
+  return hit.length === 1 ? hit[0].fb_id : '';
+}
+/**
+ * Which PM a new customer goes to (owner, 22 Dec 2026: «so PMs of different teams don't mix up customers»):
+ * the team of its ADS BOX code, else the PM who made the invoice in ADS BOX, else nobody — Admin / COO picks the PM.
+ */
+function whoFor(r, clients, users) {
+  const t = teamOwner(r.team_code, clients); if (t) return { owner: t, how: 'team' };
+  const i = issuerOwner(r.issued_by_name, users); if (i) return { owner: i, how: 'issuer' };
+  return { owner: '', how: '' };
+}
+/** «New customers from ADS BOX» for one PM: only the ones given to them (or that they already sent), newest first. */
+function newCustomersFor(owner, rows) {
+  return rows.filter((r) => !r.client_id && (r.assigned === owner || (!r.assigned && r.owner === owner)))
     .sort((a, b) => String(b.invoice_date).localeCompare(String(a.invoice_date)) || String(b.invoice_no).localeCompare(String(a.invoice_no)));
 }
 
@@ -97,9 +126,11 @@ const ensure = () => (ready = ready || db.pool.query(`CREATE TABLE IF NOT EXISTS
     sent JSONB,                      -- { at, by, to, chat, reported } for sends from «New customers» (no Boost Desk copy)
     png BYTEA, pdf BYTEA, file_of TEXT NOT NULL DEFAULT '',   -- ADS BOX's own picture / PDF, kept; file_of = the changed_at they were drawn for
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  ALTER TABLE adsbox_invoices ADD COLUMN IF NOT EXISTS assigned TEXT;              -- the PM a new customer is given to
+  ALTER TABLE adsbox_invoices ADD COLUMN IF NOT EXISTS assigned_how TEXT NOT NULL DEFAULT '';   -- team | issuer | admin
   CREATE INDEX IF NOT EXISTS adsbox_invoices_line ON adsbox_invoices (line_id);
   CREATE INDEX IF NOT EXISTS adsbox_invoices_open ON adsbox_invoices (client_id) WHERE client_id IS NULL;`).catch((e) => { ready = null; throw e; }));
-const COLS = "id, invoice_no, to_char(invoice_date,'YYYY-MM-DD') AS invoice_date, row, paid, void, changed_at, line_id, customer_no, team_code, owner, client_id, how, bd_invoice_id, note, sent, file_of, (png IS NOT NULL) AS has_png";
+const COLS = "id, assigned, assigned_how, invoice_no, to_char(invoice_date,'YYYY-MM-DD') AS invoice_date, row, paid, void, changed_at, line_id, customer_no, team_code, owner, client_id, how, bd_invoice_id, note, sent, file_of, (png IS NOT NULL) AS has_png";
 const shape = (x) => x && ({ ...x.row, ...x, row: undefined });
 const getRow = async (id) => shape((await db.pool.query(`SELECT ${COLS} FROM adsbox_invoices WHERE id=$1`, [id])).rows[0]);
 const allClients = async () => (await db.pool.query("SELECT * FROM clients WHERE NOT archived AND owner <> ''")).rows
@@ -112,7 +143,9 @@ async function matchCtx() {
     if (x.line_id && !lines[x.line_id]) lines[x.line_id] = { owner: x.owner, client_id: x.client_id };
     if (x.customer_no && !nos[x.customer_no]) nos[x.customer_no] = { owner: x.owner, client_id: x.client_id };
   }
-  return { clients: await allClients(), lines, nos };
+  const clients = await allClients(), count = {};
+  for (const c of clients) count[c.owner] = (count[c.owner] || 0) + 1;
+  return { clients, lines, nos, users: (await db.allUsers()).map((u) => ({ fb_id: u.fb_id, name: u.name, clients: count[u.fb_id] || 0 })) };
 }
 
 // Boost Desk's running number moves past a normal ADS BOX number (IN26-1723), so its own next invoice never repeats it.
@@ -180,7 +213,7 @@ async function upsert(r, ctx) {
     if (r.line_id && !ctx.lines[r.line_id]) ctx.lines[r.line_id] = { owner: m.client.owner, client_id: m.client.id };
     if (r.customer_no && !ctx.nos[r.customer_no]) ctx.nos[r.customer_no] = { owner: m.client.owner, client_id: m.client.id };
   }
-  else await db.pool.query('UPDATE adsbox_invoices SET note=$2 WHERE id=$1 AND client_id IS NULL', [r.id, m.why || '']);
+  else await giveTo(r, ctx, m.why);
   return old ? 'updated' : 'new';
 }
 
@@ -212,10 +245,26 @@ async function run(log) {
   }
   return { got, pages: pages + 1 };
 }
+// A new customer goes to one PM only (team code, else who made it in ADS BOX); an Admin's choice is never overwritten.
+async function giveTo(r, ctx, why) {
+  const w = whoFor(r, ctx.clients, ctx.users);
+  await db.pool.query(`UPDATE adsbox_invoices SET note=$2, assigned = CASE WHEN assigned_how='admin' THEN assigned ELSE nullif($3,'') END,
+    assigned_how = CASE WHEN assigned_how='admin' THEN assigned_how ELSE $4 END WHERE id=$1 AND client_id IS NULL`, [r.id, why || '', w.owner, w.how]);
+}
 // Unmatched ones get another try each run (a client may have been linked since).
 async function rematch(ctx) {
   const open = (await db.pool.query(`SELECT ${COLS} FROM adsbox_invoices WHERE client_id IS NULL AND owner IS NULL AND NOT void AND NOT paid`)).rows.map(shape);
-  for (const r of open) { const m = pickClient(r, ctx); if (m.client) await mirror(r, m.client, m.how); }
+  for (const r of open) { const m = pickClient(r, ctx); if (m.client) await mirror(r, m.client, m.how); else if (r.assigned_how !== 'admin') await giveTo(r, ctx, m.why); }
+}
+// Admin / COO gives a new customer to a PM ('' = back to «not given yet»).
+async function assign(id, owner) {
+  await ensure();
+  const users = await db.allUsers();
+  if (owner && !users.some((u) => u.fb_id === owner)) throw Object.assign(new Error('Pick a PM.'), { status: 400 });
+  const r = await db.pool.query(`UPDATE adsbox_invoices SET assigned=nullif($2,''), assigned_how=CASE WHEN $2='' THEN '' ELSE 'admin' END, updated_at=now()
+    WHERE id=$1 AND client_id IS NULL RETURNING id`, [id, owner || '']);
+  if (!r.rowCount) throw Object.assign(new Error('Invoice not found (or already linked to a client).'), { status: 404 });
+  return { ok: true };
 }
 
 // ---- files (ADS BOX's own picture and PDF, kept once fetched) ----
@@ -279,11 +328,11 @@ async function byBdInvoice(owner, bdId) { await ensure(); return shape((await db
 async function newCustomers(owner) {
   await ensure();
   const rows = (await db.pool.query(`SELECT ${COLS} FROM adsbox_invoices WHERE client_id IS NULL ORDER BY invoice_date DESC NULLS LAST LIMIT 300`)).rows.map(shape);
-  return newCustomersFor(owner, rows, await allClients()).slice(0, 100).map(view);
+  return newCustomersFor(owner, rows).slice(0, 100).map(view);
 }
 const view = (r) => ({ id: r.id, number: r.invoice_no, date: r.invoice_date, customer: r.customer_name, company: r.company_name, page: r.page, phone: r.phone,
   team: r.team_code, currency: r.currency, total: r.total, deposit: r.deposit, balance: r.balance, paid: r.paid, void: r.void, by: r.issued_by_name,
-  note: r.note, sent: r.sent ? { at: r.sent.at, to: r.sent.to } : null, lineId: r.line_id });
+  note: r.note, sent: r.sent ? { at: r.sent.at, to: r.sent.to } : null, lineId: r.line_id, assigned: r.assigned || '', assignedHow: r.assigned_how || '' });
 // The PM links a new customer to one of their clients: the copy is made, the team code remembered for next time.
 async function link(id, owner, clientId) {
   const r = await getRow(id);
@@ -304,5 +353,5 @@ async function status() {
   return { on: AB.on(), at: cur.at || null, error: cur.error || '', errorAt: cur.errorAt || null, ...n };
 }
 
-module.exports = { normInvoice, nextCursor, dedupe, toSend, mirrorData, pickClient, teamOwner, newCustomersFor, captionFor,
+module.exports = { normInvoice, nextCursor, dedupe, toSend, mirrorData, pickClient, teamOwner, issuerOwner, whoFor, newCustomersFor, captionFor, assign,
   ensure, sync, file, send, link, byBdInvoice, newCustomers, status, view, LIMIT };

@@ -57,15 +57,30 @@ assert.strictEqual(X.pickClient(X.normInvoice({ id: 'y', page: 'Nobody', custome
 // ---- «New customers» section ----
 assert.strictEqual(X.teamOwner('NSK999', clients), 'pmA', 'code prefix → that PM');
 assert.strictEqual(X.teamOwner('ZZZ1', clients), '', 'unknown team → nobody in particular');
+// one PM only (owner, 22 Dec 2026: «so PMs of different teams don't mix up customers»)
+const users = [{ fb_id: 'pmA', name: 'Noun Ni', clients: 40 }, { fb_id: 'pmB', name: 'Run Vannak', clients: 37 }, { fb_id: 'own1', name: 'Van Chivoan', clients: 2 }, { fb_id: 'own2', name: 'Van Chivoan', clients: 0 }];
+assert.strictEqual(X.issuerOwner('Nuon Ni', users), 'pmA', 'one letter swapped in ADS BOX still finds the PM');
+assert.strictEqual(X.issuerOwner('run vannak', users), 'pmB', 'case and spaces do not matter');
+assert.strictEqual(X.issuerOwner('Van Chivoan', users), 'own1', 'two logins with one name: the one with clients');
+assert.strictEqual(X.issuerOwner('Phat Sophy', users), '', 'Sales (not a Boost Desk user) → nobody');
+assert.strictEqual(X.issuerOwner('Noun', users), '', 'too short to guess');
+assert.deepStrictEqual(X.whoFor({ team_code: 'NSK9', issued_by_name: 'Run Vannak' }, clients, users), { owner: 'pmA', how: 'team' }, 'team code first');
+assert.deepStrictEqual(X.whoFor({ team_code: '', issued_by_name: 'Run Vannak' }, clients, users), { owner: 'pmB', how: 'issuer' }, 'then who made it');
+assert.deepStrictEqual(X.whoFor({ team_code: '', issued_by_name: 'Yen Sandy' }, clients, users), { owner: '', how: '' }, 'made by Sales → Admin picks');
 const rows = [
-  { id: 'n1', client_id: null, team_code: 'NSK500', invoice_date: '2026-12-20', invoice_no: 'IN26-1' },
-  { id: 'n2', client_id: null, team_code: 'RVN500', invoice_date: '2026-12-21', invoice_no: 'IN26-2' },
-  { id: 'n3', client_id: null, team_code: '', invoice_date: '2026-12-22', invoice_no: 'IN26-3' },
-  { id: 'n4', client_id: 1, owner: 'pmA', team_code: 'NSK104', invoice_date: '2026-12-22', invoice_no: 'IN26-4' },
-  { id: 'n5', client_id: null, owner: 'pmB', team_code: 'NSK600', invoice_date: '2026-12-22', invoice_no: 'IN26-5' },
+  { id: 'n1', client_id: null, assigned: 'pmA', invoice_date: '2026-12-20', invoice_no: 'IN26-1' },
+  { id: 'n2', client_id: null, assigned: 'pmB', invoice_date: '2026-12-21', invoice_no: 'IN26-2' },
+  { id: 'n3', client_id: null, assigned: null, invoice_date: '2026-12-22', invoice_no: 'IN26-3' },
+  { id: 'n4', client_id: 1, owner: 'pmA', assigned: 'pmA', invoice_date: '2026-12-22', invoice_no: 'IN26-4' },
+  { id: 'n5', client_id: null, assigned: null, owner: 'pmB', invoice_date: '2026-12-22', invoice_no: 'IN26-5' },
+  { id: 'n6', client_id: null, assigned: 'pmA', invoice_date: '2026-12-22', invoice_no: 'IN26-6' },
 ];
-assert.deepStrictEqual(X.newCustomersFor('pmA', rows, clients).map((r) => r.id), ['n3', 'n1'], 'their team + no team, newest first; matched and others\' left out');
-assert.deepStrictEqual(X.newCustomersFor('pmB', rows, clients).map((r) => r.id), ['n5', 'n3', 'n2'], 'one a PM already sent stays theirs (same day: higher number first)');
+assert.deepStrictEqual(X.newCustomersFor('pmA', rows).map((r) => r.id), ['n6', 'n1'], 'only the ones given to this PM, newest first; not-given and linked ones left out');
+assert.deepStrictEqual(X.newCustomersFor('pmB', rows).map((r) => r.id), ['n5', 'n2'], 'one this PM already sent stays theirs');
+assert.deepStrictEqual(X.newCustomersFor('pmC', rows), [], 'a PM of another team sees none of them');
+assert.ok(src.includes("CASE WHEN assigned_how='admin' THEN assigned ELSE nullif($3,'') END"), 'an Admin\'s choice is never overwritten by the next read');
+const rt = fs.readFileSync(__dirname + '/../src/routes/invoices.js', 'utf8');
+assert.ok(rt.includes("api.post('/admin/adsbox-invoices/:id/assign', adminOnly"), 'Admin / COO gives it to a PM');
 
 // ---- the rest of Boost Desk ----
 const ab = fs.readFileSync(__dirname + '/../src/adsBox.js', 'utf8');

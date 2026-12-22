@@ -5105,3 +5105,5 @@ button.pc-tile{align-items:stretch}
 .ab-new .invno{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ab-sel{font:inherit;height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--surface);color:var(--ink);max-width:200px}
 #payABPanel .thead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.ab-give .thead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.ab-give select{min-width:160px}

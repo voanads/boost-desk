@@ -215,6 +215,10 @@ module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wr
     const b = req.body || {}, c = (await db.listClients(req.user.fb_id)).find((x) => x.id === Number(b.clientId));
     if (!c) return res.status(404).json({ error: 'Client not found.' });
     if (!isDay(b.date)) return res.status(400).json({ error: 'Pick the invoice date.' });
+    // owner, 22 Dec 2026: a client whose invoice for the month was made in ADS BOX gets no second one here — it is edited in ADS BOX
+    const ab = (await db.pool.query(`SELECT number FROM invoices WHERE owner=$1 AND client_id=$2 AND data ? 'abInv' AND NOT coalesce((data->>'void')::boolean, false)
+      AND to_char(date,'YYYY-MM') = $3 LIMIT 1`, [req.user.fb_id, c.id, String(b.date).slice(0, 7)])).rows[0];
+    if (ab) return res.status(409).json({ error: `${c.name} already has ${ab.number} from ADS BOX this month — edit it in ADS BOX (void it there and make it again).`, adsBox: ab.number });
     const { data, total } = cleanInvoice(b, c);
     if (!data.items.length) return res.status(400).json({ error: 'Add at least one line with a description or price.' });
     // A typed invoice number is used as it is; left as suggested (or empty), the next running number is taken.

@@ -71,7 +71,8 @@ module.exports = function mountClientStatus(app, api, deps) {
       let inv = [], names = {}; try { inv = await db.listInvoices(u.fb_id, from, today); if (inv.length) for (const c of await db.listClients(u.fb_id)) names[c.id] = c.name; } catch (_) {}
       // db.listInvoices returns camelCase rows (clientId, sentAt, paidAt) — reading client_id / sent_at / paid_at here showed
       // every invoice as "not sent · not paid" with no client name, and Paid as $0.
-      for (const i of inv) rows.push({ id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, pm: u.name, client: names[i.clientId] || i.clientName || (i.oneOff ? i.customer : '') || '', oneOff: !!(i.clientId === 0 && i.oneOff), number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
+      for (const i of inv) if (!i.void && !i.replacedBy) rows.push({   // an ADS BOX invoice cancelled there, or a draft replaced by one, is left out (22 Dec 2026)
+        id: i.id, owner: u.fb_id, team: teamOf[u.fb_id] || u.name, pm: u.name, client: names[i.clientId] || i.clientName || (i.oneOff ? i.customer : '') || '', oneOff: !!(i.clientId === 0 && i.oneOff), number: i.number, date: i.date, total: Number(i.total) || 0, sent: !!i.sentAt, paid: !!i.paidAt,
         adsBox: require('../adsBox').isAdsBoxInvoice(i) ? require('../adsBox').slipUrl(i) : '',
         days: i.paidAt ? 0 : Math.max(0, Math.round((new Date(today) - new Date(i.date)) / 864e5)) });
     }

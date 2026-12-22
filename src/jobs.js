@@ -209,6 +209,9 @@ function start(deps = {}) {
     H.register('ADS BOX pull', 1440, 'daily at 08:30'); H.register('ADS BOX list to PMs', 1440, 'daily at 13:00'); H.register('ADS BOX paid check', 15, 'every 15 minutes');
     every('ADS BOX pull', '30 8 * * *', () => H.track('ADS BOX pull', () => AB.pull(log)).then((r) => { if (r.made) log('ADS BOX invoices made:', r.made); }).catch((e) => log('ADS BOX pull failed:', e.message)), opts);
     every('ADS BOX list to PMs', '1 13 * * *', () => H.track('ADS BOX list to PMs', async () => { try { await AB.pull(log); } catch (e) { log('ADS BOX pull (09:00 catch-up) failed:', e.message); } return AB.remind(false, log); }).then((n) => { if (n) log('ADS BOX lists sent:', n); }).catch((e) => log('ADS BOX list failed:', e.message)), opts);
+    // invoices made in ADS BOX (owner, 22 Dec 2026): read every 5 minutes, ready to send in Payments (src/adsBoxInvoices.js)
+    H.register('ADS BOX invoices', 5, 'every 5 minutes');
+    every('ADS BOX invoices', '*/5 * * * *', () => H.track('ADS BOX invoices', () => require('./adsBoxInvoices').sync(log)).catch((e) => log('ADS BOX invoices failed:', e.message)), opts);
       every('ADS BOX paid check', '*/15 * * * *', () => H.track('ADS BOX paid check', () => AB.checkPaid(log)).catch((e) => log('ADS BOX paid check failed:', e.message)), opts);
     // «ស្ថានភាពភ្ញៀវ PM» (owner, 11 Dec 2026): the month's customers from ADS BOX for the owner / OM page
     H.register('ADS BOX PM client status', 15, 'every 15 minutes');

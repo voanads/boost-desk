@@ -143,8 +143,9 @@ async function mirror(r, client, how) {
 // points at the ADS BOX invoice; the unsent draft is kept but marked replaced, so only one invoice is sent.
 async function takeOverBill(r, client, invId) {
   const ym = String(r.invoice_date).slice(0, 7);
+  // an invoice tied to a sale covers that sale only; one with no sale (a new customer) covers that customer's month
   const bills = (await db.pool.query(`SELECT line_id, invoice_id FROM adsbox_bills WHERE state='open' AND owner=$1 AND client_id=$2
-    AND (line_id=$3 OR to_char(pay_date,'YYYY-MM')=$4)`, [client.owner, client.id, r.line_id || '', ym])).rows;
+    AND (CASE WHEN $3 <> '' THEN line_id=$3 ELSE to_char(pay_date,'YYYY-MM')=$4 END)`, [client.owner, client.id, r.line_id || '', ym])).rows;
   for (const b of bills) {
     if (b.invoice_id === invId) continue;
     const old = b.invoice_id && await db.getInvoice(client.owner, b.invoice_id);

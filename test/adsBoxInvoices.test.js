@@ -70,6 +70,8 @@ assert.deepStrictEqual(X.newCustomersFor('pmB', rows, clients).map((r) => r.id),
 // ---- the rest of Boost Desk ----
 const ab = fs.readFileSync(__dirname + '/../src/adsBox.js', 'utf8');
 assert.ok(ab.includes("data ? 'abInv' AND NOT coalesce((data->>'void')::boolean, false)"), 'no Boost Desk pay-date draft when ADS BOX made one this month');
+assert.ok(ab.includes("(data#>>'{adsBox,line}' IS NULL AND to_char(date,'YYYY-MM') = $4)"), 'an invoice tied to another sale does not cover this one');
+assert.ok(src.includes("CASE WHEN $3 <> '' THEN line_id=$3 ELSE to_char(pay_date,'YYYY-MM')=$4 END"), 'takes over only its own sale\'s bill');
 const r = fs.readFileSync(__dirname + '/../src/routes/invoices.js', 'utf8');
 assert.ok(r.includes("api.post('/adsbox-invoices/:id/send'") && r.includes("api.post('/adsbox-invoices/:id/link'"), 'New customers: send / link');
 assert.ok(r.includes('if (inv.abInv) {   // made in ADS BOX'), 'Send on an ADS BOX invoice uses ADS BOX\'s file');

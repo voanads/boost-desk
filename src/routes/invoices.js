@@ -188,8 +188,16 @@ module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wr
       await ABI.ensure();
       const rows = (await db.pool.query(`SELECT id FROM adsbox_invoices WHERE client_id IS NULL AND NOT void AND NOT paid ORDER BY invoice_date DESC NULLS LAST LIMIT 100`)).rows;
       const list = [];
-      for (const x of rows) { const one = (await db.pool.query("SELECT row, note, sent FROM adsbox_invoices WHERE id=$1", [x.id])).rows[0]; list.push(ABI.view({ ...one.row, note: one.note, sent: one.sent })); }
-      res.json({ ...(await ABI.status()), unmatched: list });
+      for (const x of rows) { const one = (await db.pool.query("SELECT row, note, sent, assigned, assigned_how FROM adsbox_invoices WHERE id=$1", [x.id])).rows[0]; list.push(ABI.view({ ...one.row, note: one.note, sent: one.sent, assigned: one.assigned, assigned_how: one.assigned_how })); }
+      // the PMs an Admin can give a new customer to (everyone who has clients)
+      const cnt = Object.fromEntries((await db.pool.query("SELECT owner, count(*)::int AS n FROM clients WHERE NOT archived GROUP BY owner")).rows.map((r) => [r.owner, r.n]));
+      const pms = (await db.allUsers()).filter((u) => cnt[u.fb_id] > 0).map((u) => ({ id: u.fb_id, name: u.name, clients: cnt[u.fb_id] })).sort((a, b) => a.name.localeCompare(b.name));
+      res.json({ ...(await ABI.status()), unmatched: list, pms });
+    }));
+    // Admin / COO gives a new customer to one PM: only that PM sees it in Payments (owner, 22 Dec 2026)
+    api.post('/admin/adsbox-invoices/:id/assign', adminOnly, wrap(async (req, res) => {
+      try { res.json(await ABI.assign(String(req.params.id).slice(0, 80), String((req.body || {}).owner || '').slice(0, 120))); }
+      catch (e) { res.status(e.status || 500).json({ error: e.message }); }
     }));
     api.post('/admin/adsbox-invoices/sync', adminOnly, wrap(async (req, res) => {
       try { res.json({ ok: true, ...(await ABI.sync()), ...(await ABI.status()) }); } catch (e) { res.status(502).json({ error: e.message }); }

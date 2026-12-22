@@ -1132,18 +1132,20 @@
     return `<label class="v2-sel">Team <select id="${id}" aria-label="Team"><option value="">All teams (${ts.length})</option>${ts.map((t) => `<option value="${esc(t)}"${cur === t ? ' selected' : ''}>${esc(pm(t))}</option>`).join('')}</select></label>`; };
   const v2Seg = (opts, cur, attr) => `<div class="v2-seg" role="group" aria-label="Show">${opts.map(([k, l, n]) => `<button type="button" class="rp-f" ${attr}="${k}" aria-pressed="${cur === k}">${l}${n != null ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
   const v2Pill = (cls, text) => `<span class="rp-st ${cls}">${text}</span>`;
-  async function loadAllPay() { const host = $('allPayBody'); if (!host) return; try { allPayD = await api('/admin/invoices'); } catch (e) { host.innerHTML = `<div class="panel"><div class="muted">${esc(e.message)}</div></div>`; return; } paintAllPay(); }
+  async function loadAllPay() { const host = $('allPayBody'); if (!host) return; try { allPayD = await api('/admin/invoices'); allPayD.abInv = await api('/admin/adsbox-invoices').catch(() => null); } catch (e) { host.innerHTML = `<div class="panel"><div class="muted">${esc(e.message)}</div></div>`; return; } paintAllPay(); }
   function paintAllPayV2() {
     const host = $('allPayBody'), all = allPayD.rows, can = !!allPayD.canMark, staleN = allPayD.stale || 45, byTeam = all.filter((r) => !allPayT || r.team === allPayT);
     const open = byTeam.filter((r) => !r.paid), late = open.filter((r) => r.days > 14), old = open.filter((r) => r.days > staleN), paid = byTeam.filter((r) => r.paid), sum = (rs) => rs.reduce((t, r) => t + r.total, 0);
     const rows = allPayF === 'open' ? open : allPayF === 'paid' ? paid : allPayF === 'late' ? late : allPayF === 'old' ? old : byTeam, slips = can && rows.some((r) => r.adsBox);
     const st = (r) => r.paid ? v2Pill('ok', '✓ Paid') : r.days > 14 ? v2Pill('bad', `Not paid · ${r.days} days`) : v2Pill('warn', `Waiting · ${r.days} days`);
-    const ab = allPayD.adsBox, tools = ab && can ? `<details class="v2-tools"><summary>⋯ ADS BOX tools</summary><div class="v2-tools-in"><div class="hint">Last pull: ${ab.last ? `${esc(new Date(ab.last.at).toLocaleString('en-GB'))} · ${ab.last.rows} due · ${ab.last.made} new invoices` : 'not yet'} · runs by itself at 08:30 and 13:01</div><div class="inv-acts"><button type="button" class="sm" data-abrun="pull">Pull from ADS BOX now</button><button type="button" class="sm" data-abrun="list">Send PM lists now</button><button type="button" class="sm ghost" data-abrun="paid">Check paid now</button></div></div></details>` : '';
+    const ab = allPayD.adsBox, tools = ab && can ? `<details class="v2-tools"><summary>⋯ ADS BOX tools</summary><div class="v2-tools-in"><div class="hint">Last pull: ${ab.last ? `${esc(new Date(ab.last.at).toLocaleString('en-GB'))} · ${ab.last.rows} due · ${ab.last.made} new invoices` : 'not yet'} · runs by itself at 08:30 and 13:01</div>${allPayD.abInv ? `<div class="hint">Invoices made in ADS BOX: last read ${allPayD.abInv.at ? esc(new Date(allPayD.abInv.at).toLocaleString('en-GB')) : 'not yet'} · ${allPayD.abInv.all} kept · ${allPayD.abInv.unmatched} new customers not linked${allPayD.abInv.error ? ` · <span class="is-bad">last try failed: ${esc(allPayD.abInv.error)}</span>` : ''} · every 5 minutes</div>` : ''}<div class="inv-acts"><button type="button" class="sm" data-abinv="1">Read ADS BOX invoices now</button><button type="button" class="sm" data-abrun="pull">Pull from ADS BOX now</button><button type="button" class="sm" data-abrun="list">Send PM lists now</button><button type="button" class="sm ghost" data-abrun="paid">Check paid now</button></div></div></details>` : '';
     const un = ab && ab.unmatched.length ? `<details class="panel adm-p v2-unl"><summary><b>${ab.unmatched.length} ADS BOX customers are not linked to a Boost Desk client</b><span class="hint"> · no invoice until linked · show ▾</span></summary><div class="hint">Open the client in Payments → Service fee and type its ADS BOX code.</div><div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Customer</th><th scope="col">Code</th><th scope="col">Page</th><th scope="col">PM (ADS BOX)</th><th scope="col">Pay date</th></tr></thead><tbody>${ab.unmatched.map((u) => `<tr><td data-l="Customer">${esc(u.customer || '–')}</td><td data-l="Code">${esc(u.code || '–')}</td><td data-l="Page">${esc(u.page || '–')}</td><td data-l="PM">${esc(u.lead || '–')}</td><td data-l="Pay date">${esc(shortDay(u.pay_date))}</td></tr>`).join('')}</tbody></table></div></details>` : '';
     host.innerHTML = `<div class="ar-tiles">${v2Card('Not paid', money(sum(open)), `${open.length} invoices`, '', 'data-apf="open"', allPayF === 'open')}${v2Card('Older than 14 days', money(sum(late)), `${late.length} invoices`, late.length ? 'amber' : '', 'data-apf="late"', allPayF === 'late')}${v2Card(`Older than ${staleN} days`, money(sum(old)), `${old.length} · reminders stopped — check the bank`, old.length ? 'red' : '', 'data-apf="old"', allPayF === 'old')}${v2Card('Paid', money(sum(paid)), `${paid.length} invoices`, '', 'data-apf="paid"', allPayF === 'paid')}</div>
       <div class="v2-fbar">${v2Team(all, allPayT, 'apTeamSel')}${v2Seg([['open', 'Not paid', open.length], ['paid', 'Paid', paid.length], ['all', 'All', byTeam.length]], allPayF, 'data-apf')}<span class="spacer"></span><button type="button" class="primary sm" id="apOONew">+ Invoice for another customer</button>${tools}</div>
       ${un}<section class="panel adm-p v2-tbl">${rows.length ? `<div class="tablewrap"><table class="mtt adm-t"><thead><tr><th scope="col">Invoice · client</th><th scope="col">PM</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Sent</th><th scope="col">Status</th>${slips ? '<th scope="col">ABA slip</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr><td data-l="Invoice"><b>${esc(r.number)}</b><span class="hint">${esc(r.client || '–')}</span></td><td data-l="PM">${esc(r.pm || r.team)}</td><td data-l="Date">${esc(shortDay(r.date))}</td><td class="num" data-l="Amount"><b>${money(r.total)}</b></td><td data-l="Sent">${r.sent ? v2Pill('ok', 'Sent') : v2Pill('info', 'Not sent')}</td><td data-l="Status">${st(r)}${!r.paid && r.days > staleN ? '<span class="hint">reminders stopped</span>' : ''}${r.oneOff ? `<div class="inv-acts oo-acts"><button type="button" class="sm" data-apoo="${esc(r.owner)}|${r.id}">Open · send</button><button type="button" class="sm${r.paid ? ' paidbtn' : ''}" data-apoopaid="${esc(r.owner)}|${r.id}|${r.paid ? 0 : 1}">${r.paid ? '✓ Paid' : 'Mark paid'}</button></div>` : ''}</td>${slips ? `<td data-l="Slip">${r.adsBox && !r.paid ? `<a class="btn sm" href="${esc(r.adsBox)}" target="_blank" rel="noopener">🧾 ADS BOX</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No invoice in this filter.</div>'}</section>`;
     host.querySelectorAll('[data-apf]').forEach((b) => b.onclick = () => { allPayF = b.dataset.apf; paintAllPay(); });
+    host.querySelectorAll('[data-abinv]').forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const r = await api('/admin/adsbox-invoices/sync', { method: 'POST' }); toast(`ADS BOX invoices: ${r.got || 0} read · ${r.unmatched} new customers not linked`); loadAllPay(); } catch (e) { toast(e.message); b.disabled = false; } });
     const sel = $('apTeamSel'); if (sel) sel.onchange = () => { allPayT = sel.value; paintAllPay(); };
     // one-off invoices (owner, 22 Dec 2026): customers in neither Boost Desk nor ADS BOX
     if ($('apOONew')) $('apOONew').onclick = () => openOtherInvoice({ admin: true, after: loadAllPay });
@@ -5816,28 +5818,70 @@
     try { payData = await api('/payments?month=' + payMonth); renderPayments(); }
     catch (e) { $('payList').innerHTML = `<div class="muted">${esc(e.message)}</div>`; }
   }
+  // «New customers from ADS BOX» (owner, 22 Dec 2026): invoices made in ADS BOX for a customer Boost Desk could not match.
+  // The PM links it to one of their clients (it then sits under that client, and the next one matches by itself), or picks
+  // the Telegram group by hand and sends. Paid / cancelled ones are greyed and cannot be sent.
+  function renderAbNew(d, q) {
+    const host = $('payABList'), panel = $('payABPanel'); if (!host || !panel) return;
+    const list = (d.abNew || []).filter((r) => !q || [r.customer, r.company, r.page, r.number, r.phone].some((x) => String(x || '').toLowerCase().includes(q)));
+    panel.hidden = !list.length;
+    if (!list.length) { host.innerHTML = ''; return; }
+    const clients = d.clients.slice().sort((a, b) => a.name.localeCompare(b.name));
+    const groups = []; for (const c of d.clients) if (c.telegram && !groups.some((g) => g.id === c.telegram)) groups.push({ id: c.telegram, title: c.telegramTitle || c.telegram });
+    for (const g of (d.abGroups || [])) if (!groups.some((x) => x.id === g.id)) groups.push(g);
+    const amt = (r) => (r.currency && r.currency !== 'USD' ? `${Number(r.total).toLocaleString('en-US')} ${esc(r.currency)}` : money(r.total)) + (r.deposit > 0 ? ` · deposit ${money(r.deposit)} · balance ${money(r.balance)}` : '');
+    host.innerHTML = list.map((r) => {
+      const off = r.paid || r.void, tag = r.void ? '<span class="ab-tag off">cancelled</span>' : r.paid ? '<span class="ab-tag off">paid</span>' : r.sent ? `<span class="ab-tag">sent · ${esc(r.sent.to)}</span>` : '';
+      return `<div class="payinv ab-new${off ? ' ab-off' : ''}" data-ab="${esc(r.id)}">
+        <div class="invno"><b>${esc(r.number)} · ${esc(r.customer || '–')} ${tag}</b><span class="hint">${esc(nice(r.date).replace(/ \d{4}$/, ''))} · ${amt(r)}${r.page ? ' · Page ' + esc(r.page) : ''}${r.phone ? ' · ' + esc(r.phone) : ''}${r.team ? ' · ' + esc(r.team) : ''}${r.by ? ' · by ' + esc(r.by) : ''}</span>${r.note ? `<span class="hint">${esc(r.note)}</span>` : ''}</div>
+        <span class="spacer"></span>
+        <div class="inv-acts"><a class="btn sm" href="/api/adsbox-invoices/${encodeURIComponent(r.id)}/png" target="_blank" rel="noopener">Picture</a><a class="btn sm" href="/api/adsbox-invoices/${encodeURIComponent(r.id)}/pdf" target="_blank" rel="noopener">PDF</a>
+        ${off ? '' : `<select class="ab-sel" data-ablink="${esc(r.id)}" aria-label="Link ${esc(r.customer)} to one of your clients"><option value="">Link to my client…</option>${clients.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+        <select class="ab-sel" data-abchat="${esc(r.id)}" aria-label="Telegram group for ${esc(r.customer)}"><option value="">Telegram group…</option>${groups.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('')}</select>
+        <button type="button" class="sm primary" data-absend="${esc(r.id)}">${r.sent ? 'Send again' : 'Send'}</button>`}</div></div>`;
+    }).join('');
+    host.querySelectorAll('[data-ablink]').forEach((sel) => sel.onchange = async () => {
+      if (!sel.value) return; const name = sel.options[sel.selectedIndex].text; sel.disabled = true;
+      try { await api(`/adsbox-invoices/${encodeURIComponent(sel.dataset.ablink)}/link`, { method: 'POST', body: { clientId: Number(sel.value) } }); successBadge('Linked to ' + name); loadPayments(); }
+      catch (e) { toast(e.message); sel.disabled = false; sel.value = ''; }
+    });
+    host.querySelectorAll('[data-absend]').forEach((b) => b.onclick = async () => {
+      const id = b.dataset.absend, sel = host.querySelector(`[data-abchat="${CSS.escape(id)}"]`), chat = sel ? sel.value : '';
+      if (!chat) return toast('Pick the Telegram group first — or link the customer to one of your clients.');
+      b.disabled = true; b.classList.add('busy');
+      try { const r = await api(`/adsbox-invoices/${encodeURIComponent(id)}/send`, { method: 'POST', body: { chat } }); successBadge('Invoice sent to ' + r.to); loadPayments(); }
+      catch (e) { toast(e.message); b.disabled = false; b.classList.remove('busy'); }
+    });
+  }
   function renderPayments() {
     const d = payData; if (!d) return;
     const q = $('paySearch').value.trim().toLowerCase(), ym = d.month, cur = ym === d.today.slice(0, 7);
-    const invOf = (c) => d.invoices.filter((i) => i.clientId === c.id);
+    // ADS BOX invoices (owner, 22 Dec 2026): a cancelled one or a Boost Desk draft replaced by one is shown greyed and left out of
+    // the counts; riel invoices are not added to the dollar totals.
+    const live = (i) => !i.void && !i.replacedBy, usdOnly = (i) => !i.currency || i.currency === 'USD';
+    const invOf = (c) => d.invoices.filter((i) => i.clientId === c.id && live(i));
+    const allInv = d.invoices.filter((i) => live(i) && usdOnly(i));
     const svc = d.clients.filter(hasSvc).filter((c) => !q || [c.name, c.service.company || '', ...c.pages].some((x) => x.toLowerCase().includes(q)))
       .sort((a, b) => dueDate(a, ym).localeCompare(dueDate(b, ym)) || a.name.localeCompare(b.name));
-    const exp = svc.reduce((a, c) => a + Number(c.service.price), 0), inv = d.invoices.reduce((a, i) => a + i.total, 0), paid = d.invoices.filter((i) => i.paidAt).reduce((a, i) => a + i.total, 0);
+    const exp = svc.reduce((a, c) => a + Number(c.service.price), 0), inv = allInv.reduce((a, i) => a + i.total, 0), paid = allInv.filter((i) => i.paidAt).reduce((a, i) => a + i.total, 0);
     rollTo($('payExp'), money(exp)); $('payExpSub').textContent = `${svc.length} client${svc.length === 1 ? '' : 's'}`;
-    rollTo($('payInv'), money(inv)); $('payInvSub').textContent = `${d.invoices.length} invoice${d.invoices.length === 1 ? '' : 's'}`;
-    rollTo($('payPaid'), money(paid)); $('payPaidSub').textContent = `${d.invoices.filter((i) => i.paidAt).length} paid`;
-    rollTo($('payDue'), money(Math.max(0, inv - paid))); $('payDueSub').textContent = `${d.invoices.filter((i) => !i.paidAt).length} waiting`;
+    rollTo($('payInv'), money(inv)); $('payInvSub').textContent = `${allInv.length} invoice${allInv.length === 1 ? '' : 's'}`;
+    rollTo($('payPaid'), money(paid)); $('payPaidSub').textContent = `${allInv.filter((i) => i.paidAt).length} paid`;
+    rollTo($('payDue'), money(Math.max(0, inv - paid))); $('payDueSub').textContent = `${allInv.filter((i) => !i.paidAt).length} waiting`;
     $('payTitle').textContent = 'Service clients · ' + monthLabel(ym);
     const plane = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 11.2 3.4 3.1a.9.9 0 0 0-1.2 1.1L4.6 11 2.2 17.8a.9.9 0 0 0 1.2 1.1l18.1-8.1a.9.9 0 0 0 0-1.6Z" fill="currentColor"/></svg>';
-    const invRow = (v, c) => `<div class="payinv" data-inv="${v.id}">
-          <button type="button" class="invno" data-view="${v.id}" title="Open this invoice"><b>${esc(v.number)}</b><span class="hint">${esc(nice(v.date).replace(/ \d{4}$/, ''))} · ${money(v.total)}${v.paidAt ? ' · paid' : v.sentAt ? ' · sent' : ''}</span></button>
+    const abAmt = (v) => (v.currency && v.currency !== 'USD' ? `${Number(v.total).toLocaleString('en-US')} ${esc(v.currency)}` : money(v.total)) + (v.deposit > 0 ? ` · deposit ${money(v.deposit)} · balance ${money(v.balance)}` : '');
+    const invRow = (v, c) => (v.void || v.replacedBy) ? `<div class="payinv ab-off" data-inv="${v.id}">
+          <button type="button" class="invno" data-view="${v.id}" title="Open this invoice"><b>${esc(v.number)}</b><span class="hint">${esc(nice(v.date).replace(/ \d{4}$/, ''))} · ${v.abInv ? abAmt(v) : money(v.total)}</span></button>
+          <span class="spacer"></span><span class="ab-tag off">${v.void ? 'cancelled in ADS BOX' : `replaced by ${esc(v.replacedBy)} (ADS BOX)`}</span></div>` : `<div class="payinv" data-inv="${v.id}">
+          <button type="button" class="invno" data-view="${v.id}" title="Open this invoice"><b>${esc(v.number)}${v.abInv ? ' <span class="ab-tag">ADS BOX</span>' : ''}</b><span class="hint">${esc(nice(v.date).replace(/ \d{4}$/, ''))} · ${v.abInv ? abAmt(v) : money(v.total)}${v.paidAt ? ' · paid' : v.sentAt ? ' · sent' : ''}${v.abInv && v.issuedBy ? ' · by ' + esc(v.issuedBy) : ''}</span></button>
           <span class="spacer"></span>
           <div class="inv-acts"><a class="btn sm" href="/api/invoices/${v.id}/pdf" target="_blank" rel="noopener">PDF</a>
           <button type="button" class="sm rbtn${c && c.telegram ? ' tg' : ''}" data-send="${v.id}" title="${v.sentAt ? 'Send again to the Telegram group' : 'Send to the Telegram group'}"><span class="plane">${plane}</span> ${v.sentAt ? 'Resend' : 'Send'}</button>
           ${d.tgSent && d.tgSent[v.id] ? `<button type="button" class="sm danger" data-unsend="${v.id}" title="The bot removes this invoice from the Telegram group (possible for 48 hours after sending)">Unsend</button>` : ''}
           ${v.adsBox && v.adsBox.line && d.adsBoxUrl ? (v.paidAt ? '<span class="sm paidbtn" title="Paid in ADS BOX (ABA slip)">✓ Paid · ADS BOX</span>' : `<a class="btn sm" href="${esc(d.adsBoxUrl + '/customers?month=all' + (v.adsBox.code ? '&q=' + encodeURIComponent(v.adsBox.code) : ''))}" target="_blank" rel="noopener" title="Paid is known from the ABA slip in ADS BOX">🧾 Slip in ADS BOX</a>`)
             : (v.paidAt ? '<span class="sm paidbtn">✓ Paid</span>' : '')}
-          <button type="button" class="sm ghost" data-delinv="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button></div></div>`;
+          ${v.abInv ? '' : `<button type="button" class="sm ghost" data-delinv="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button>`}</div></div>`;
     // Invoices whose client no longer has a service fee (or was removed): still shown, so they can be deleted or marked paid.
     const svcIds = new Set(d.clients.filter(hasSvc).map((c) => c.id)), loose = {};
     for (const v of d.invoices) if (!svcIds.has(v.clientId) && !(v.clientId === 0 && v.oneOff)) (loose[v.clientId] = loose[v.clientId] || []).push(v);
@@ -5851,6 +5895,7 @@
           <button type="button" class="sm" data-ooview="${v.id}">${v.sentAt ? 'Resend' : 'Send'}</button>
           <button type="button" class="sm${v.paidAt ? ' paidbtn' : ''}" data-oopaid="${v.id}" data-on="${v.paidAt ? 1 : 0}">${v.paidAt ? '✓ Paid' : 'Mark paid'}</button>
           <button type="button" class="sm ghost" data-oodel="${v.id}" aria-label="Delete invoice ${esc(v.number)}">Delete</button></div></div>`).join('') : '<div class="empty-row">No invoice for another customer this month.</div>';
+    renderAbNew(d, q);
     const looseHtml = q ? '' : Object.entries(loose).map(([id, list]) => { const c = d.clients.find((x) => x.id === Number(id)); return `<div class="payrow"><div class="payrow-top"><div class="payname"><b>${esc(c ? c.name : 'Removed client')}</b><span class="hint">Service fee removed — delete the invoice if it is no longer needed</span></div></div>${list.map((v) => invRow(v, c)).join('')}</div>`; }).join('');
     const payHead = svc.length ? '<div class="payhead"><span>Client</span><span>Pay date</span><span>Price</span><span>Status</span><span></span></div>' : '';
     $('payList').innerHTML = payHead + svc.map((c, i) => {

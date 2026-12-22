@@ -93,6 +93,13 @@ async function call(path, body) {
   throw last;
 }
 
+// A file (the invoice picture or PDF): rendered by ADS BOX each time, so allow up to 60 seconds.
+async function callFile(path) {
+  const res = await fetch(url() + path, { signal: AbortSignal.timeout(60e3), headers: { authorization: 'Bearer ' + key() } });
+  if (!res.ok) throw Object.assign(new Error(`ADS BOX ${path.split('?')[0]}: HTTP ${res.status}`), { status: res.status === 404 ? 410 : 502 });
+  return Buffer.from(await res.arrayBuffer());
+}
+
 // ---- storage ----
 const ensure = () => db.pool.query(`CREATE TABLE IF NOT EXISTS adsbox_bills (    -- one row per ADS BOX sale whose pay date has come
     line_id TEXT PRIMARY KEY, owner TEXT NOT NULL, client_id INT NOT NULL, invoice_id INT, invoice_no TEXT NOT NULL DEFAULT '',
@@ -109,6 +116,8 @@ const allClients = async () => (await db.pool.query("SELECT * FROM clients WHERE
 async function pull(log = () => {}) {
   if (!on()) return { made: 0 };
   await ensure();
+  // ADS BOX's own invoices first, so a customer who has one this month gets no second (Boost Desk) draft
+  try { await require('./adsBoxInvoices').sync(log); } catch (e) { log('ADS BOX invoices read before pull failed:', e.message); }
   const feed = await call(`/api/integrations/boost-desk/due?back=${BACK}`);
   const known = new Set((await db.pool.query('SELECT line_id FROM adsbox_bills')).rows.map((r) => r.line_id));
   const clients = await allClients(), unmatched = [];
@@ -121,6 +130,15 @@ async function pull(log = () => {}) {
     if (!(price > 0)) { unmatched.push({ customer: row.customer, code: row.team_code, page: row.page, lead: (row.lead || []).join(', '), pay_date: row.pay_date, why: 'no price in ADS BOX' }); continue; }
     try {
       if (m.how === 'page' && row.team_code) await db.updateClient(c.owner, c.id, { service: { ...sv, adsBox: String(row.team_code).toUpperCase() } });   // remembered; the PM can change it
+      // An invoice made in ADS BOX for this customer and month (owner, 22 Dec 2026): use it, no Boost Desk draft and no second number.
+      const made = (await db.pool.query(`SELECT id, number FROM invoices WHERE owner=$1 AND client_id=$2 AND data ? 'abInv' AND NOT coalesce((data->>'void')::boolean, false)
+        AND (data#>>'{adsBox,line}' = $3 OR to_char(date,'YYYY-MM') = $4) ORDER BY (data#>>'{adsBox,line}' = $3) DESC NULLS LAST, date DESC LIMIT 1`, [c.owner, c.id, row.line_id, String(row.pay_date).slice(0, 7)])).rows[0];
+      if (made) {
+        await db.pool.query(`INSERT INTO adsbox_bills (line_id, owner, client_id, invoice_id, invoice_no, code, customer, page, service, pay_date, price)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (line_id) DO NOTHING`,
+        [row.line_id, c.owner, c.id, made.id, made.number, row.team_code || '', row.customer || c.name, row.page || '', row.service || '', row.pay_date, price]);
+        continue;
+      }
       const data = { customer: sv.customer || row.customer || c.name, company: sv.company || row.page || '', phone: sv.phone || '',
         items: [{ description: row.service || sv.description || 'សេវាកម្ម', qty: 1, price }], discount: 0, adsBox: { line: row.line_id, code: row.team_code || '' } };
       const inv = await db.createInvoice(c.owner, { clientId: c.id, date: row.pay_date, data, total: price }, 'ADS BOX');
@@ -217,7 +235,9 @@ async function prepare(b, stage) {
   if (!c || !c.telegram) return { skipped: 'nogroup' };
   const inv = await db.getInvoice(b.owner, b.invoice_id); if (!inv) return { skipped: 'noinvoice' };
   const saved = await db.getUserSetting(b.owner, 'invoiceProfile', {});
-  const png = await invoice.png(inv, saved, 1654);
+  if (inv.abInv && inv.void) return { skipped: 'void' };
+  // an invoice made in ADS BOX goes out as ADS BOX's own picture (owner, 22 Dec 2026)
+  const png = inv.abInv ? await require('./adsBoxInvoices').file(inv.abInv, 'png') : await invoice.png(inv, saved, 1654);
   return { fresh, c, inv, png, text: caption(stage, inv, b.pay_date, saved.message || invoice.DEFAULT_MESSAGE), to: c.telegram_title || c.telegram };
 }
 
@@ -283,4 +303,4 @@ async function onTelegram(fresh) {
 const isAdsBoxInvoice = (inv) => !!(inv && inv.adsBox && inv.adsBox.line);
 const slipUrl = (inv) => url() + '/customers?month=all' + (inv && inv.adsBox && inv.adsBox.code ? '&q=' + encodeURIComponent(inv.adsBox.code) : '');
 
-module.exports = { on, url, call, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };
+module.exports = { on, url, call, callFile, stageFor, pendingStage, matchClient, listText, caption, STAGE_MESSAGE, pull, checkPaid, remind, onTelegram, sendBill, previewBill, isAdsBoxInvoice, slipUrl, ensure };

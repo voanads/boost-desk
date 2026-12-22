@@ -5,17 +5,22 @@ const sync = require('../sync');
 const telegram = require('../telegram');
 const invoice = require('../invoice');
 
+const ABI = require('../adsBoxInvoices');
 module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wrap }) {
   const lastOfMonth = (ym) => `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate()).padStart(2, '0')}`;
   const IMG = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
   async function invoiceProfile(owner) { return invoice.profileOf(await db.getUserSetting(owner, 'invoiceProfile', {})); }
   api.get('/payments', wrap(async (req, res) => {
     const ym = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : sync.todayIn().slice(0, 7);
+    // invoices made in ADS BOX: read once when the PM opens Payments (not more than 8 s; the 5-minute job does the rest)
+    if (ABI && require('../adsBox').on()) await Promise.race([ABI.sync().catch(() => {}), new Promise((ok) => setTimeout(ok, 8e3))]);
     const [clients, invoices] = await Promise.all([db.listClients(req.user.fb_id), db.listInvoices(req.user.fb_id, ym + '-01', lastOfMonth(ym))]);
+    const abNew = require('../adsBox').on() ? await ABI.newCustomers(req.user.fb_id).catch(() => []) : [];
+    const abGroups = abNew.length ? ((await db.getSetting('telegramChats', [])) || []).filter((c) => (c.owners || [c.owner]).includes(req.user.fb_id)).map((c) => ({ id: c.id, title: c.title || c.id })) : [];
     res.json({
       month: ym, today: sync.todayIn(),
       clients: clients.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, pages: c.pages, telegram: c.telegram, telegramTitle: c.telegram_title, service: c.service })),
-      invoices, bot: telegram.hasBot(), adsBoxUrl: require('../adsBox').on() ? require('../adsBox').url() : '',
+      invoices, abNew, abGroups, bot: telegram.hasBot(), adsBoxUrl: require('../adsBox').on() ? require('../adsBox').url() : '',
       tgSent: Object.fromEntries(Object.entries(await sentInvoices(req.user.fb_id)).map(([k, v]) => [k, { at: v.at, to: v.to }])),
     });
   }));
@@ -148,6 +153,48 @@ module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wr
   }
   mountOther('/invoices/other', null, false);
   if (adminOnly) mountOther('/admin/invoices/other', adminOnly, true);
+  // ---- Invoices made in ADS BOX (owner, 22 Dec 2026): src/adsBoxInvoices.js ----
+  async function abFile(res, id, type, name, download) {
+    try {
+      const buf = await ABI.file(id, type);
+      res.set('content-type', type === 'pdf' ? 'application/pdf' : 'image/png').set('cache-control', 'private, max-age=300');
+      if (type === 'pdf') res.set('content-disposition', `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(name || 'invoice.pdf')}`);
+      res.send(buf);
+    } catch (e) { res.status(e.status || 502).json({ error: e.status === 410 ? 'This invoice was cancelled in ADS BOX.' : 'ADS BOX did not send the invoice picture — try again in a minute.' }); }
+  }
+  // «New customers from ADS BOX»: only the ones this PM can see (their team, or no known team)
+  const abMine = async (req, res) => {
+    const id = String(req.params.id || '').slice(0, 80), list = await ABI.newCustomers(req.user.fb_id);
+    const r = list.find((x) => x.id === id); if (!r) { res.status(404).json({ error: 'Invoice not found.' }); return null; }
+    return r;
+  };
+  api.get('/adsbox-invoices/:id/png', wrap(async (req, res) => { const r = await abMine(req, res); if (r) abFile(res, r.id, 'png'); }));
+  api.get('/adsbox-invoices/:id/pdf', wrap(async (req, res) => { const r = await abMine(req, res); if (r) abFile(res, r.id, 'pdf', `Invoice ${r.number}.pdf`.replace(/[\\/:*?"<>|]/g, ''), req.query.download); }));
+  api.post('/adsbox-invoices/:id/link', wrap(async (req, res) => {
+    const r = await abMine(req, res); if (!r) return;
+    try { res.json(await ABI.link(r.id, req.user.fb_id, (req.body || {}).clientId)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  }));
+  api.post('/adsbox-invoices/:id/send', wrap(async (req, res) => {
+    const r = await abMine(req, res); if (!r) return;
+    const chat = String((req.body || {}).chat || '').slice(0, 80), all = (await db.getSetting('telegramChats', [])) || [];
+    const mine = all.filter((c) => (c.owners || [c.owner]).includes(req.user.fb_id));
+    for (const c of await db.listClients(req.user.fb_id)) if (c.telegram && !mine.some((x) => x.id === c.telegram)) mine.push({ id: c.telegram, title: c.telegram_title || c.telegram });
+    const g = mine.find((c) => c.id === chat); if (!g) return res.status(400).json({ error: 'Pick one of your Telegram groups.' });
+    try { res.json(await ABI.send(r.id, { chat: g.id, chatTitle: g.title || g.id, owner: req.user.fb_id, by: req.user.actingBy ? req.user.actingBy.name : req.user.name })); }
+    catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  }));
+  if (adminOnly) {
+    api.get('/admin/adsbox-invoices', adminOnly, wrap(async (req, res) => {
+      await ABI.ensure();
+      const rows = (await db.pool.query(`SELECT id FROM adsbox_invoices WHERE client_id IS NULL AND NOT void AND NOT paid ORDER BY invoice_date DESC NULLS LAST LIMIT 100`)).rows;
+      const list = [];
+      for (const x of rows) { const one = (await db.pool.query("SELECT row, note, sent FROM adsbox_invoices WHERE id=$1", [x.id])).rows[0]; list.push(ABI.view({ ...one.row, note: one.note, sent: one.sent })); }
+      res.json({ ...(await ABI.status()), unmatched: list });
+    }));
+    api.post('/admin/adsbox-invoices/sync', adminOnly, wrap(async (req, res) => {
+      try { res.json({ ok: true, ...(await ABI.sync()), ...(await ABI.status()) }); } catch (e) { res.status(502).json({ error: e.message }); }
+    }));
+  }
   api.post('/invoices/preview', wrap(async (req, res) => { // PNG of an invoice that isn't saved yet
     const b = req.body || {}, c = (await db.listClients(req.user.fb_id)).find((x) => x.id === Number(b.clientId));
     if (!c) return res.status(404).json({ error: 'Client not found.' });
@@ -171,17 +218,24 @@ module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wr
   const invFile = (inv) => `${String(inv.company || inv.customer || 'Invoice').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'Invoice'} ${inv.number}.pdf`;
   api.get('/invoices/:id/pdf', wrap(async (req, res) => {
     const inv = await db.getInvoice(req.user.fb_id, Number(req.params.id)); if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+    if (inv.abInv) return abFile(res, inv.abInv, 'pdf', invFile(inv), req.query.download);
     const buf = await invoice.pdf(inv, await db.getUserSetting(req.user.fb_id, 'invoiceProfile', {}));
     res.set('content-type', 'application/pdf').set('content-disposition', `${req.query.download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(invFile(inv))}`).send(buf);
   }));
   api.get('/invoices/:id/png', wrap(async (req, res) => {
     const inv = await db.getInvoice(req.user.fb_id, Number(req.params.id)); if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+    if (inv.abInv) return abFile(res, inv.abInv, 'png');
     res.set('content-type', 'image/png').set('cache-control', 'no-store').send(await invoice.png(inv, await db.getUserSetting(req.user.fb_id, 'invoiceProfile', {})));
   }));
   api.post('/invoices/:id/send', wrap(async (req, res) => {
     const inv = await db.getInvoice(req.user.fb_id, Number(req.params.id)); if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
     const c = (await db.listClients(req.user.fb_id)).find((x) => x.id === inv.clientId);
     if (!c || !c.telegram) return res.status(400).json({ error: `${c ? c.name : 'This client'} has no Telegram group yet. Pick one in the Clients tab.` });
+    if (inv.replacedBy) return res.status(409).json({ error: `Replaced by ${inv.replacedBy} from ADS BOX — send that one.` });
+    if (inv.abInv) {   // made in ADS BOX: ADS BOX's own picture, never when paid or cancelled; ADS BOX is told after
+      const r = await ABI.send(inv.abInv, { chat: c.telegram, chatTitle: c.telegram_title || c.telegram, owner: req.user.fb_id, by: req.user.actingBy ? req.user.actingBy.name : req.user.name });
+      return res.json({ ...(await db.getInvoice(req.user.fb_id, inv.id)), sentTo: r.to });
+    }
     // The invoice goes to the group as a picture (opens right in the chat); the PDF stays available in the app.
     const buf = await invoice.png(inv, await db.getUserSetting(req.user.fb_id, 'invoiceProfile', {}), 1654);
     // Message sent with the picture: the account's own template (Invoice settings), or the default Khmer reminder.
@@ -200,6 +254,7 @@ module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wr
     const inv = await db.getInvoice(req.user.fb_id, Number(req.params.id)); if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
     const b = req.body || {};
     // owner (Vannak), 5 Dec 2026: an ADS BOX invoice is «paid» when its ABA slip is in ADS BOX (src/adsBox.js), and keeps its number
+    if (inv.abInv && (b.paid !== undefined || b.number !== undefined)) return res.status(409).json({ error: 'This invoice was made in ADS BOX: its number and «paid» follow ADS BOX.' });
     if (require('../adsBox').isAdsBoxInvoice(inv) && (b.paid !== undefined || b.number !== undefined)) {
       return res.status(409).json({ error: 'This invoice comes from ADS BOX: it turns paid by itself when the ABA slip is entered in ADS BOX.', slipUrl: require('../adsBox').slipUrl(inv) });
     }
@@ -212,6 +267,8 @@ module.exports = function mountInvoices(app, api, { adminOnly, isDay, isFull, wr
     res.json(await db.markInvoice(req.user.fb_id, inv.id, { paid: b.paid === undefined ? undefined : !!b.paid }));
   }));
   api.delete('/invoices/:id', wrap(async (req, res) => {
+    const one = await db.getInvoice(req.user.fb_id, Number(req.params.id));
+    if (one && one.abInv) return res.status(409).json({ error: 'This invoice was made in ADS BOX — cancel it there; it disappears from «to send» by itself.' });
     await db.deleteInvoice(req.user.fb_id, Number(req.params.id));
     // an ADS BOX invoice that is deleted is not offered for sending any more
     await db.pool.query("UPDATE adsbox_bills SET state='deleted', closed_at=now() WHERE owner=$1 AND invoice_id=$2 AND state='open'", [req.user.fb_id, Number(req.params.id)]).catch(() => {});

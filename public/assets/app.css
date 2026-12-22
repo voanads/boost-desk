@@ -5097,3 +5097,11 @@ button.pc-tile{align-items:stretch}
 .oo-tg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:var(--fs-md);color:var(--muted)}
 .oo-tg select{font:inherit;height:36px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--surface);color:var(--ink);max-width:100%}
 .oo-acts{margin-top:6px}
+/* Invoices made in ADS BOX (22 Dec 2026) */
+.ab-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:var(--fs-xs,12px);font-weight:600;background:var(--brand-soft);color:var(--brand);vertical-align:middle}
+.ab-tag.off{background:var(--bg-2);color:var(--muted)}
+.payinv.ab-off{opacity:.6}
+.payinv.ab-off .invno b{text-decoration:line-through;text-decoration-thickness:1px}
+.ab-new .invno{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ab-sel{font:inherit;height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--surface);color:var(--ink);max-width:200px}
+#payABPanel .thead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}

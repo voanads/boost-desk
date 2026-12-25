@@ -99,4 +99,8 @@ assert.ok(r.includes("already has ${ab.number} from ADS BOX this month — edit 
 const appJs = fs.readFileSync(__dirname + '/../public/assets/app.js', 'utf8');
 assert.ok(appJs.includes("if (x.fee && v && !ab) it.push("), 'no «another invoice» on a client whose invoice came from ADS BOX');
 assert.ok(appJs.includes("'/invoices?q=' + encodeURIComponent(v.number)"), 'Edit opens that invoice on ADS BOX\'s Invoices page');
+// owner, 25 Dec 2026: an invoice a PM made never waits for Admin — a number clash is copied and flagged, not held back
+assert.ok(!src.includes("is already used by a Boost Desk invoice"), 'no more holding back on a number clash');
+assert.ok(src.includes('numberClash = { client:') && src.includes("...(numberClash ? { numberClash } : {})"), 'the copy carries the clash');
+assert.ok(!appJs.includes('is used twice</b>'), 'owner: Boost Desk numbers are not used, so no clash warning for PMs');
 console.log('adsBoxInvoices ok');

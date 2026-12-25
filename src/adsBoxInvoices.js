@@ -160,10 +160,18 @@ async function mirror(r, client, how) {
   const same = (await db.pool.query("SELECT id, owner FROM invoices WHERE data->>'abInv' = $1 LIMIT 1", [r.id])).rows[0];
   let invId = same ? same.id : null;
   if (!invId) {
-    const clash = r.invoice_no && (await db.pool.query("SELECT 1 FROM invoices WHERE lower(number)=lower($1) AND coalesce(data->>'abInv','') <> $2", [r.invoice_no, r.id])).rowCount;
-    if (clash) { await db.pool.query("UPDATE adsbox_invoices SET note=$2, updated_at=now() WHERE id=$1", [r.id, `Number ${r.invoice_no} is already used by a Boost Desk invoice`]); return null; }
+    // The same number on a Boost Desk invoice (both systems give out IN26 numbers): owner, 25 Dec 2026 — an invoice a PM
+    // made never waits for Admin, so it is copied anyway and flagged. An unsent Boost Desk invoice of the same client with
+    // that number is the same bill: it is marked replaced, so only the ADS BOX one is sent.
+    const others = r.invoice_no ? (await db.pool.query(`SELECT i.id, i.owner, i.client_id, i.sent_at, i.paid_at, c.name AS client FROM invoices i LEFT JOIN clients c ON c.id = i.client_id
+      WHERE lower(i.number)=lower($1) AND coalesce(i.data->>'abInv','') <> $2`, [r.invoice_no, r.id])).rows : [];
+    let numberClash = null;
+    for (const o of others) {
+      if (o.owner === client.owner && o.client_id === client.id && !o.sent_at && !o.paid_at) await db.pool.query('UPDATE invoices SET data = data || $3::jsonb WHERE owner=$1 AND id=$2', [o.owner, o.id, JSON.stringify({ replacedBy: r.invoice_no })]);
+      else numberClash = { client: o.client || 'another client', sent: !!o.sent_at, paid: !!o.paid_at };
+    }
     const ins = await db.pool.query('INSERT INTO invoices (owner, client_id, number, date, data, total, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-      [client.owner, client.id, r.invoice_no || ('ADS-' + r.id.slice(0, 8)), r.invoice_date, JSON.stringify(mirrorData(r)), r.total, 'ADS BOX · ' + (r.issued_by_name || '')]);
+      [client.owner, client.id, r.invoice_no || ('ADS-' + r.id.slice(0, 8)), r.invoice_date, JSON.stringify({ ...mirrorData(r), ...(numberClash ? { numberClash } : {}) }), r.total, 'ADS BOX · ' + (r.issued_by_name || '')]);
     invId = ins.rows[0].id;
     if (r.paid) await db.markInvoice(client.owner, invId, { paid: true });
   }
@@ -342,7 +350,6 @@ async function link(id, owner, clientId) {
   if (!c) throw Object.assign(new Error('Pick one of your clients.'), { status: 400 });
   if (r.team_code && !(c.service || {}).adsBox) await db.updateClient(owner, c.id, { service: { ...c.service, adsBox: r.team_code } });
   const invId = await mirror(r, c, 'pm');
-  if (!invId) throw Object.assign(new Error(`Invoice number ${r.invoice_no} is already used by a Boost Desk invoice — ask the admin.`), { status: 409 });
   return { ok: true, invoiceId: invId };
 }
 async function status() {

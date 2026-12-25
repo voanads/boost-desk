@@ -102,5 +102,5 @@ assert.ok(appJs.includes("'/invoices?q=' + encodeURIComponent(v.number)"), 'Edit
 // owner, 25 Dec 2026: an invoice a PM made never waits for Admin — a number clash is copied and flagged, not held back
 assert.ok(!src.includes("is already used by a Boost Desk invoice"), 'no more holding back on a number clash');
 assert.ok(src.includes('numberClash = { client:') && src.includes("...(numberClash ? { numberClash } : {})"), 'the copy carries the clash');
-assert.ok(appJs.includes('is used twice</b>'), 'Payments shows the clash on the invoice');
+assert.ok(!appJs.includes('is used twice</b>'), 'owner: Boost Desk numbers are not used, so no clash warning for PMs');
 console.log('adsBoxInvoices ok');
